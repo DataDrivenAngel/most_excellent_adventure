@@ -4,6 +4,7 @@ import { crossedGate, gates } from "./course.js";
 import { groundAt } from "./terrain.js";
 
 export const DT = 1 / 60;
+const bow = new Vector3(1, 0, 0);
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
@@ -11,7 +12,16 @@ export const chest = 0.85;
 export function createState() {
   return {
     time: 0,
-    ship: { pos: new Vector3(), vel: new Vector3(), yaw: 0, turn: 0, altitude: 0 },
+    ship: {
+      pos: new Vector3(),
+      vel: new Vector3(),
+      yaw: 0,
+      turn: 0,
+      bank: 0,
+      rollRate: 0,
+      drive: 0,
+      altitude: 0,
+    },
     piloting: false,
     passed: 0,
     player: {
@@ -26,14 +36,27 @@ export function createState() {
   };
 }
 
+export function deckLocal(ship, point) {
+  return point.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw).applyAxisAngle(bow, -ship.bank);
+}
+
+function deckWorld(ship, point) {
+  return point.clone().applyAxisAngle(bow, ship.bank).applyAxisAngle(up, ship.yaw).add(ship.pos);
+}
+
 export function anchor(ship, index = 0) {
   if (index.fixed) return index.fixed.clone();
-  return (index.local ?? hooks[index]).clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
+  return deckWorld(ship, index.local ?? hooks[index]);
 }
 
 function velocityAt(ship, point) {
   const radius = point.clone().sub(ship.pos);
-  return radius.crossVectors(up, radius).multiplyScalar(ship.turn).add(ship.vel);
+  const angular = bow
+    .clone()
+    .applyAxisAngle(up, ship.yaw)
+    .multiplyScalar(ship.rollRate)
+    .addScaledVector(up, ship.turn);
+  return angular.cross(radius).add(ship.vel);
 }
 
 export function toggleHelm(state) {
@@ -76,12 +99,16 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   ship.turn += (-steer * 1.25 - ship.turn) * 3 * DT;
   ship.yaw += ship.turn * DT;
   const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
-  ship.vel.addScaledVector(forward, thrust * 8 * DT);
+  ship.drive += (thrust - ship.drive) * DT * 2.8;
+  ship.vel.addScaledVector(forward, ship.drive * 8 * DT);
+  const tilt = -ship.turn * (0.055 + Math.min(0.12, Math.abs(ship.vel.dot(forward)) * 0.018));
+  ship.rollRate += (16 * (tilt - ship.bank) - 5.6 * ship.rollRate) * DT;
+  ship.bank += ship.rollRate * DT;
   ship.vel.x *= 1 - DT * 0.72;
   ship.vel.z *= 1 - DT * 0.72;
   ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * 4 * DT));
-  const hover = ship.altitude + 0.23 * Math.sin(time);
-  ship.vel.y += (5 * (hover - ship.pos.y) - 2.5 * ship.vel.y) * DT;
+  const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
+  ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
 }
 
@@ -91,14 +118,14 @@ export function step(state, input = {}) {
   state.time += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
-  const deckPoint = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
+  const deckPoint = deckLocal(ship, p.pos);
   const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
   const gate = gates[state.passed];
   if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
     p.run.setScalar(0);
-    p.pos.set(-3.5, 0, 0.96).applyAxisAngle(up, ship.yaw).add(ship.pos);
+    p.pos.copy(deckWorld(ship, new Vector3(-3.5, 0, 0.96)));
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
@@ -111,7 +138,7 @@ export function step(state, input = {}) {
     if (p.onIsland) p.vel.copy(p.run);
     else {
       // Follow the same point on a rotating deck, retaining its velocity on takeoff.
-      const carried = deckPoint.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
+      const carried = deckWorld(ship, deckPoint);
       p.vel.subVectors(carried, p.pos).divideScalar(DT).add(p.run);
     }
     if (jump) {
@@ -149,15 +176,16 @@ export function step(state, input = {}) {
     const point = anchor(ship, line.index);
     constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
-  const local = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
+  const local = deckLocal(ship, p.pos);
   p.grounded =
     deckPoint.y >= -0.001 &&
-    local.y <= 0.00001 &&
+    (local.y <= 0.00001 || (p.grounded && !p.onIsland)) &&
     Math.abs(local.x) <= 4.65 &&
-    Math.abs(local.z) <= 1.55;
+    Math.abs(local.z - local.y * Math.tan(ship.bank)) <= 1.55;
   if (p.grounded) {
-    p.pos.y = ship.pos.y;
-    p.vel.y = ship.vel.y;
+    // Project vertically so gravity never slides a passenger across the tilted deck.
+    p.pos.y -= local.y / Math.cos(ship.bank);
+    p.vel.y = velocityAt(ship, p.pos).y;
   }
   const floor = groundAt(p.pos.x, p.pos.z);
   const walking = p.onIsland && !jump;
@@ -175,7 +203,7 @@ export function step(state, input = {}) {
     p.run.clampLength(0, 7);
   }
   if (local.y < -30) {
-    p.pos.set(-4.05, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);
+    p.pos.copy(deckWorld(ship, new Vector3(-4.05, 0, 0.95)));
     p.vel.copy(ship.vel);
     p.run.setScalar(0);
     p.rope = null;

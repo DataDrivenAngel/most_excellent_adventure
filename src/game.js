@@ -190,7 +190,7 @@ function update() {
 function render() {
   const { ship, player: p } = state;
   boat.position.copy(ship.pos);
-  boat.rotation.y = ship.yaw;
+  boat.rotation.set(ship.bank, ship.yaw, 0, "YXZ");
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;

@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { anchor, attach, chest, constrain, createState, step, toggleHelm } from "../src/sim.js";
+import {
+  anchor,
+  attach,
+  chest,
+  constrain,
+  createState,
+  deckLocal,
+  step,
+  toggleHelm,
+} from "../src/sim.js";
 import { groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
@@ -10,7 +19,7 @@ test("deck carries a standing passenger through hover and landing", () => {
   assert.ok(state.player.pos.y > 0);
   for (let i = 0; i < 600; i++) {
     step(state);
-    if (i > 90) assert.equal(state.player.pos.y, state.ship.pos.y);
+    if (i > 90) assert.ok(Math.abs(state.player.pos.y - state.ship.pos.y) < 1e-8);
   }
 });
 test("slack is free, tension preserves tangential and anchor velocity", () => {
@@ -72,10 +81,7 @@ test("pilot a turn, leave helm and jump with the coasting deck", () => {
   for (let i = 0; i < 30; i++) {
     step(state);
     assert.ok(p.grounded);
-    const local = p.pos
-      .clone()
-      .sub(ship.pos)
-      .applyAxisAngle(new Vector3(0, 1, 0), -ship.yaw);
+    const local = deckLocal(ship, p.pos);
     assert.ok(local.distanceTo(new Vector3(-3.5, 0, 0.96)) < 1e-6);
   }
   step(state, { jump: true });
@@ -205,4 +211,20 @@ test("pumping a taut rope builds sideways speed without stretching", () => {
   const speed = p.vel.x;
   step(s);
   assert.ok(p.vel.x > speed * 0.99);
+});
+
+test("the ship spools up, heels into a turn and rights itself after release", () => {
+  const state = createState();
+  const { ship } = state;
+  toggleHelm(state);
+  step(state, { thrust: 1 });
+  assert.ok(ship.vel.x > 0 && ship.vel.x < 0.02);
+  for (let i = 0; i < 95; i++) step(state, { thrust: 1, steer: 1, lift: 1 });
+  assert.ok(ship.bank > 0.08 && ship.bank < 0.3);
+  assert.ok(deckLocal(ship, anchor(ship)).distanceTo(new Vector3(1.65, 4.55, 2.85)) < 1e-6);
+  const y = ship.pos.y;
+  for (let i = 0; i < 60; i++) step(state);
+  assert.ok(ship.pos.y > y);
+  for (let i = 0; i < 180; i++) step(state);
+  assert.ok(Math.abs(ship.bank) < 0.001 && Math.abs(ship.pos.y - ship.altitude) < 0.7);
 });
