@@ -26,7 +26,7 @@
   </nav>
   <dialog id="yard" class="window" aria-labelledby="yard-title">
     <div class="title">
-      <img src="./src/sunleaf.svg" alt="">
+      <img src="./src/airship.svg" alt="">
       <h2 id="yard-title">Skylark · Shipyard</h2>
       <button id="closeYard" aria-label="Close without applying" title="Cancel (Esc)">×</button>
     </div>
@@ -92,7 +92,7 @@
   </div>
   <div id="taskbar">
     <button id="parts" title="Shipyard (B)">
-      <img src="./src/sunleaf.svg" alt="">Shipyard
+      <img src="./src/airship.svg" alt="">Shipyard
     </button>
     <footer id="foot">
       <span><kbd>WASD</kbd> Move</span>
@@ -111,7 +111,13 @@
     </footer>
     <div id="tray">
       <button id="audio" aria-label="Mute wind" title="Mute wind (M)" aria-pressed="false">
-        <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor" stroke="none"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="silent" d="M16 9l6 6m-6 0 6-6"/></svg>
+        <svg viewBox="0 0 20 20" stroke="none" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#18223d" d="M1 7h4V6h2V4h2V2h3v16H9v-2H7v-2H5v-1H1z"/>
+          <path fill="#ffcc48" d="M2 8h4V7h2V5h2V4h1v12h-1v-1H8v-2H6v-1H2z"/>
+          <path fill="#fff7b1" d="M2 8h4v1H2zm5-1h1V5h2v2H9v1H7z"/>
+          <path class="waves" fill="#18223d" d="M13 7h1v1h1v4h-1v1h-1v-2h1V9h-1zm3-2h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V7h-1z"/>
+          <path class="silent" stroke="#ac2313" d="m14 7 5 6m0-6-5 6"/>
+        </svg>
       </button>
       <time id="clock"></time>
     </div>

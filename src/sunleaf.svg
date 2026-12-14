@@ -1,22 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <defs>
-    <radialGradient id="sun" cx=".35" cy=".26" r=".74">
-      <stop stop-color="#fffbd4"/><stop offset=".45" stop-color="#ffeb52"/><stop offset="1" stop-color="#ff8b13"/>
-    </radialGradient>
-    <linearGradient id="leaf" x1="0" y1="0" x2=".55" y2="1">
-      <stop stop-color="#fcff9b"/><stop offset=".4" stop-color="#a9ef45"/><stop offset="1" stop-color="#08a362"/>
-    </linearGradient>
-    <path id="ray" d="M22 7 24 1 26 7Z" fill="#ffe662" stroke="#fff6cb" stroke-width=".7"/>
-  </defs>
-  <g transform="translate(0 -1)">
-    <use href="#ray"/><use href="#ray" transform="rotate(30 24 21)"/>
-    <use href="#ray" transform="rotate(60 24 21)"/><use href="#ray" transform="rotate(90 24 21)"/>
-    <use href="#ray" transform="rotate(-30 24 21)"/><use href="#ray" transform="rotate(-60 24 21)"/>
-    <use href="#ray" transform="rotate(-90 24 21)"/>
-    <circle cx="24" cy="21" r="11.7" fill="url(#sun)" stroke="#fff6b7" stroke-width="1.5"/>
-  </g>
-  <path d="M24 42C12 43 6 37 2 21 16 22 24 26 24 42Z" fill="url(#leaf)" stroke="#e8ffca" stroke-width="1.3"/>
-  <path d="M20 44Q20 24 46 20Q43 44 20 44Z" fill="url(#leaf)" stroke="#eeffbf" stroke-width="1.3"/>
-  <path d="M21 44Q29 32 41 25Q33 32 25 44M21 40 7 26 21 36" fill="#007d53"/>
-  <path d="M18 16Q21 11 26 13" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" shape-rendering="crispEdges">
+  <path fill="#ffcf39" d="M9 0h2v2H9zM3 2h2v2H3zm12 0h2v2h-2zM0 7h2v2H0zm18 0h2v2h-2zM8 3h4v1h2v2h1v5h-1v2H6v-2H5V6h1V4h2z"/>
+  <path fill="#fff4a0" d="M8 4h4v1h-2v1H8v2H6V6h1V5h1z"/>
+  <path fill="#f38f1c" d="M13 7h2v4h-2v2H6v-2h4v-1h2V9h1z"/>
+  <path fill="#103b46" d="M0 9h5v1h3v1h2v2h1v-2h2V9h3V8h4v6h-1v2h-2v2h-3v1H6v-1H3v-2H1v-3H0z"/>
+  <path fill="#a2ec60" d="M1 10h4v1h3v1h1v2h1v4H6v-1H3v-2H2v-2H1zm10 4h1v-2h2v-2h2V9h3v4h-1v2h-2v2h-3v1h-2z"/>
+  <path fill="#13a56b" d="M2 11h2v1h2v2h2v1h1v2H6v-1H4v-1H3v-2H2zm10 6v-2h2v-2h2v-2h2v3h-1v1h-1v1h-2v1z"/>
 </svg>
