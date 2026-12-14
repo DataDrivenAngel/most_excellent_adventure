@@ -141,7 +141,13 @@ function press(code) {
   if (code === "KeyR") reset();
   if (paused) return;
   if (code === "KeyV") thirdPerson = !thirdPerson;
-  if (code === "Space" && !state.piloting) jump = true;
+  if (code === "Space" && !state.piloting) {
+    if (state.player.rope) {
+      jump = false;
+      return toggleRope();
+    }
+    jump = true;
+  }
   if (code === "KeyE") {
     toggleHelm(state);
     if (state.piloting) {
@@ -342,6 +348,7 @@ function render() {
   $("jump").hidden = !!p.rope;
   $("reel").hidden = !p.rope;
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
+  $("actionKey").textContent = p.rope ? "Space / F" : "F";
   $("action").textContent = p.rope ? "Release" : "Grapple";
   $("status").textContent = p.rope
     ? "Tethered"
