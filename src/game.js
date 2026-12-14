@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { gates, guidance, radius } from "./course.js";
 import { makeHands } from "./hands.js";
+import { makePilot } from "./pilot.js";
 import { makeShip } from "./ship.js";
 import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
@@ -15,7 +16,12 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(74, 1, 0.035, 500);
 scene.add(camera);
-const hands = makeHands(camera);
+const gloves = new T.Group();
+camera.add(gloves);
+const hands = makeHands(gloves, camera);
+const pilot = makePilot(scene);
+let thirdPerson = true;
+const boom = new T.Raycaster();
 const scenery = new T.Group();
 scene.add(scenery);
 const land = new T.Group();
@@ -59,7 +65,7 @@ let state = createState(),
   paused = false;
 const forward = -Math.PI / 2;
 let yaw = forward - 0.09,
-  pitch = -0.045;
+  pitch = -0.23;
 const keys = new Set();
 let drag;
 let jump = false;
@@ -76,7 +82,7 @@ resize();
 function reset() {
   state = createState();
   yaw = forward - 0.09;
-  pitch = -0.045;
+  pitch = -0.23;
   pause(false);
 }
 function pause(value) {
@@ -109,6 +115,7 @@ function press(code) {
   if (code === "Escape") pause(!paused);
   if (code === "KeyR") reset();
   if (paused) return;
+  if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) jump = true;
   if (code === "KeyE") {
     toggleHelm(state);
@@ -203,13 +210,28 @@ function render() {
   camera.position.copy(p.pos);
   camera.position.y += 1.62;
   camera.rotation.set(pitch, yaw, 0, "YXZ");
+  boat.updateMatrixWorld();
+  if (thirdPerson) {
+    const offset = new T.Vector3(0.85, 0.05, 4.1).applyQuaternion(camera.quaternion);
+    boom.set(camera.position, offset.clone().normalize());
+    const obstacle = boom.intersectObjects([boat, land])[0];
+    if (obstacle)
+      offset.setLength(Math.min(offset.length(), Math.max(0, obstacle.distance - 0.16)));
+    camera.position.add(offset);
+  }
+  const outside =
+    thirdPerson && camera.position.distanceTo(p.pos.clone().addScaledVector(up, 1.62)) > 0.8;
+  gloves.visible = !outside;
+  const arm = pilot(state, yaw, outside);
   const glove = hands(state);
   camera.updateMatrixWorld();
   updateSky(camera.position, state.time);
   const point = anchor(ship, p.rope?.index);
   line.visible = !!p.rope;
   if (p.rope) {
-    const end = glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
+    const end = outside
+      ? arm.localToWorld(new T.Vector3(0, -0.55, 0))
+      : glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
     const sag = Math.max(0, p.rope.length - end.distanceTo(point)) * 0.5;
     let start = point;
     for (let i = 0; i < line.count; i++) {
@@ -246,7 +268,6 @@ function render() {
     marker.style.left = `${(projected.x + 1) * 50}%`;
     marker.style.top = `${(1 - projected.y) * 50}%`;
   }
-  boat.updateMatrixWorld();
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
   if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {

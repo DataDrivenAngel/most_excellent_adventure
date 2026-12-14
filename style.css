@@ -285,3 +285,13 @@ b {
   background: #66ffce;
   box-shadow: 0 0 0 2px #164746, 0 0 8px #66ffce;
 }
+@media (max-height: 560px) {
+  footer {
+    bottom: 8px;
+    gap: 10px;
+    padding: 8px;
+    font-size: 11px;
+  }
+  footer span { gap: 4px; }
+  kbd { font-size: 11px; padding: 2px 4px; }
+}

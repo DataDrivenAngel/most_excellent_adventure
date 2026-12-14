@@ -37,10 +37,10 @@ function mitten(side) {
   return mesh;
 }
 
-export function makeHands(camera) {
+export function makeHands(parent, camera) {
   const left = mitten(-1),
     right = mitten(1);
-  camera.add(left, right);
+  parent.add(left, right);
   return (state) => {
     const { time, player, ship, piloting } = state;
     const stride =
