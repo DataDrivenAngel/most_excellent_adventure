@@ -11,3 +11,7 @@ Keep it simple. Write high-quality code, and only as much as the change needs.
 - **Make sure it works.** Run the relevant checks and play through the changed flow. For multiplayer, use two clients. Report what passed and anything you could not verify.
 
 This is the way.
+
+## Writing style
+
+ISO 24495-1 for internal docs.
