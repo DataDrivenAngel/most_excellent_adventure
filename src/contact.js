@@ -30,7 +30,7 @@ const solids = islands.map(({ wedges, cliffs }) => {
   return { bounds, faces };
 });
 
-export function collide(ship) {
+export function collide(ship, onlyPart) {
   const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < 8);
   if (!nearby.length) return null;
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
@@ -44,6 +44,8 @@ export function collide(ship) {
     let depth = 0,
       part;
     for (const shape of shapes) {
+      if (onlyPart && shape.part !== onlyPart) continue;
+      if (ship.parts[shape.part].type === "empty") continue;
       center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
       for (const solid of nearby) {
         if (solid.bounds.distanceToPoint(center) >= shape.r) continue;

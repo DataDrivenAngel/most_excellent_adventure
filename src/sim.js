@@ -1,3 +1,4 @@
+import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
@@ -23,6 +24,8 @@ export function createState() {
       drive: 0,
       altitude: 0,
       impact: null,
+      parts: starter(),
+      spin: 0,
     },
     piloting: false,
     player: {
@@ -97,17 +100,19 @@ export function constrain(player, point, velocity) {
 }
 
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
-  ship.turn += (-steer * 1.25 - ship.turn) * 3 * DT;
+  const handling = stats(ship.parts);
+  ship.drive += (thrust - ship.drive) * DT * 2.8;
+  ship.spin += (4 + ship.drive * 24) * DT;
+  ship.turn += (-steer * handling.turn + handling.bias * ship.drive - ship.turn) * 3 * DT;
   ship.yaw += ship.turn * DT;
   const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
-  ship.drive += (thrust - ship.drive) * DT * 2.8;
-  ship.vel.addScaledVector(forward, ship.drive * 8 * DT);
+  ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * DT);
   const tilt = -ship.turn * (0.055 + Math.min(0.12, Math.abs(ship.vel.dot(forward)) * 0.018));
   ship.rollRate += (16 * (tilt - ship.bank) - 5.6 * ship.rollRate) * DT;
   ship.bank += ship.rollRate * DT;
-  ship.vel.x *= 1 - DT * 0.72;
-  ship.vel.z *= 1 - DT * 0.72;
-  ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * 4 * DT));
+  ship.vel.x *= 1 - DT * handling.drag;
+  ship.vel.z *= 1 - DT * handling.drag;
+  ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
   ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
@@ -122,7 +127,10 @@ export function step(state, input = {}) {
   const deckPoint = deckLocal(ship, p.pos);
   fly(ship, state.time, piloting ? input : {});
   const contact = collide(ship);
-  if (contact && contact.speed > 1) ship.impact = { ...contact, until: state.time + 1.5 };
+  if (contact && contact.speed > 1) {
+    damage(ship.parts, contact);
+    ship.impact = { ...contact, until: state.time + 1.5 };
+  }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   if (piloting) {
     p.run.setScalar(0);

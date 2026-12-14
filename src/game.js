@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { makeHands } from "./hands.js";
 import { makePilot } from "./pilot.js";
+import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
 import { makeShip } from "./ship.js";
 import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
@@ -38,8 +39,9 @@ sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
-const { boat, rotors, wheel, gull, lamp } = makeShip();
+const { boat, updateParts, wheel, gull, lamp } = makeShip();
 
+const yard = refit();
 const wind = makeWind(boat);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lean = 0,
@@ -104,12 +106,23 @@ function toggleRope(index) {
   if (active && (index === undefined || index === active.index)) state.player.rope = null;
   else attach(state, index ?? selected);
 }
+function openYard() {
+  const p = state.player;
+  if (paused || !p.grounded || p.rope || p.onIsland) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  keys.clear();
+  jump = false;
+  drag = null;
+  yard.show(state.ship);
+}
+$("parts").onclick = openYard;
 $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
 markers.forEach((m, i) => {
   m.onclick = () => toggleRope(i);
 });
 function press(code) {
+  if (code === "KeyB") return openYard();
   if (code === "Escape") pause(!paused);
   if (code === "KeyR") reset();
   if (paused) return;
@@ -127,6 +140,7 @@ function press(code) {
 }
 const touch = setupTouch(press, (code) => keys.delete(code));
 window.addEventListener("keydown", (e) => {
+  if (yard.dialog.open) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (!e.repeat) press(e.code);
@@ -198,10 +212,25 @@ function render() {
   scenery.position.x -= 10 * Math.sin(ship.pos.x / 38);
   scenery.position.z -= 10 * Math.sin(ship.pos.z / 38);
   scenery.position.y *= 0.5;
-  for (const rotor of rotors) rotor.rotation.x = state.time * 4;
+  if (yard.dialog.open) {
+    const preview = yard.preview(boat, updateParts);
+    gloves.visible = false;
+    pilot(state, yaw, false);
+    line.visible = false;
+    wind(state, true);
+    updateSky(preview.position, state.time);
+    renderer.render(scene, preview);
+    return;
+  }
+  updateParts(ship.parts, ship.spin);
+  $("parts").disabled = !p.grounded || !!p.rope || p.onIsland;
+  $("parts").classList.toggle(
+    "damaged",
+    Object.values(ship.parts).some((part) => part.health < 100),
+  );
 
   const guide = ship.impact
-    ? `Island contact · ${ship.impact.part}`
+    ? `Island contact · ${ship.impact.part} ${ship.parts[ship.impact.part].health}%`
     : p.onIsland
       ? inscriptionAt(p.pos)
       : null;
@@ -306,7 +335,7 @@ function render() {
 let last = performance.now(),
   accumulator = 0;
 function frame(now) {
-  if (!paused) accumulator += Math.min((now - last) / 1000, 0.1);
+  if (!paused && !yard.dialog.open) accumulator += Math.min((now - last) / 1000, 0.1);
   last = now;
   while (accumulator >= DT) {
     const p = state.player;

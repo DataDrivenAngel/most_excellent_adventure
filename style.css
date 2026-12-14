@@ -298,3 +298,60 @@ b {
   footer span { gap: 4px; }
   kbd { font-size: 11px; padding: 2px 4px; }
 }
+
+#parts.damaged { color: #ffba73; border-color: currentColor; }
+#parts:disabled { display: none; }
+body:has(#yard[open]) > :is(header, nav, footer, div, .hook) { visibility: hidden; }
+#yard {
+  --gold: #ffca60;
+  margin: auto 16px auto auto;
+  width: min(330px, 48vw);
+  max-height: calc(100dvh - 20px);
+  background: #141431f7;
+  color: #fffaf0;
+  border: 1px solid #ffdb9c80;
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: 0 12px 32px #162b3f55;
+}
+#yard::backdrop { background: linear-gradient(90deg, transparent, #08132a33); }
+#yard small { color: var(--gold); letter-spacing: 2px; font-weight: 700; }
+#yard h2 { font-size: 26px; margin: 3px 0 10px; }
+#bays, .yard-buttons, #figures { display: flex; gap: 10px; }
+#frame-health { color: #b2e8f5; }
+#bays { margin: 16px 0; }
+#bays label, #yard button { flex: 1; font: inherit; }
+#bays label { font-size: 13px; }
+#yard select, #yard button {
+  width: 100%;
+  color: inherit;
+  background: #2a294c;
+  border: 1px solid #ffffff40;
+  border-radius: 10px;
+  height: 42px;
+  font: inherit;
+}
+#yard select { margin-top: 6px; padding: 0 6px; font-size: 16px; }
+#yard button:hover { border-color: var(--gold); }
+#yard button:disabled { opacity: 0.5; cursor: default; }
+#figures { padding: 12px 0; border-block: 1px solid #ffffff30; justify-content: space-between; }
+#figures span { color: #b2e8f5; font-size: 12px; }
+#figures strong { display: block; color: white; font-size: 16px; }
+#balance { font-size: 14px; color: var(--gold); margin: 12px 0; }
+#yard #repair { margin-bottom: 10px; }
+#yard #apply { background: var(--gold); color: #181934; font-weight: 700; }
+@media (max-height: 500px) {
+  #yard { padding: 12px; font-size: 14px; }
+  #yard h2, #bays, #balance { margin: 5px 0; }
+  #figures { padding: 6px 0; }
+  #yard small { display: none; }
+}
+@media (max-width: 590px) and (orientation: portrait) {
+  #yard { margin: auto auto 10px; width: calc(100vw - 20px); max-height: 62dvh; padding: 14px; }
+}
+@media (max-width: 470px) {
+  header { top: 12px; left: 10px; padding: 4px 9px; }
+  header svg { display: none; }
+  nav { right: 10px; top: 14px; gap: 5px; }
+  nav button { width: 38px; height: 38px; }
+}

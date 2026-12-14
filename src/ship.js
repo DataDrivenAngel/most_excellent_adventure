@@ -1,4 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
+import { engines, mounts } from "./parts.js";
 import { Model, weather } from "./shapes.js";
 import { hooks } from "./sim.js";
 
@@ -79,16 +80,27 @@ function hull(m) {
     }
     for (const d of [-1, 1])
       m.rod(dark, [2.5 * d, 0.43, 1.35 * s], [3.9 * d, 0.43, 1.35 * s], 0.04);
-    // Outrigger engine housings
     m.box(timber, [-3.4, -0.81, s * 1.93], [0.4, 0.32, 1.5]);
-    const tube = (c, x, x2, r, r2 = r) =>
-      m.rod(c, [x, -0.8, 2.46 * s], [x2, -0.8, 2.46 * s], r, r2, 12);
-    tube(blue, -4.5, -2.45, 0.41, 0.52);
-    tube(brass, -2.45, -1.85, 0.52, 0.14);
-    for (const x of [-4.55, -4.26, -2.6]) tube(brass, x, x + 0.11, x < -3 ? 0.47 : 0.56);
-    tube(dark, -5.18, -4.5, 0.15);
-    tube(brass, -5.3, -5.1, 0.05, 0.23);
   }
+}
+
+// Separate meshes keep the sockets removable and the grapple targets in sync.
+function enginePod(s, type) {
+  const engine = engines[type];
+  const m = new Model();
+  const tube = (c, x, x2, r, r2 = r) =>
+    m.rod(c, [x, -0.8, 2.46 * s], [x2, -0.8, 2.46 * s], r, r2, 12);
+  tube(engine.color, -4.5, -2.45, 0.41, 0.52);
+  tube(brass, -2.45, -1.85, 0.52, 0.14);
+  for (const x of [-4.55, -4.26, -2.6]) tube(brass, x, x + 0.11, x < -3 ? 0.47 : 0.56);
+  tube(dark, -5.18, -4.5, 0.15);
+  tube(brass, -5.3, -5.1, 0.05, 0.23);
+
+  if (type === "racing") {
+    for (let i = 0; i < 5; i++) tube(dark, -3.5 + i * 0.14, -3.44 + i * 0.14, 0.57);
+  }
+  if (type === "light") tube(ivory, -3.65, -3.2, 0.49);
+  return m.mesh();
 }
 
 function rig(m) {
@@ -251,11 +263,34 @@ export function makeShip() {
     prop.rod(0xb65b28, [0, 0, 0], [0, s * 1.16, 0], 0.08, 0.18, 5);
     prop.rod(ivory, [0, s * 1.16, 0], [0, s * 1.31, 0], 0.18, 0.15, 5);
   }
-  const rotors = [-1, 1].map((s) => {
+  const pods = mounts.map((id, i) => {
+    const side = i === 0 ? -1 : 1;
     const rotor = prop.mesh();
-    rotor.position.set(-5.06, -0.8, s * 2.46);
-    boat.add(rotor);
-    return rotor;
+    rotor.position.set(-5.06, -0.8, side * 2.46);
+    const models = {};
+    for (const type of Object.keys(engines)) {
+      if (type === "empty") continue;
+      const pod = enginePod(side, type);
+      pod.material = pod.material.clone();
+      models[type] = pod;
+    }
+    let current;
+    return (parts, spin) => {
+      const { type, health } = parts[id];
+      const next = models[type];
+      if (current !== next) {
+        if (current) boat.remove(current, rotor);
+        if (next) boat.add(next, rotor);
+        current = next;
+      }
+      if (!current) return;
+      current.material.color.setRGB(1, 0.25 + health * 0.0075, 0.25 + health * 0.0075);
+      rotor.scale.setScalar(type === "light" ? 0.78 : 1);
+      if (health > 0) rotor.rotation.x = spin * side;
+    };
   });
-  return { boat, rotors, wheel, gull, lamp };
+  function updateParts(parts, spin) {
+    for (const update of pods) update(parts, spin);
+  }
+  return { boat, updateParts, wheel, gull, lamp };
 }

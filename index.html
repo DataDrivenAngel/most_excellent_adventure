@@ -18,6 +18,9 @@
     <div><h1>Skylark</h1><span id="status">On deck</span><small id="length"></small></div>
   </header>
   <nav>
+    <button id="parts" title="Ship parts (B)" aria-label="Ship parts">
+      <svg viewBox="0 0 24 24"><path d="M15 3a6 6 0 0 0-7 8L2 17a3 3 0 0 0 5 5l6-6a6 6 0 0 0 8-8l-4 4-4-4 4-4Z"/></svg>
+    </button>
     <button id="reset" title="Reset (R)" aria-label="Reset">
       <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7 M4 4v6h6"/></svg>
     </button>
@@ -25,6 +28,23 @@
       <svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg>
     </button>
   </nav>
+  <dialog id="yard" aria-labelledby="yard-title">
+    <small>SKYLARK &nbsp; / &nbsp; REFIT</small>
+    <h2 id="yard-title">Ship parts</h2>
+    <div id="frame-health"></div>
+    <div id="bays"></div>
+    <div id="figures" aria-live="polite">
+      <span>Mass<strong id="mass"></strong></span>
+      <span>Acceleration<strong id="accel"></strong></span>
+      <span>Climb<strong id="climb"></strong></span>
+    </div>
+    <div id="balance"></div>
+    <button id="repair">Repair all for free</button>
+    <div class="yard-buttons">
+      <button id="cancel">Cancel</button>
+      <button id="apply">Apply</button>
+    </div>
+  </dialog>
   <div id="reticle"></div>
   <button class="hook" id="marker" aria-label="Starboard grapple"></button>
   <button class="hook" id="port" aria-label="Port grapple"></button>
