@@ -5,6 +5,8 @@ import { makeShip } from "./ship.js";
 import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
 
+import { setupTouch } from "./touch.js";
+
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
@@ -59,6 +61,7 @@ let drag;
 let jump = false;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 92 : 74;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
@@ -98,24 +101,26 @@ $("pause").onclick = () => pause(!paused);
 markers.forEach((m, i) => {
   m.onclick = () => toggleRope(i);
 });
-window.addEventListener("keydown", (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === "Escape") pause(!paused);
-  if (e.code === "KeyR") reset();
+function press(code) {
+  if (code === "Escape") pause(!paused);
+  if (code === "KeyR") reset();
   if (paused) return;
-  if (e.code === "Space") {
-    e.preventDefault();
-    if (!state.piloting) jump = true;
-  }
-  if (e.code === "KeyE") {
+  if (code === "Space" && !state.piloting) jump = true;
+  if (code === "KeyE") {
     toggleHelm(state);
     if (state.piloting) {
       yaw = state.ship.yaw + forward;
       pitch = -0.07;
     }
   }
-  if (e.code === "KeyF") toggleRope();
-  keys.add(e.code);
+  if (code === "KeyF") toggleRope();
+  keys.add(code);
+}
+const touch = setupTouch(press, (code) => keys.delete(code));
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space") e.preventDefault();
+  if (!e.repeat) press(e.code);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
@@ -151,8 +156,8 @@ canvas.onlostpointercapture = () => {
   drag = null;
 };
 function update() {
-  const x = keys.has("KeyD") - keys.has("KeyA");
-  const z = keys.has("KeyS") - keys.has("KeyW");
+  const x = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
+  const z = T.MathUtils.clamp(keys.has("KeyS") - keys.has("KeyW") + touch.axes.z, -1, 1);
   if (state.piloting) {
     const previous = state.ship.yaw;
     step(state, { thrust: -z, steer: x, lift: keys.has("Space") - keys.has("KeyQ") });
@@ -237,6 +242,7 @@ function render() {
   markers.forEach((m, i) => {
     m.classList.toggle("active", i === (p.rope?.index ?? selected));
   });
+  touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck");
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
   $("helm").hidden = !!p.rope || !p.grounded;

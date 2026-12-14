@@ -7,6 +7,7 @@
 - Press E while standing untethered to take the helm. W/S thrust forward or reverse, A/D steer, Space climbs and Q descends. Press E again to walk on the coasting ship.
 - At the helm, try flying through three golden rings. Follow the turn and altitude hints above the ship. The course is optional and starts over on reset.
 - Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
+- On touchscreens, drag to look, move with the left stick, and use the buttons on the right to jump, grapple, reel or fly.
 
 ## Development
 
