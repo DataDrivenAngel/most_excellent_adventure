@@ -130,6 +130,13 @@ function rig(m) {
 export function makeShip() {
   const m = new Model();
   hull(m);
+  m.box(timber, [-2.37, 0.5, 0.55], [0.24, 1, 0.22]);
+  const wheel = (a) => [-2.51, 1 + 0.39 * Math.sin(a), 0.55 + 0.39 * Math.cos(a)];
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    m.rod(brass, wheel(a), wheel(a + Math.PI / 6), 0.05);
+    if (i % 2 === 0) m.rod(dark, [-2.51, 1, 0.55], wheel(a), 0.032);
+  }
   rig(m);
   const boat = m.mesh();
   const prop = new Model();

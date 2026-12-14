@@ -29,7 +29,7 @@ function island(m, x, y, z, r, random) {
   }
 }
 
-export function sky(scene) {
+export function sky(scene, scenery) {
   let seed = 85;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
@@ -66,7 +66,7 @@ export function sky(scene) {
   }
   const terrain = lands.mesh();
   terrain.castShadow = false;
-  scene.add(terrain);
+  scenery.add(terrain);
   const clouds = new Model();
   for (let i = 0; i < 68; i++) {
     const a = random() * Math.PI * 2,
@@ -91,6 +91,6 @@ export function sky(scene) {
     }),
   );
   banks.castShadow = false;
-  scene.add(banks);
+  scenery.add(banks);
   return dome;
 }

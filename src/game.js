@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { aviator, makeShip } from "./ship.js";
-import { anchor, attach, chest, createState, DT, step } from "./sim.js";
+import { anchor, attach, chest, createState, DT, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,9 +10,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(43, 1, 0.1, 500);
-const dome = sky(scene);
+const scenery = new T.Group();
+scene.add(scenery);
+const dome = sky(scene, scenery);
 const sun = new T.DirectionalLight(0xffecbe, 2.35);
-sun.position.set(-5, 12, 9);
+const lightOffset = new T.Vector3(-5, 12, 9);
+scene.add(sun.target);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
@@ -79,6 +82,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR") reset();
   if (paused) return;
   if (e.code === "Space") e.preventDefault();
+  if (e.code === "KeyE") toggleHelm(state);
   if (e.code === "KeyF") toggleRope();
   keys.add(e.code);
 });
@@ -104,6 +108,12 @@ canvas.onwheel = (e) => {
 function update() {
   const x = keys.has("KeyD") - keys.has("KeyA");
   const z = keys.has("KeyS") - keys.has("KeyW");
+  if (state.piloting) {
+    const previous = state.ship.yaw;
+    step(state, { thrust: -z, steer: x, lift: keys.has("Space") - keys.has("KeyQ") });
+    yaw += state.ship.yaw - previous;
+    return;
+  }
   step(state, {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
@@ -115,6 +125,14 @@ function update() {
 function render() {
   const { ship, player: p } = state;
   boat.position.copy(ship.pos);
+  boat.rotation.y = ship.yaw;
+  sun.position.copy(ship.pos).add(lightOffset);
+  sun.target.position.copy(ship.pos);
+  // Distant scenery stays at the horizon. Only nearby objects use full world scale.
+  scenery.position.copy(ship.pos);
+  scenery.position.x -= 10 * Math.sin(ship.pos.x / 38);
+  scenery.position.z -= 10 * Math.sin(ship.pos.z / 38);
+  scenery.position.y *= 0.5;
   for (const rotor of rotors) rotor.rotation.x = state.time * 4;
   pilot.position.copy(p.pos);
   pilot.rotation.y = p.facing;
@@ -145,14 +163,21 @@ function render() {
   }
   const projected = point.project(camera);
   const marker = $("marker");
-  marker.hidden = Math.abs(projected.z) > 1;
+  marker.hidden = state.piloting || Math.abs(projected.z) > 1;
   marker.style.left = `${(projected.x + 1) * 50}%`;
   marker.style.top = `${(1 - projected.y) * 50}%`;
+  $("flight").hidden = !state.piloting;
+  $("foot").hidden = state.piloting;
+  $("helm").hidden = !!p.rope || !p.grounded;
   $("jump").hidden = !!p.rope;
   $("reel").hidden = !p.rope;
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
   $("action").textContent = p.rope ? "Release" : "Grapple";
   $("status").textContent = p.rope ? "Tethered" : p.grounded ? "On deck" : "In air";
+  if (state.piloting) {
+    $("status").textContent = "At helm";
+    $("length").textContent = ` · ${Math.hypot(ship.vel.x, ship.vel.z).toFixed(1)} m/s`;
+  }
   renderer.render(scene, camera);
 }
 let last = performance.now(),

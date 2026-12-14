@@ -27,12 +27,19 @@
   </nav>
   <div id="marker"></div>
   <div id="alert" hidden>Paused</div>
-  <footer>
+  <footer id="foot">
     <span><kbd>WASD</kbd> Move</span>
     <span id="reel" hidden><kbd>Q / E</kbd> Reel in / out</span>
     <span id="jump"><kbd>Space</kbd> Jump</span>
     <span><kbd>F</kbd> <b id="action">Grapple</b></span>
+    <span id="helm"><kbd>E</kbd> Helm</span>
     <span><kbd>Drag</kbd> Orbit</span>
+  </footer>
+  <footer id="flight" hidden>
+    <span><kbd>W / S</kbd> Thrust</span>
+    <span><kbd>A / D</kbd> Steer</span>
+    <span><kbd>Space / Q</kbd> Rise / sink</span>
+    <span><kbd>E</kbd> Leave helm</span>
   </footer>
   <script type="module" src="./src/game.js"></script>
 </body>

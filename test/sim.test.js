@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { anchor, attach, chest, constrain, createState, step } from "../src/sim.js";
+import { anchor, attach, chest, constrain, createState, step, toggleHelm } from "../src/sim.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 test("deck carries a standing passenger through hover and landing", () => {
@@ -57,4 +57,30 @@ test("winch lifts smoothly, limits travel and keeps hold below deck", () => {
   for (let i = 0; i < 360; i++) step(state, { reel: 1 });
   assert.equal(p.rope.length, 24);
   assert.ok(p.pos.y < -12);
+});
+
+test("pilot a turn, leave helm and jump with the coasting deck", () => {
+  const state = createState();
+  const { player: p, ship } = state;
+  toggleHelm(state);
+  attach(state);
+  assert.equal(p.rope, null);
+  for (let i = 0; i < 90; i++) step(state, { thrust: 1, steer: 1, lift: 1 });
+  assert.ok(ship.pos.x > 2 && ship.pos.z > 1 && ship.pos.y > 3);
+  toggleHelm(state);
+  for (let i = 0; i < 30; i++) {
+    step(state);
+    assert.ok(p.grounded);
+    const local = p.pos
+      .clone()
+      .sub(ship.pos)
+      .applyAxisAngle(new Vector3(0, 1, 0), -ship.yaw);
+    assert.ok(local.distanceTo(new Vector3(-3, 0, 0.55)) < 1e-6);
+  }
+  step(state, { jump: true });
+  assert.ok(p.vel.length() > 7);
+  toggleHelm(state);
+  assert.ok(!state.piloting);
+  for (let i = 0; i < 300; i++) step(state);
+  assert.ok(Math.hypot(ship.vel.x, ship.vel.z) < 0.2);
 });
