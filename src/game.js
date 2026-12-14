@@ -5,8 +5,8 @@ import { makePilot } from "./pilot.js";
 import { makeShip } from "./ship.js";
 import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
-
 import { setupTouch } from "./touch.js";
+import { makeWind } from "./wind.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -39,6 +39,10 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, rotors, wheel, gull, lamp } = makeShip();
 
+const wind = makeWind(boat);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let lean = 0,
+  dip = 0;
 const ring = new T.Group();
 for (let i = 0; i < 12; i++) {
   const band = new T.Mesh(
@@ -83,6 +87,8 @@ resize();
 
 function reset() {
   state = createState();
+  lean = dip = 0;
+  camera.fov = baseFov;
   yaw = forward - 0.09;
   pitch = -0.23;
   pause(false);
@@ -209,12 +215,11 @@ function render() {
   if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
   $("guide").hidden = !state.piloting;
   if (state.piloting) $("guide").textContent = guidance(ship, state.passed);
-  const boost = p.grounded ? 0 : T.MathUtils.clamp((p.vel.length() - 7) * 0.55, 0, 9);
-  camera.fov = T.MathUtils.lerp(camera.fov, baseFov + boost, 0.14);
+  wind(state, paused);
   camera.updateProjectionMatrix();
   camera.position.copy(p.pos);
-  camera.position.y += 1.62;
-  camera.rotation.set(pitch, yaw, 0, "YXZ");
+  camera.position.y += 1.62 - (reducedMotion.matches ? 0 : dip);
+  camera.rotation.set(pitch, yaw, reducedMotion.matches ? 0 : lean, "YXZ");
   boat.updateMatrixWorld();
   if (thirdPerson) {
     const offset = new T.Vector3(0.85, 0.05, 4.1).applyQuaternion(camera.quaternion);
@@ -312,7 +317,16 @@ function frame(now) {
   if (!paused) accumulator += Math.min((now - last) / 1000, 0.1);
   last = now;
   while (accumulator >= DT) {
+    const p = state.player;
+    const falling = p.grounded ? 0 : Math.max(0, -p.vel.y);
     update();
+    const lateral = p.vel.x * Math.cos(yaw) - p.vel.z * Math.sin(yaw);
+    const roll = state.piloting ? state.ship.bank * 0.32 : p.rope ? -0.006 * lateral : 0;
+    lean += 0.09 * (T.MathUtils.clamp(roll, -0.09, 0.09) - lean);
+    dip = p.grounded && falling > 3 ? Math.min(0.19, falling * 0.013) : dip * 0.84;
+    const speed = state.piloting ? state.ship.vel.length() : p.grounded ? 0 : p.vel.length();
+    const boost = reducedMotion.matches ? 0 : T.MathUtils.clamp((speed - 4) * 0.58, 0, 10);
+    camera.fov += 0.12 * (baseFov + boost - camera.fov);
     accumulator -= DT;
   }
   render();

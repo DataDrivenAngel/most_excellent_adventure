@@ -153,7 +153,6 @@ function rig(m) {
     const point = (j) => [0.42 + j * 0.66, 2.24 - 0.1 * j, -0.32 * Math.sin((j * Math.PI) / 8)];
     m.face(i === 6 ? red : ivory, [0.35, 6.15, 0], point(i), point(i + 1));
   }
-  m.face(red, [0, 7.38, 0], [-2.65, 7.62, 0], [-2.1, 7.23, 0], [-2.65, 6.96, 0], [0, 6.86, 0]);
 }
 
 function makeWheel() {
