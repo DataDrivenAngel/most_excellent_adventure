@@ -4,7 +4,7 @@
 
 **Goal** — Build a narrow skiff and a broad raft from a bare keel. Walk on both, fly them with the same engines, scrape a cliff and reopen each design with its parts in the same places.
 
-**First playable change** — Open **B** or the wrench, snap one deck tile to the side of Skylark and apply. Walk onto it while the ship banks. Remove it from a safe position and walk off the same edge. The player should fall.
+**First playable change** — Press **B** or tap **Shipyard**, snap one deck tile to the side of Skylark and apply. Walk onto it while the ship banks. Remove it from a safe position and walk off the same edge. The player should fall.
 
 ## Playable release
 

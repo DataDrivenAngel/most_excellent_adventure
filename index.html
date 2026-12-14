@@ -4,23 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Skylark · Most Excellent Adventure</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="./src/sunleaf.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <canvas aria-label="Skylark, a single-player sky sailing game"></canvas>
-  <header>
-    <svg viewBox="0 0 64 64" width="50" height="50" fill="none" aria-hidden="true">
-      <circle cx="32" cy="32" r="28" stroke="#ffca60" stroke-width="2"/>
-      <path d="M32 7 37 32 29 32ZM28 14 26 32 11 32ZM39 21 41 32 51 32ZM10 35Q30 39 55 34L45 45H21Z" fill="#ffcb64"/>
-      <path d="M19 48Q26 44 32 48T46 48" stroke="white" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-    <div><h1>Skylark</h1><span id="status">On deck</span><small id="length"></small></div>
+  <header class="window">
+    <div class="title"><img src="./src/sunleaf.svg" alt=""><h1>Skylark</h1></div>
+    <div class="landscape">
+      <div><span id="status">On deck</span><small id="length"></small></div>
+      <div class="meter"><span id="hullLabel">Hull</span><div id="health"><div></div></div><output id="percent">100%</output></div>
+    </div>
   </header>
-  <nav>
-    <button id="parts" title="Ship parts (B)" aria-label="Ship parts">
-      <svg viewBox="0 0 24 24"><path d="M15 3a6 6 0 0 0-7 8L2 17a3 3 0 0 0 5 5l6-6a6 6 0 0 0 8-8l-4 4-4-4 4-4Z"/></svg>
-    </button>
+  <nav aria-label="Game controls">
     <button id="reset" title="Reset (R)" aria-label="Reset">
       <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7 M4 4v6h6"/></svg>
     </button>
@@ -28,9 +24,12 @@
       <svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg>
     </button>
   </nav>
-  <dialog id="yard" aria-labelledby="yard-title">
-    <small>SKYLARK &nbsp; / &nbsp; REFIT</small>
-    <h2 id="yard-title">Ship parts</h2>
+  <dialog id="yard" class="window" aria-labelledby="yard-title">
+    <div class="title">
+      <img src="./src/sunleaf.svg" alt="">
+      <h2 id="yard-title">Skylark · Shipyard</h2>
+      <button id="closeYard" aria-label="Close without applying" title="Cancel (Esc)">×</button>
+    </div>
     <div class="yard-buttons" id="tabs">
       <button id="systems" aria-pressed="true">Systems</button>
       <button id="build" aria-pressed="false">Build deck</button>
@@ -64,8 +63,11 @@
       </div>
     </section>
     <section id="systemsView">
-    <div id="frame-health"></div>
-    <div id="bays"></div>
+      <div class="landscape">
+        <strong>Airframe</strong>
+        <div id="frame-health"></div>
+      </div>
+      <div id="bays"></div>
     </section>
     <div id="figures" aria-live="polite">
       <span>Mass<strong id="mass"></strong></span>
@@ -83,22 +85,37 @@
   <button class="hook" id="marker" aria-label="Starboard grapple"></button>
   <button class="hook" id="port" aria-label="Port grapple"></button>
   <div id="guide" hidden></div>
-  <div id="alert" hidden>Paused</div>
-  <footer id="foot">
-    <span><kbd>WASD</kbd> Move</span>
-    <span><kbd>V</kbd> View</span>
-    <span id="reel" hidden><kbd>Q / E</kbd> Reel in / out</span>
-    <span id="jump"><kbd>Space</kbd> Double jump</span>
-    <span><kbd>F</kbd> <b id="action">Grapple</b></span>
-    <span id="helm"><kbd>E</kbd> Helm</span>
-    <span><kbd>Drag</kbd> Look</span>
-  </footer>
-  <footer id="flight" hidden>
-    <span><kbd>W / S</kbd> Thrust</span>
-    <span><kbd>A / D</kbd> Steer</span>
-    <span><kbd>Space / Q</kbd> Rise / sink</span>
-    <span><kbd>E</kbd> Leave helm</span>
-  </footer>
+  <div id="alert" class="window" hidden>
+    <div class="title"><img src="./src/sunleaf.svg" alt="">Skylark</div>
+    <div class="landscape">Game paused</div>
+    <button id="resume">Resume</button>
+  </div>
+  <div id="taskbar">
+    <button id="parts" title="Shipyard (B)">
+      <img src="./src/sunleaf.svg" alt="">Shipyard
+    </button>
+    <footer id="foot">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>V</kbd> View</span>
+      <span id="reel" hidden><kbd>Q / E</kbd> Reel in / out</span>
+      <span id="jump"><kbd>Space</kbd> Double jump</span>
+      <span><kbd>F</kbd> <b id="action">Grapple</b></span>
+      <span id="helm"><kbd>E</kbd> Helm</span>
+      <span><kbd>Drag</kbd> Look</span>
+    </footer>
+    <footer id="flight" hidden>
+      <span><kbd>W / S</kbd> Thrust</span>
+      <span><kbd>A / D</kbd> Steer</span>
+      <span><kbd>Space / Q</kbd> Rise / sink</span>
+      <span><kbd>E</kbd> Leave helm</span>
+    </footer>
+    <div id="tray">
+      <button id="audio" aria-label="Mute wind" title="Mute wind (M)" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor" stroke="none"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="silent" d="M16 9l6 6m-6 0 6-6"/></svg>
+      </button>
+      <time id="clock"></time>
+    </div>
+  </div>
   <div id="touch">
     <div id="stick"><div></div></div>
     <div id="actions">

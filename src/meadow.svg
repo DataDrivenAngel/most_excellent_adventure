@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 90" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#57baff"/><stop offset=".8" stop-color="#e9ffeb"/>
+    </linearGradient>
+    <linearGradient id="hill" x1=".1" x2=".7" y2="1">
+      <stop stop-color="#e0f966"/><stop offset=".42" stop-color="#8ed147"/><stop offset="1" stop-color="#288455"/>
+    </linearGradient>
+    <linearGradient id="cell" x1="0" y1=".2" x2=".8" y2="1">
+      <stop stop-color="#7ae1fc"/><stop offset=".53" stop-color="#2684ba"/><stop offset="1" stop-color="#194480"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffdc51"/><stop offset=".42" stop-color="#fffda8"/><stop offset="1" stop-color="#fffabe" stop-opacity="0"/>
+    </radialGradient>
+    <g id="mill" stroke-linejoin="round" stroke="#619db2" stroke-width=".8" fill="#fffef2">
+      <path d="M-2 48 -1 0H1L3 48Z"/>
+      <path d="M0 0 -2 -9 3 -28 1 -4Z M0 0 9 3 23 17 4 5Z M0 0 -6 7 -26 10 -4 0Z"/>
+      <circle r="2.5"/>
+    </g>
+    <g id="array">
+      <path d="M2 14H20V23H18V17H4V23H2Z" fill="#365f59"/>
+      <path d="M0 0H28L22 16H-6Z" fill="url(#cell)" stroke="#fff" stroke-width="1.2"/>
+      <path d="M7 0 1 16M14 0 8 16M21 0 15 16M-3 8H25" stroke="#bfeaff" stroke-width=".75"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H360V90H0Z"/>
+  <circle cx="228" cy="32" r="32" fill="url(#glow)"/>
+  <circle cx="228" cy="32" r="12" fill="#fff59b" stroke="#fff"/>
+  <path d="M0 29Q30 3 57 23T99 22Q128 -10 149 23Q166 17 172 31L201 35H0M253 24Q272 24 284 15Q297 7 307 19Q322 19 325 25H343Q350 12 360 11V29H272Z" fill="#fff" opacity=".88"/>
+  <path d="M0 55Q126 34 184 50T283 46T360 41V90H0Z" fill="#72c5bc"/>
+  <use href="#mill" transform="translate(261 35) scale(.58)"/>
+  <use href="#mill" transform="translate(334 33) scale(.5)"/>
+  <path d="M0 60Q94 67 195 53Q246 44 300 60T360 53V90H0Z" fill="#5caa67"/>
+  <use href="#mill" transform="translate(300 30) scale(.94)"/>
+  <path d="M0 67Q87 33 188 61T360 55V90H0Z" fill="url(#hill)"/>
+  <path d="M150 89Q260 53 300 57T360 47V90Z" fill="url(#hill)"/>
+  <g transform="translate(264 60) rotate(4)">
+    <use href="#array"/><use href="#array" x="30"/><use href="#array" x="60"/>
+  </g>
+  <path d="M0 85Q155 65 230 79T360 70V90H0Z" fill="url(#hill)"/>
+  <path d="M340 90Q338 64 354 56Q355 76 340 90M345 90Q350 68 363 68V90M328 90Q312 85 310 75Q324 75 328 90" fill="#167c57"/>
+  <path d="M336 90Q322 78 324 66Q338 71 336 90M349 90Q357 72 366 75V90" fill="#b4e945"/>
+  <path d="M194 17q5-1 7 3 1-5 6-6M183 23q4-2 6 2 1-4 4-5" stroke="#4088a5" fill="none"/>
+</svg>

@@ -86,8 +86,13 @@ function reset() {
   pitch = -0.23;
   pause(false);
 }
+function canRefit() {
+  const p = state.player;
+  return !paused && p.grounded && !p.rope && !p.onIsland;
+}
 function pause(value) {
   paused = value;
+  $("parts").disabled = !canRefit();
   if (paused && document.pointerLockElement) document.exitPointerLock();
   jump = false;
   keys.clear();
@@ -108,8 +113,7 @@ function toggleRope(index) {
   else attach(state, index ?? selected);
 }
 function openYard() {
-  const p = state.player;
-  if (paused || !p.grounded || p.rope || p.onIsland) return;
+  if (!canRefit()) return;
   if (document.pointerLockElement) document.exitPointerLock();
   keys.clear();
   jump = false;
@@ -117,6 +121,15 @@ function openYard() {
   yard.show(state);
 }
 $("parts").onclick = openYard;
+$("closeYard").onclick = () => yard.dialog.close();
+$("resume").onclick = () => pause(false);
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+function showTime() {
+  $("clock").textContent = clock.format(new Date());
+}
+showTime();
+setInterval(showTime, 10000);
 $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
 markers.forEach((m, i) => {
@@ -224,7 +237,15 @@ function render() {
     return;
   }
   updateParts(ship.parts, ship.spin);
-  $("parts").disabled = !p.grounded || !!p.rope || p.onIsland;
+  const hull = ship.parts.hull;
+  const percent = `${hull.health}%`;
+  if ($("percent").value !== percent) {
+    $("percent").value = percent;
+    $("health").style.setProperty("--hp", percent);
+    $("health").classList.toggle("low", hull.health < 40);
+  }
+  $("hullLabel").textContent = hull.type === "keel" ? "Keel" : "Hull";
+  $("parts").disabled = !canRefit();
   $("parts").classList.toggle(
     "damaged",
     Object.values(ship.parts).some((part) => part.health < 100),

@@ -32,10 +32,19 @@ export function makeWind(boat) {
     source.start();
   }
   window.addEventListener("pointerdown", start, { once: true });
+  const audioButton = document.getElementById("audio");
+  function toggleSound() {
+    muted = !muted;
+    const label = muted ? "Unmute wind" : "Mute wind";
+    audioButton.setAttribute("aria-label", label);
+    audioButton.title = `${label} (M)`;
+    audioButton.setAttribute("aria-pressed", String(muted));
+  }
+  audioButton.onclick = toggleSound;
   window.addEventListener("keydown", (e) => {
     start();
     if (e.target instanceof HTMLInputElement) return;
-    if (e.code === "KeyM" && !e.repeat) muted = !muted;
+    if (e.code === "KeyM" && !e.repeat) toggleSound();
   });
   return ({ ship, player, time }, paused, parts = ship.parts) => {
     flag.visible = parts.hull.type === "hull";
