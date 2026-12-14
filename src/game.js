@@ -21,7 +21,10 @@ scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
 const { boat, rotors } = makeShip();
 const pilot = aviator();
 const line = new T.Line(
-  new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]),
+  new T.BufferGeometry().setAttribute(
+    "position",
+    new T.BufferAttribute(new Float32Array(13 * 3), 3),
+  ),
   new T.LineBasicMaterial({ color: 0x28252c }),
 );
 line.frustumCulled = false;
@@ -105,6 +108,7 @@ function update() {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
     jump: keys.delete("Space"),
+    reel: keys.has("KeyE") - keys.has("KeyQ"),
   });
 }
 
@@ -129,8 +133,14 @@ function render() {
   line.visible = !!p.rope;
   if (p.rope) {
     const positions = line.geometry.attributes.position;
-    positions.setXYZ(0, point.x, point.y, point.z);
-    positions.setXYZ(1, p.pos.x, p.pos.y + chest, p.pos.z);
+    const end = p.pos.clone();
+    end.y += chest;
+    const sag = Math.max(0, p.rope.length - end.distanceTo(point)) * 0.5;
+    for (let i = 0; i < positions.count; i++) {
+      const t = i / (positions.count - 1);
+      const pt = point.clone().lerp(end, t);
+      positions.setXYZ(i, pt.x, pt.y - 4 * t * (1 - t) * sag, pt.z);
+    }
     positions.needsUpdate = true;
   }
   const projected = point.project(camera);
@@ -138,6 +148,9 @@ function render() {
   marker.hidden = Math.abs(projected.z) > 1;
   marker.style.left = `${(projected.x + 1) * 50}%`;
   marker.style.top = `${(1 - projected.y) * 50}%`;
+  $("jump").hidden = !!p.rope;
+  $("reel").hidden = !p.rope;
+  $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
   $("action").textContent = p.rope ? "Release" : "Grapple";
   $("status").textContent = p.rope ? "Tethered" : p.grounded ? "On deck" : "In air";
   renderer.render(scene, camera);

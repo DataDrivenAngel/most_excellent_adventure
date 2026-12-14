@@ -43,3 +43,18 @@ test("catch a fall from the rail, swing, release, then recover", () => {
   for (let i = 0; i < 240; i++) step(state);
   assert.ok(p.grounded);
 });
+
+test("winch lifts smoothly, limits travel and keeps hold below deck", () => {
+  const state = createState();
+  const p = state.player;
+  attach(state);
+  step(state);
+  assert.ok(p.pos.y > 0 && p.pos.y < 0.15);
+  for (let i = 0; i < 90; i++) step(state, { reel: -1 });
+  assert.equal(p.rope.length, 1.2);
+  assert.ok(p.pos.y > 3);
+  p.pos.z = 3;
+  for (let i = 0; i < 360; i++) step(state, { reel: 1 });
+  assert.equal(p.rope.length, 24);
+  assert.ok(p.pos.y < -12);
+});

@@ -3,7 +3,7 @@
 [Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. This single-player test range runs entirely on the client.
 
 - Move with WASD and jump with Space. Drag to orbit and scroll to zoom.
-- Press F or click the gold ring to grapple. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
+- Press F or click the gold ring to grapple. Use Q to reel in or E to pay out. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
 - Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
 
 ## Development

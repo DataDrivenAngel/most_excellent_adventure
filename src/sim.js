@@ -29,7 +29,7 @@ export function attach(state) {
   offset.y += chest;
   const length = offset.length();
   if (length > 24) return;
-  player.rope = { length: player.grounded ? length * 0.74 : length };
+  player.rope = { length, pull: player.grounded ? 0.32 : 0 };
   if (player.grounded) {
     player.vel.copy(ship.vel).addScaledVector(offset.normalize(), -5);
     player.grounded = false;
@@ -49,7 +49,7 @@ export function constrain(player, point, velocity) {
   player.vel.addScaledVector(axis, -Math.max(0, outward));
 }
 
-export function step(state, { x = 0, z = 0, jump = false } = {}) {
+export function step(state, { x = 0, z = 0, jump = false, reel = 0 } = {}) {
   const { player: p, ship } = state;
   state.time += DT;
   const previousY = p.pos.y - ship.pos.y;
@@ -71,7 +71,14 @@ export function step(state, { x = 0, z = 0, jump = false } = {}) {
   }
   p.vel.y -= 16 * DT;
   p.pos.addScaledVector(p.vel, DT);
-  if (p.rope) constrain(p, anchor(ship), ship.vel);
+  if (p.rope) {
+    // The initial short pull lifts a grounded player clear of the deck.
+    const line = p.rope;
+    const rate = reel || (line.pull > 0 ? -1 : 0);
+    line.pull -= DT;
+    line.length = Math.max(1.2, Math.min(24, line.length + rate * DT * 5));
+    constrain(p, anchor(ship), ship.vel);
+  }
   const local = p.pos.clone().sub(ship.pos);
   p.grounded =
     previousY >= -0.001 && local.y <= 0 && Math.abs(local.x) <= 4.65 && Math.abs(local.z) <= 1.55;
