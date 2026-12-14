@@ -179,12 +179,38 @@ function makeWheel() {
   return wheel;
 }
 
+// A lookout on the port rail.
+function lookout() {
+  const m = new Model();
+  for (const s of [-1, 1]) {
+    m.box(brass, [0, 0.035, s * 0.083], [0.18, 0.065, 0.09]);
+  }
+  m.rock(ivory, [0.075, 0.236, 0], [0.33, 0.22, 0.197]);
+  m.rock(0xfffcf5, [-0.09, 0.474, 0], [0.2, 0.205, 0.194]);
+  for (const s of [-1, 1]) {
+    m.rock(0x8393aa, [0.16, 0.25, s * 0.15], [0.257, 0.14, 0.072]);
+    m.rock(0xffffff, [-0.23, 0.52, s * 0.1], [0.088, 0.1, 0.085]);
+    m.rock(0x1d2333, [-0.3, 0.51, s * 0.101], [0.04, 0.051, 0.039]);
+  }
+  m.rod(0xf34c2a, [-0.09, 0.31, 0], [-0.09, 0.389, 0], 0.194, 0.19);
+  m.rod(brass, [-0.25, 0.413, 0], [-0.435, 0.395, 0], 0.086, 0.03, 5);
+  const bird = m.mesh();
+  bird.position.set(-1.44, 0.95, -1.18);
+  return bird;
+}
+
 export function makeShip() {
   const m = new Model();
   hull(m);
   m.box(timber, [-2.12, 0.5, 0.96], [0.24, 1, 0.22]);
   rig(m);
+  const post = (from, to, r, color) =>
+    m.rod(color, [-1.44, from, -1.18], [-1.44, to, -1.18], r, r, 10);
+  post(0, 0.95, 0.317, timber);
+  for (const h of [0.07, 0.74, 0.884]) post(h, h + 0.066, 0.332, dark);
   const boat = m.mesh();
+  const gull = lookout();
+  boat.add(gull);
   const wheel = makeWheel();
   boat.add(wheel);
   const prop = new Model();
@@ -198,5 +224,5 @@ export function makeShip() {
     boat.add(rotor);
     return rotor;
   });
-  return { boat, rotors, wheel };
+  return { boat, rotors, wheel, gull };
 }

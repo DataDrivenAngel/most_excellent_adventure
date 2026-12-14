@@ -48,7 +48,7 @@ export function sky(scene, scenery) {
       vec3 sky=mix(vec3(1.,.93,.76),vec3(.28,.797,.945),smoothstep(-.33,.08,n.y));
       sky=mix(sky,vec3(.05,.43,.85),smoothstep(.01,.39,n.y));
       sky=mix(sky,vec3(.32,.76,.91),smoothstep(.23,.81,-n.y));
-      float s=distance(n,normalize(vec3(.81,.365,.49)));
+      float s=distance(n,normalize(vec3(.80,.262,.505)));
       sky+=vec3(1.,.68,.35)*(.33*exp(-4.*s)+.6*exp(-16.*s)+.8*(1.-smoothstep(.062,.064,s)));
       gl_FragColor=vec4(sky,1.);
     }`,
@@ -72,13 +72,13 @@ export function sky(scene, scenery) {
   for (let i = 0; i < 68; i++) {
     const a = random() * Math.PI * 2,
       r = 35 + random() * 150;
-    const h = i % 6 === 0 ? 14 + random() * 16 : -29 - random() * 12;
+    const h = i % 6 === 0 ? 25 + random() * 16 : -29 - random() * 12;
     for (let j = 0; j < 7; j++) {
       const s = 2 + random() * 7;
       clouds.rock(
         0xfff9ee,
-        [r * Math.cos(a), h, r * Math.sin(a) + j * 4],
-        [s * 1.3, s * 0.79, s * 1.65],
+        [r * Math.cos(a), h + (s - 4) * 0.6, r * Math.sin(a) + j * 5],
+        [s * 1.3, s * 0.83, s * 1.34],
         0,
       );
     }

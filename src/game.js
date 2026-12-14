@@ -27,7 +27,7 @@ sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
-const { boat, rotors, wheel } = makeShip();
+const { boat, rotors, wheel, gull } = makeShip();
 
 const ring = new T.Group();
 for (let i = 0; i < 12; i++) {
@@ -178,6 +178,8 @@ function render() {
   const { ship, player: p } = state;
   boat.position.copy(ship.pos);
   boat.rotation.y = ship.yaw;
+  gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
+  gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   wheel.rotation.x = -ship.turn * 0.8;
   sun.position.copy(ship.pos).add(lightOffset);
   sun.target.position.copy(ship.pos);
