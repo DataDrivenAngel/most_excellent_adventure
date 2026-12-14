@@ -31,7 +31,7 @@ function island(m, x, y, z, r, random) {
   }
 }
 
-export function sky(scene, scenery) {
+export function sky(scene, scenery, land) {
   let seed = 85;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
@@ -74,7 +74,7 @@ export function sky(scene, scenery) {
     island(platforms, x, y - r * 0.22, z, r, random);
     platforms.rod(0x64c6a3, [x, y - r * 0.24, z], [x, y, z], r, r, 64);
   }
-  scene.add(platforms.mesh());
+  land.add(platforms.mesh());
   const terrain = lands.mesh();
   terrain.castShadow = false;
   scenery.add(terrain);

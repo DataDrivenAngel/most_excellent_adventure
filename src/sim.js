@@ -33,7 +33,8 @@ export function createState() {
 }
 
 export function anchor(ship, index = 0) {
-  return hooks[index].clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
+  if (index.fixed) return index.fixed.clone();
+  return (index.local ?? hooks[index]).clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
 }
 
 function velocityAt(ship, point) {
@@ -47,7 +48,7 @@ export function toggleHelm(state) {
 }
 
 export function attach(state, index = 0) {
-  if (state.piloting || !hooks[index]) return;
+  if (state.piloting || (!hooks[index] && !index.fixed && !index.local)) return;
   const { ship, player } = state;
   const offset = player.pos.clone().sub(anchor(ship, index));
   offset.y += chest;
@@ -133,7 +134,7 @@ export function step(state, input = {}) {
     line.pull -= DT;
     line.length = Math.max(1.2, Math.min(24, line.length + rate * DT * 5));
     const point = anchor(ship, line.index);
-    constrain(p, point, velocityAt(ship, point));
+    constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
   const local = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
   p.grounded =

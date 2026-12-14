@@ -281,3 +281,7 @@ b {
     top: 80px;
   }
 }
+#reticle.ready {
+  background: #66ffce;
+  box-shadow: 0 0 0 2px #164746, 0 0 8px #66ffce;
+}

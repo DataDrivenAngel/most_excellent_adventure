@@ -18,7 +18,11 @@ scene.add(camera);
 const hands = makeHands(camera);
 const scenery = new T.Group();
 scene.add(scenery);
-const updateSky = sky(scene, scenery);
+const land = new T.Group();
+scene.add(land);
+const updateSky = sky(scene, scenery, land);
+const aim = new T.Raycaster();
+const center = new T.Vector2();
 const moon = new T.DirectionalLight(0xb6caff, 1.14);
 const lightOffset = new T.Vector3(-5, 12, 9);
 scene.add(moon.target);
@@ -222,7 +226,7 @@ function render() {
     }
     line.instanceMatrix.needsUpdate = true;
   }
-  // Keyboard and locked mouse favor the nearest ring to the reticle.
+  // Prefer a ring when aiming directly at it.
   const direction = camera.getWorldDirection(new T.Vector3());
   let best = -Infinity;
   for (let i = 0; i < hooks.length; i++) {
@@ -242,6 +246,16 @@ function render() {
     marker.style.left = `${(projected.x + 1) * 50}%`;
     marker.style.top = `${(1 - projected.y) * 50}%`;
   }
+  boat.updateMatrixWorld();
+  aim.setFromCamera(center, camera);
+  const hit = aim.intersectObjects([boat, land])[0];
+  if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {
+    selected =
+      hit.object === boat || hit.object.parent === boat
+        ? { local: boat.worldToLocal(hit.point) }
+        : { fixed: hit.point };
+  }
+  $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
   markers.forEach((m, i) => {
     m.classList.toggle("active", i === (p.rope?.index ?? selected));
   });

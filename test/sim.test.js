@@ -144,3 +144,14 @@ test("islands support walking independently of the ship until the edge", () => {
     assert.ok(p.pos.x > x + r && p.pos.y < y && !p.grounded);
   }
 });
+
+test("surface anchors stay fixed on land and rotate with the hull", () => {
+  const state = createState();
+  const fixed = new Vector3(1, 0, 12);
+  attach(state, { fixed });
+  state.ship.pos.x = 5;
+  state.ship.yaw = Math.PI / 2;
+  assert.deepEqual(anchor(state.ship, state.player.rope.index), fixed);
+  attach(state, { local: new Vector3(2, 1, 0) });
+  assert.ok(anchor(state.ship, state.player.rope.index).distanceTo(new Vector3(5, 1, -2)) < 1e-6);
+});
