@@ -164,7 +164,7 @@ function update() {
     yaw += state.ship.yaw - previous;
     return;
   }
-  if (state.player.grounded) yaw += state.ship.turn * DT;
+  if (state.player.grounded && !state.player.onIsland) yaw += state.ship.turn * DT;
   step(state, {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
@@ -248,12 +248,18 @@ function render() {
   touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck");
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
-  $("helm").hidden = !!p.rope || !p.grounded;
+  $("helm").hidden = !!p.rope || !p.grounded || p.onIsland;
   $("jump").hidden = !!p.rope;
   $("reel").hidden = !p.rope;
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
   $("action").textContent = p.rope ? "Release" : "Grapple";
-  $("status").textContent = p.rope ? "Tethered" : p.grounded ? "On deck" : "In air";
+  $("status").textContent = p.rope
+    ? "Tethered"
+    : p.onIsland
+      ? "On island"
+      : p.grounded
+        ? "On deck"
+        : "In air";
   if (state.piloting) {
     $("status").textContent = "At helm";
     $("length").textContent = ` · ${Math.hypot(ship.vel.x, ship.vel.z).toFixed(1)} m/s`;

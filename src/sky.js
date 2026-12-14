@@ -1,6 +1,8 @@
 import * as T from "../vendor/three.module.min.js";
 import { Model } from "./shapes.js";
 
+import { islands } from "./sim.js";
+
 function island(m, x, y, z, r, random) {
   const rock = [0x85665b, 0x60515b, 0x926855, 0x564560];
   m.rock(rock[0], [x, y - r * 0.64, z], [r, r * 0.85, r]);
@@ -61,14 +63,18 @@ export function sky(scene, scenery) {
   scene.add(dome);
   scene.fog = new T.FogExp2(0x593880, 0.009);
   const lands = new Model();
-  island(lands, -6, -7, -53, 5.6, random);
-  island(lands, 43, -5, -19, 5, random);
+
   for (let i = 0; i < 21; i++) {
     const a = (2 * Math.PI * i) / 21,
       r = 78 + random() * 85;
     island(lands, r * Math.cos(a), -25 + random() * 21, r * Math.sin(a), 2 + random() * 6, random);
   }
-  island(lands, 30, -3, 24, 5.4, random);
+  const platforms = new Model();
+  for (const { x, y, z, r } of islands) {
+    island(platforms, x, y - r * 0.22, z, r, random);
+    platforms.rod(0x64c6a3, [x, y - r * 0.24, z], [x, y, z], r, r, 64);
+  }
+  scene.add(platforms.mesh());
   const terrain = lands.mesh();
   terrain.castShadow = false;
   scenery.add(terrain);

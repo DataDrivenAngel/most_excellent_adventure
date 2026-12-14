@@ -44,7 +44,12 @@ export function makeHands(camera) {
   return (state) => {
     const { time, player, ship, piloting } = state;
     const stride =
-      player.grounded && !piloting ? Math.min(1, player.vel.distanceTo(ship.vel) / 4.5) : 0;
+      player.grounded && !piloting
+        ? Math.min(
+            1,
+            (player.onIsland ? player.vel.length() : player.vel.distanceTo(ship.vel)) / 4.5,
+          )
+        : 0;
     const reach = player.rope ? 1 : 0;
     const width = Math.min(1, camera.aspect / 1.45);
     const bob = 0.009 * Math.sin(time * 2.7) + stride * 0.032 * Math.sin(time * 11);

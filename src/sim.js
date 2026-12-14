@@ -6,6 +6,13 @@ import { crossedGate, gates } from "./course.js";
 export const DT = 1 / 60;
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
+// World coordinates at the center of each flat island top.
+export const islands = [
+  { x: 1, y: 0, z: 12, r: 3 },
+  { x: -6, y: -6, z: -53, r: 5.6 },
+  { x: 43, y: -4, z: -19, r: 5 },
+  { x: 30, y: -2, z: 24, r: 5.4 },
+];
 export const chest = 0.85;
 
 export function createState() {
@@ -18,6 +25,8 @@ export function createState() {
       pos: new Vector3(-4.05, 0, 0.95),
       vel: new Vector3(),
       grounded: true,
+      onIsland: false,
+      airJump: true,
       rope: null,
     },
   };
@@ -33,7 +42,8 @@ function velocityAt(ship, point) {
 }
 
 export function toggleHelm(state) {
-  if (state.player.grounded && !state.player.rope) state.piloting = !state.piloting;
+  if (state.player.grounded && !state.player.onIsland && !state.player.rope)
+    state.piloting = !state.piloting;
 }
 
 export function attach(state, index = 0) {
@@ -45,7 +55,10 @@ export function attach(state, index = 0) {
   if (length > 24) return;
   player.rope = { index, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
   if (player.grounded) {
-    player.vel.copy(velocityAt(ship, player.pos)).addScaledVector(offset.normalize(), -5);
+    if (player.onIsland) player.vel.setScalar(0);
+    else player.vel.copy(velocityAt(ship, player.pos));
+    player.onIsland = false;
+    player.vel.addScaledVector(offset.normalize(), -5);
     player.grounded = false;
   }
 }
@@ -80,6 +93,7 @@ export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const { x = 0, z = 0, jump = false, reel = 0 } = input;
   state.time += DT;
+  const previousY = p.pos.y;
   const deckPoint = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
   const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
@@ -92,9 +106,12 @@ export function step(state, input = {}) {
   }
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
-    // Follow the same point on a rotating deck, retaining its velocity on takeoff.
-    const carried = deckPoint.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
-    p.vel.subVectors(carried, p.pos).divideScalar(DT).addScaledVector(move, 4.5);
+    if (p.onIsland) p.vel.copy(move).multiplyScalar(4.5);
+    else {
+      // Follow the same point on a rotating deck, retaining its velocity on takeoff.
+      const carried = deckPoint.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
+      p.vel.subVectors(carried, p.pos).divideScalar(DT).addScaledVector(move, 4.5);
+    }
     if (jump) {
       p.vel.y += 7.5;
       p.grounded = false;
@@ -102,6 +119,10 @@ export function step(state, input = {}) {
   } else {
     p.vel.addScaledVector(move, DT * (p.rope ? 13 : 6));
     p.vel.multiplyScalar(1 - DT * 0.22);
+    if (jump && p.airJump && !p.rope) {
+      p.vel.y = 7.5;
+      p.airJump = false;
+    }
   }
   p.vel.y -= 16 * DT;
   p.pos.addScaledVector(p.vel, DT);
@@ -124,10 +145,21 @@ export function step(state, input = {}) {
     p.pos.y = ship.pos.y;
     p.vel.y = ship.vel.y;
   }
+  p.onIsland = false;
+  for (const { x, y, z, r } of islands) {
+    if (previousY >= y && p.pos.y <= y && Math.hypot(p.pos.x - x, p.pos.z - z) <= r) {
+      p.pos.y = y;
+      p.vel.y = 0;
+      p.onIsland = true;
+      p.grounded = true;
+      break;
+    }
+  }
   if (local.y < -30) {
     p.pos.set(-4.05, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.vel.copy(ship.vel);
     p.rope = null;
     p.grounded = true;
   }
+  if (p.grounded) p.airJump = true;
 }

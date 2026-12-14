@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { anchor, attach, chest, constrain, createState, step, toggleHelm } from "../src/sim.js";
+import {
+  anchor,
+  attach,
+  chest,
+  constrain,
+  createState,
+  islands,
+  step,
+  toggleHelm,
+} from "../src/sim.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 test("deck carries a standing passenger through hover and landing", () => {
@@ -99,4 +108,39 @@ test("switching spars in the air keeps momentum and follows the new anchor", () 
   point.y -= chest;
   assert.ok(p.pos.distanceTo(point) <= 1.201);
   assert.ok(p.pos.z < 0);
+});
+
+test("one midair jump reaches the first island and recharges on landing", () => {
+  const state = createState();
+  const p = state.player;
+  p.pos.set(1, 0, 1.4);
+  for (let i = 0; i < 95; i++) {
+    step(state, { z: 1, jump: i === 0 || i === 26 || i === 50 });
+    if (i === 26) assert.ok(p.vel.y > 7);
+    if (i === 50) assert.ok(p.vel.y < 1);
+  }
+  assert.ok(p.onIsland);
+  step(state, { jump: true });
+  assert.ok(!p.grounded);
+  for (let i = 0; i < 25; i++) step(state);
+  step(state, { jump: true });
+  assert.ok(p.vel.y > 7);
+});
+
+test("islands support walking independently of the ship until the edge", () => {
+  for (const { x, y, z, r } of islands) {
+    const state = createState();
+    const p = state.player;
+    p.pos.set(x, y + 1, z);
+    p.grounded = false;
+    state.ship.vel.x = 5;
+    state.ship.turn = 1;
+    for (let i = 0; i < 90; i++) step(state);
+    assert.ok(p.onIsland);
+    assert.deepEqual(p.pos.toArray(), [x, y, z]);
+    toggleHelm(state);
+    assert.equal(state.piloting, false);
+    for (let i = 0; i < 90; i++) step(state, { x: 1 });
+    assert.ok(p.pos.x > x + r && p.pos.y < y && !p.grounded);
+  }
 });
