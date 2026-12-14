@@ -1,0 +1,21 @@
+name: Check the demo
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Check the static release
+        run: |
+          test -s index.html
+          cmp node_modules/three/build/three.core.min.js vendor/three.core.min.js
+          cmp node_modules/three/build/three.module.min.js vendor/three.module.min.js
