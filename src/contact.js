@@ -1,5 +1,5 @@
 import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
-import { custom, engines, pieces } from "./hull.js";
+import { catalog, custom, directions, engines, pieces } from "./hull.js";
 import { islands } from "./terrain.js";
 
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
@@ -34,7 +34,8 @@ const solids = islands.map(({ wedges, cliffs }) => {
 export function collide(ship, onlyPart) {
   const blocks = pieces(ship.parts);
   const reach = blocks.reduce(
-    (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + (p.type === "sail" ? 6 : 1)),
+    (r, [, p]) =>
+      Math.max(r, Math.hypot(p.x, p.y, p.z) + (p.type === "sail" ? 6 : p.type === "ramp" ? 2 : 1)),
     8,
   );
   const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < reach);
@@ -56,6 +57,21 @@ export function collide(ship, onlyPart) {
       for (let i = -3; i <= 3; i++) add(0, 3.6, i * 0.58, 0.32);
     }
     if (p.type === "helm") add(0.3, 0.7, 0, 0.46);
+    if (catalog[p.type].access) {
+      const [dx, dz] = directions[p.rotation];
+      for (let i = 0; i < 8; i++) {
+        const t = (i + 0.5) / 8;
+        const x = p.type === "ladder" ? 0.32 : 0.5 - t * catalog[p.type].run;
+        for (const z of [-0.27, 0.27]) add(x * dx - z * dz, -2 * t, x * dz + z * dx, 0.3);
+      }
+      continue;
+    }
+    if (p.type === "hatch") {
+      for (const [dx, dz] of directions)
+        for (let t = -0.4; t <= 0.4; t += 0.2)
+          add(dx * 0.45 - dz * t, -0.06, dz * 0.45 + dx * t, 0.12);
+      continue;
+    }
     if (p.type === "pillar") {
       for (let h = -0.85; h < 0.8; h += 0.25) add(0, h, 0, 0.17);
       continue;

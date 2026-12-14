@@ -30,6 +30,43 @@ function deck(type) {
   return m.mesh();
 }
 
+function access(type) {
+  const m = new Model();
+  const oak = 0x814328,
+    brass = 0xffbd58,
+    blue = 0x156677;
+  if (type === "hatch") {
+    for (const side of [-1, 1]) {
+      m.box(blue, [side * 0.455, -0.06, 0], [0.09, 0.12, 1]);
+      m.box(brass, [0, -0.04, side * 0.455], [0.82, 0.08, 0.09]);
+    }
+  } else if (type === "ladder") {
+    for (const side of [-1, 1]) m.box(blue, [0.32, -1, side * 0.34], [0.09, 2, 0.09]);
+    for (let i = 0; i < 8; i++)
+      m.rod(brass, [0.3, -0.13 - 0.25 * i, -0.34], [0.3, -0.13 - 0.25 * i, 0.34], 0.038);
+  } else {
+    const stairs = type === "stairs",
+      run = stairs ? 1 : 2;
+    for (const side of [-1, 1]) {
+      const z = side * 0.425;
+      m.rod(blue, [0.46 - run, -1.96, z], [0.46, -0.06, z], 0.06);
+    }
+    for (let i = 0; i < 10; i++) {
+      const t = (i + 0.5) / 10;
+      const rot = stairs ? 0 : Math.PI / 4;
+      m.box(
+        i % 2 ? 0xd68d45 : 0xf0af60,
+        [0.5 - t * run, -2 * t - (stairs ? 0 : 0.06), 0],
+        [stairs ? 0.125 : 0.28, 0.09, 0.94],
+        [0, 0, rot],
+      );
+      if (stairs) m.box(oak, [0.46 - t, -2 * t - 0.1, 0], [0.04, 0.15, 0.9]);
+    }
+    m.box(brass, [0.465, -0.035, 0], [0.07, 0.07, 0.98]);
+  }
+  return m.mesh();
+}
+
 // Reuse geometry between identical parts and remove stale raycast targets.
 export function blocks(boat) {
   const panel = new Model();
@@ -39,6 +76,10 @@ export function blocks(boat) {
   pillar.box(0x844222, [0, -0.1, 0], [0.18, 1.8, 0.18]);
   for (const h of [-0.92, 0.66]) pillar.box(0xe7ad42, [0, h, 0], [0.28, 0.14, 0.28]);
   const models = {
+    stairs: access("stairs"),
+    ramp: access("ramp"),
+    ladder: access("ladder"),
+    hatch: access("hatch"),
     pillar: pillar.mesh(),
     tile: deck(),
     helm: deck("helm"),

@@ -330,6 +330,8 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
 }
 #yard #grid .core { background: #49647b; border-color: #91c2d4; color: white; }
 #yard #grid .socket { background: #087a70; color: #fffcb1; border: 1px dashed #b5ffda; }
+#yard #grid .installed.access { background: #98f2dd; color: #093850; font-size: 11px; }
+#yard #grid .tail { background: #c18049; color: white; }
 #yard #grid .installed { background: #ffd78a; color: #412f22; box-shadow: var(--raised); border: 0; }
 #yard #grid .below { border-color: #87aaa9; background: #376778; }
 #yard #grid .below.socket { background: #00836e; border: 1px solid #c4f695; color: white; }
@@ -433,6 +435,10 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #tray { padding-right: 12px; }
   #touch { display: block; touch-action: none; }
   .hook { width: 30px; height: 30px; }
+  #climbLadder {
+    position: absolute; bottom: calc(var(--task) + 118px); right: 12px;
+    width: min(52vw,200px); min-height: 42px; font-weight: bold;
+  }
   #stick, #actions {
     position: absolute;
     bottom: calc(var(--task) + 14px);

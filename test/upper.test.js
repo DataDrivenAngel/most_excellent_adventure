@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assemble, blueprint } from "../src/blueprint.js";
-import { cell, disconnected, example, piece, placementError, supported } from "../src/hull.js";
+import {
+  cell,
+  disconnected,
+  example,
+  lookout,
+  piece,
+  placementError,
+  supported,
+} from "../src/hull.js";
 import { starter } from "../src/parts.js";
+import { climbLadder, createState, deckLocal, install, step } from "../src/sim.js";
 
 function put(parts, type, x, z, y = 2, rotation = 0) {
   const p = piece(type, x, z, y, rotation);
@@ -41,4 +50,46 @@ test("sail and boom clearance applies in either installation order and on load",
   delete parts[cell(1, 0)];
   assert.match(placementError(parts, piece("sail", 1, 0)), /mast/);
   assert.match(placementError(starter(), piece("riser", 0, 0, 2)), /mast/);
+});
+
+test("walk up and down both access slopes without losing ground at the lip", () => {
+  for (const z of [-2, 2]) {
+    const s = createState();
+    install(s, assemble(blueprint(lookout())), true);
+    s.player.pos.set(0, 0, z);
+    for (let i = 0; i < 94; i++) {
+      step(s, { x: i < 43 ? 1 : i < 50 ? 0 : -1 });
+      assert.equal(s.player.grounded, true, `z=${z} tick ${i}`);
+      if (i === 46) assert.equal(deckLocal(s.ship, s.player.pos).y, 2);
+    }
+    assert.equal(deckLocal(s.ship, s.player.pos).y, 0);
+  }
+});
+test("ladder travels both ways on a moving ship and an open hatch lets you drop", () => {
+  const s = createState();
+  install(s, lookout(), true);
+  s.player.pos.set(2, 0, 1);
+  s.ship.vel.x = 3;
+  s.ship.turn = 0.4;
+  for (const h of [2, 0]) {
+    climbLadder(s);
+    assert.ok(s.player.climb);
+    for (let i = 0; i < 67; i++) step(s);
+    const feet = deckLocal(s.ship, s.player.pos);
+    assert.ok(s.player.grounded && Math.abs(feet.y - h) < 1e-5);
+  }
+  const t = createState();
+  install(t, lookout(), true);
+  t.player.pos.set(2, 2, 0);
+  step(t);
+  assert.ok(!t.player.grounded);
+  for (let i = 0; i < 38; i++) step(t);
+  assert.ok(t.player.grounded && deckLocal(t.ship, t.player.pos).y === 0);
+});
+test("ramp reserves its whole run and needs both endpoints", () => {
+  const parts = lookout();
+  assert.match(placementError(parts, piece("tile", 1, 2, 2)), /ramp/);
+  delete parts[cell(1, 2)];
+  assert.ok(disconnected(parts).includes(cell(2, 2, 2)));
+  assert.throws(() => assemble(blueprint(parts)));
 });

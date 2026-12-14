@@ -13,6 +13,10 @@ export const catalog = {
   keel: { name: "Keel", mass: 62, symbol: "◆" },
   riser: { name: "Raised deck", mass: 50, symbol: "R", upper: true },
   pillar: { name: "Pillar", mass: 18, symbol: "P", upper: true, edge: true },
+  stairs: { name: "Stairs", symbol: "S", mass: 38, upper: true, edge: true, access: true, run: 1 },
+  ramp: { name: "Ramp", symbol: "/", mass: 40, upper: true, edge: true, access: true, run: 2 },
+  ladder: { name: "Ladder", symbol: "H", mass: 12, upper: true, edge: true, access: true },
+  hatch: { name: "Open hatch", symbol: "□", mass: 10, upper: true, edge: true },
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
 };
 for (const [type, engine] of Object.entries(engines)) {
@@ -48,16 +52,47 @@ function footing(parts, x, z) {
   return ["beam", "tile", "keel"].includes(parts[id]?.type) ? id : null;
 }
 
+// Access pieces point uphill. A ramp also occupies the square behind its top.
+export function along(p, distance) {
+  const [dx, dz] = directions[p.rotation];
+  return { x: p.x + dx * distance, z: p.z + dz * distance };
+}
+
+export function rampOver(parts, x, z) {
+  for (const [i, [dx, dz]] of directions.entries()) {
+    const p = parts[cell(x + dx, z + dz, 2)];
+    if (p?.type === "ramp" && p.rotation === i) return p;
+  }
+}
+
+function accessEnds(parts, p) {
+  const top = along(p, 1);
+  const low = along(p, p.type === "ramp" ? -1 : 0);
+  const landing = cell(top.x, top.z, 2);
+  const floor = footing(parts, low.x, low.z);
+  if (!floor || !parts[landing] || catalog[parts[landing].type].edge) return [];
+  return [landing, floor];
+}
+
 // Reserve the boom behind a custom mast and the fixed rigging on Skylark.
 // Check both installation orders, including reassembly from a saved design.
 function clearance(parts, { x, z, y, type }) {
   if (!y) {
-    if (catalog[type].system && (parts[cell(x, z, 1)] || parts[cell(x, z, 2)]))
+    if (
+      catalog[type].system &&
+      (parts[cell(x, z, 1)] || parts[cell(x, z, 2)] || rampOver(parts, x, z))
+    )
       return "Keep this column clear above the module";
-    if (type === "sail" && [1, 2].some((d) => parts[cell(x - d, z, 2)] || parts[cell(x - d, z, 1)]))
+    if (
+      type === "sail" &&
+      [1, 2].some(
+        (d) => parts[cell(x - d, z, 2)] || parts[cell(x - d, z, 1)] || rampOver(parts, x - d, z),
+      )
+    )
       return "Leave two squares behind the mast clear";
     return "";
   }
+  if (rampOver(parts, x, z)) return "Keep the foot of the ramp clear";
   if (catalog[parts[cell(x, z)]?.type]?.system) return "Keep the module below clear";
   if ([1, 2].some((d) => parts[cell(x + d, z)]?.type === "sail"))
     return "Keep the sail and boom clear";
@@ -77,6 +112,7 @@ function clearance(parts, { x, z, y, type }) {
 
 function connections(parts, p) {
   const { x, z, y, type, rotation } = p;
+  if (catalog[type].access) return accessEnds(parts, p);
   if (type === "riser" || type === "pillar") {
     const base = footing(parts, x, z);
     return base ? [base] : [];
@@ -123,8 +159,15 @@ export function placementError(parts, p) {
     if (!y && Math.abs(z) === 2 && Math.abs(x) > 1) return "Keep the rails and engines clear";
   }
   if (type === "keel" && (z !== 0 || y !== 0)) return "Extend the keel fore or aft";
-  if (type === "riser" && y !== 2) return "Choose Upper over a deck or beam";
+  if (catalog[type].upper && y === 0) return "Choose Upper first";
+  if (type === "ramp") {
+    const low = along(p, -1);
+    if (parts[cell(low.x, low.z, 2)]) return "Clear the square behind the ramp";
+    const issue = clearance(parts, { ...p, ...low });
+    if (issue) return issue;
+  }
   if (!connections(parts, p).length) {
+    if (catalog[type].access) return "Aim the arrow at an upper floor from a clear base";
     if (engines[type]) return "Fit a pod next to a beam";
     if (type === "riser" || type === "pillar") return "Build a deck or beam below first";
     if (y === 2 && type !== "panel") return "Start with Raised deck or a pillar";
@@ -141,7 +184,11 @@ export function disconnected(parts) {
   do {
     count = reached.size;
     for (const [id, p] of blocks) {
-      if (!reached.has(id) && connections(parts, p).some((n) => reached.has(n))) reached.add(id);
+      if (reached.has(id)) continue;
+      const links = connections(parts, p);
+      const ready = (n) => reached.has(n);
+      if (catalog[p.type].access ? links.length && links.every(ready) : links.some(ready))
+        reached.add(id);
     }
   } while (count !== reached.size);
   return blocks.filter(([id]) => !reached.has(id)).map(([id]) => id);
@@ -157,10 +204,34 @@ export function supported(parts, x, z, y = 0) {
       Math.abs(p.z - z) <= 0.50001,
   );
 }
+// Intersect the walking surface along world vertical on a banked ship.
+// Stair treads share the smooth incline so the camera never hops between steps.
+export function incline(parts, point, bank = 0) {
+  for (const p of Object.values(parts)) {
+    const run = catalog[p.type]?.run;
+    if (!run) continue;
+    const [dx, dz] = directions[p.rotation];
+    const slope = 2 / run;
+    const x = point.x - p.x,
+      z = point.z - p.z;
+    const k = dz * slope * Math.tan(bank);
+    const height = (2 + slope * (x * dx + z * dz - 0.5) - k * point.y) / (1 - k);
+    const side = x * dz - (z - (point.y - height) * Math.tan(bank)) * dx;
+    if (height >= -1e-6 && height <= 2.000001 && Math.abs(side) <= 0.5) return height;
+  }
+  return null;
+}
+
 export function deckHeight(parts, from, to, bank, walking) {
+  const slope = incline(parts, to, bank);
+  if (
+    slope !== null &&
+    ((walking && Math.abs(from.y - slope) < 0.26) || (from.y >= slope - 0.001 && to.y <= slope))
+  )
+    return slope;
   for (const h of [2, 0]) {
-    if (from.y < h - 0.001 || (to.y > h + 0.00001 && !(walking && Math.abs(from.y - h) < 0.001)))
-      continue;
+    const stepOff = walking && Math.abs(from.y - h) < 0.26;
+    if (!stepOff && (from.y < h - 0.001 || to.y > h + 0.00001)) continue;
     const z = to.z - (to.y - h) * Math.tan(bank);
     if (supported(parts, to.x, z, h)) return h;
   }
@@ -198,5 +269,18 @@ export function example(wide) {
     if (wide) add("beam", -2, 2 * side);
     add("cruise", -2, (wide ? 3 : 2) * side);
   }
+  return parts;
+}
+
+export function lookout() {
+  const parts = example(true);
+  const add = (type, x, z) => {
+    parts[cell(x, z, 2)] = piece(type, x, z, 2);
+  };
+  for (let z = -2; z <= 2; z++) add(Math.abs(z) === 2 ? "riser" : "tile", 3, z);
+  add("ramp", 2, 2);
+  add("stairs", 2, -2);
+  add("ladder", 2, 1);
+  add("hatch", 2, 0);
   return parts;
 }

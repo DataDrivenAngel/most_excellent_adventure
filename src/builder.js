@@ -7,8 +7,10 @@ import {
   custom,
   disconnected,
   example,
+  lookout,
   piece,
   placementError,
+  rampOver,
 } from "./hull.js";
 import { starter } from "./parts.js";
 
@@ -26,6 +28,8 @@ export function builder(change, refresh) {
   let upper = false;
   const hint = byId("hint");
   function help() {
+    if (catalog[tool.value].access) return "Turn arrow toward upper floor. Tap + to fit.";
+    if (tool.value === "hatch") return "Open hole for dropping or jumping through.";
     if (tool.value === "pillar") return "Add a pillar on +, then fit Deck above.";
     if (tool.value === "riser") return "Tap + above a floor to add a raised deck.";
     if (upper) return "Extend with + or select Raised deck to start.";
@@ -68,9 +72,9 @@ export function builder(change, refresh) {
   byId("examples").onchange = (e) => {
     const choice = e.target.value;
     if (!choice) return;
-    upper = false;
     tool.value = "tile";
-    change(() => example(choice === "raft"));
+    upper = choice === "lookout";
+    change(() => (upper ? lookout() : example(choice === "raft")));
     e.target.value = "";
   };
   byId("orbitLeft").onclick = () => {
@@ -111,6 +115,11 @@ export function builder(change, refresh) {
       const preview = () => {
         const p = candidate(x, z),
           installed = parts[cell(x, z, p.y)];
+        if (upper && rampOver(parts, x, z)) {
+          ghost = null;
+          hint.textContent = "Remove ramp";
+          return;
+        }
         const issue = placementError(parts, p);
         ghost = installed || fixed(x, z) ? null : { ...p, invalid: !!issue };
         byId("hint").textContent = fixed(x, z)
@@ -125,6 +134,11 @@ export function builder(change, refresh) {
         const p = candidate(x, z),
           id = cell(x, z, p.y);
         if (fixed(x, z)) return preview();
+        const tail = upper && rampOver(parts, x, z);
+        if (tail)
+          return change((next) => {
+            delete next[cell(tail.x, tail.z, 2)];
+          });
         if (parts[id])
           change((next) => {
             delete next[id];
@@ -177,6 +191,7 @@ export function builder(change, refresh) {
         const p = candidate(x, z);
         const id = cell(x, z, p.y),
           installed = parts[id];
+        const tail = upper && rampOver(parts, x, z);
         const socket = !placementError(parts, p);
         const locked = fixed(x, z);
         button.dataset.cell = id;
@@ -197,17 +212,26 @@ export function builder(change, refresh) {
           button.classList.add("warning");
         button.textContent =
           installed?.x !== undefined
-            ? catalog[installed.type].symbol
-            : locked
-              ? x === 4 && z === 0
-                ? "▲"
-                : ""
-              : socket
-                ? "+"
-                : "·";
+            ? catalog[installed.type].access
+              ? catalog[installed.type].symbol + "↑→↓←"[installed.rotation]
+              : catalog[installed.type].symbol
+            : tail
+              ? "·"
+              : locked
+                ? x === 4 && z === 0
+                  ? "▲"
+                  : ""
+                : socket
+                  ? "+"
+                  : "·";
+        if (catalog[installed?.type]?.access) button.classList.add("access");
+        if (tail) {
+          button.textContent = "⁄";
+          button.classList.add("tail");
+        }
         button.setAttribute(
           "aria-label",
-          `${locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
+          `${tail ? "Remove ramp" : locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
         );
       }
       hint.textContent = help();

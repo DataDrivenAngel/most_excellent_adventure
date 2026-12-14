@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "../vendor/three.module.min.js";
 import { builder } from "./builder.js";
 import { collide } from "./contact.js";
-import { custom, launchError, pieces, supported } from "./hull.js";
+import { custom, incline, launchError, pieces, supported } from "./hull.js";
 import { engines, mounts, stats } from "./parts.js";
 import { deckLocal, install } from "./sim.js";
 
@@ -77,8 +77,14 @@ export function refit() {
     const feet = deckLocal(ship, state.player.pos);
     issue ||= launchError(draft);
 
-    if (!replacing && !state.piloting && !supported(draft, feet.x, feet.z, Math.round(feet.y)))
-      issue = "Step off that tile before removing it.";
+    if (!replacing && !state.piloting) {
+      const slope = incline(draft, feet, ship.bank);
+      const safe =
+        slope !== null
+          ? Math.abs(feet.y - slope) < 0.001
+          : [0, 2].some((y) => Math.abs(feet.y - y) < 0.001 && supported(draft, feet.x, feet.z, y));
+      if (!safe) issue = "Move off this square before editing it.";
+    }
     const added = Object.keys(draft).filter(
       (id) =>
         !ship.parts[id] ||

@@ -44,6 +44,13 @@ export function makePilot(scene) {
     const speed = p.onIsland ? p.vel.length() : p.vel.distanceTo(ship.vel);
     const stride = piloting ? 0 : Math.sin(time * 11) * Math.min(1, speed / 4.5);
     for (const { arm, leg, side } of limbs) {
+      if (p.climb) {
+        const reach = side * Math.sin(6 * Math.PI * p.climb.progress);
+        arm.rotation.x = 2.32 + reach * 0.61;
+        arm.rotation.z = side * 0.12;
+        leg.rotation.x = 0.4 - reach * 0.38;
+        continue;
+      }
       leg.rotation.x = p.grounded ? side * stride * 0.62 : side * 0.38 - 0.21;
       arm.rotation.x = p.rope && side === 1 ? 2.32 : piloting ? 1.4 : -leg.rotation.x;
       arm.rotation.z = side * (p.grounded ? 0.09 : 0.59);

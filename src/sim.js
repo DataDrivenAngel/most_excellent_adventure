@@ -1,4 +1,4 @@
-import { custom, deckHeight, moduleOf } from "./hull.js";
+import { along, custom, deckHeight, moduleOf } from "./hull.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -72,13 +72,56 @@ function velocityAt(ship, point) {
   return angular.cross(radius).add(ship.vel);
 }
 
+export function nearbyLadder(state) {
+  const { player, ship } = state;
+  if (!player.grounded || player.onIsland || state.piloting || player.rope || player.climb) return;
+  const feet = deckLocal(ship, player.pos);
+  for (const p of Object.values(ship.parts)) {
+    if (p.type !== "ladder") continue;
+    const high = along(p, 1);
+    const down = feet.y > 1.99;
+    const start = down ? high : p;
+    if ((down || Math.abs(feet.y) < 0.01) && Math.hypot(start.x - feet.x, start.z - feet.z) < 0.74)
+      return { p, high, down };
+  }
+}
+
+export function climbLadder(state) {
+  const ladder = nearbyLadder(state);
+  if (!ladder) return;
+  const { player, ship } = state;
+  player.climb = { ...ladder, from: deckLocal(ship, player.pos), progress: 0 };
+  player.grounded = false;
+  player.run.setScalar(0);
+}
+
+function climbStep(ship, player) {
+  const { p, high, from, down } = player.climb;
+  const t = Math.min(1, player.climb.progress + DT / 1.05);
+  player.climb.progress = t;
+  const rise = down ? Math.max(0, 1.25 * (1 - t)) : t * 1.25;
+  const point = new Vector3(p.x, 2 * Math.min(1, rise), p.z);
+  const landing = new Vector3(high.x, 2, high.z);
+  if (down) point.lerp(from, Math.max(0, 1 - t * 5));
+  else if (t < 0.2) point.lerp(from, 1 - t * 5);
+  else point.lerp(landing, Math.max(0, 5 * t - 4));
+  player.pos.copy(deckWorld(ship, point));
+  player.vel.copy(velocityAt(ship, player.pos));
+  if (t === 1) {
+    player.climb = null;
+    player.grounded = true;
+    player.airJump = true;
+  }
+}
+
 export function toggleHelm(state) {
   if (state.player.grounded && !state.player.onIsland && !state.player.rope)
     state.piloting = !state.piloting;
 }
 
 export function attach(state, index = 0) {
-  if (state.piloting || (!hooks[index] && !index.fixed && !index.local)) return;
+  if (state.player.climb || state.piloting || (!hooks[index] && !index.fixed && !index.local))
+    return;
   const { ship, player } = state;
   const offset = player.pos.clone().sub(anchor(ship, index));
   offset.y += chest;
@@ -138,6 +181,7 @@ export function install(state, parts, replace) {
   ship.parts = parts;
   ship.impact = null;
   player.rope = null;
+  player.climb = null;
   if (replace || state.piloting) {
     player.pos.copy(deckWorld(ship, station(ship, state.piloting)));
     player.run.setScalar(0);
@@ -162,6 +206,7 @@ export function step(state, input = {}) {
     ship.impact = { ...contact, until: state.time + 1.5 };
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
+  if (p.climb) return climbStep(ship, p);
   if (piloting) {
     p.run.setScalar(0);
     p.pos.copy(deckWorld(ship, station(ship, true)));

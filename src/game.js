@@ -5,7 +5,17 @@ import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
 import { makeShip } from "./ship.js";
-import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
+import {
+  anchor,
+  attach,
+  climbLadder,
+  createState,
+  DT,
+  hooks,
+  nearbyLadder,
+  step,
+  toggleHelm,
+} from "./sim.js";
 import { sky } from "./sky.js";
 import { setupTouch } from "./touch.js";
 import { makeWind } from "./wind.js";
@@ -44,6 +54,7 @@ const { boat, updateParts, wheel, gull, lamp } = makeShip();
 
 const yard = refit();
 const wind = makeWind(boat);
+const touchScreen = matchMedia("(pointer: coarse)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lean = 0,
   dip = 0;
@@ -140,6 +151,7 @@ function press(code) {
   if (code === "Escape") pause(!paused);
   if (code === "KeyR") reset();
   if (paused) return;
+  if (code === "KeyC") return climbLadder(state);
   if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) {
     if (state.player.rope) {
@@ -158,6 +170,7 @@ function press(code) {
   if (code === "KeyF") toggleRope();
   keys.add(code);
 }
+$("climbLadder").onclick = () => press("KeyC");
 const touch = setupTouch(press, (code) => keys.delete(code));
 window.addEventListener("keydown", (e) => {
   if (yard.dialog.open) return;
@@ -257,11 +270,18 @@ function render() {
     Object.values(ship.parts).some((part) => part.health < 100),
   );
 
-  const guide = ship.impact
-    ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
-    : p.onIsland
-      ? inscriptionAt(p.pos)
-      : null;
+  const ladder = nearbyLadder(state);
+  $("climbLadder").hidden = !ladder;
+  const climbKey = touchScreen.matches ? "" : "C · ";
+  const guide = ladder
+    ? ladder.down
+      ? `${climbKey}Climb down`
+      : `${climbKey}Climb up`
+    : ship.impact
+      ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+      : p.onIsland
+        ? inscriptionAt(p.pos)
+        : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
   wind(state, paused);
@@ -350,13 +370,15 @@ function render() {
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
   $("actionKey").textContent = p.rope ? "Space / F" : "F";
   $("action").textContent = p.rope ? "Release" : "Grapple";
-  $("status").textContent = p.rope
-    ? "Tethered"
-    : p.onIsland
-      ? "On island"
-      : p.grounded
-        ? "On deck"
-        : "In air";
+  $("status").textContent = p.climb
+    ? "Climbing"
+    : p.rope
+      ? "Tethered"
+      : p.onIsland
+        ? "On island"
+        : p.grounded
+          ? "On deck"
+          : "In air";
   if (state.piloting) {
     $("status").textContent = "At helm";
     $("length").textContent = ` · ${Math.hypot(ship.vel.x, ship.vel.z).toFixed(1)} m/s`;
