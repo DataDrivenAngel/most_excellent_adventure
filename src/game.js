@@ -113,7 +113,7 @@ function openYard() {
   keys.clear();
   jump = false;
   drag = null;
-  yard.show(state.ship);
+  yard.show(state);
 }
 $("parts").onclick = openYard;
 $("reset").onclick = reset;

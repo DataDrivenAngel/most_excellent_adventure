@@ -1,12 +1,22 @@
 import { PerspectiveCamera, Vector3 } from "../vendor/three.module.min.js";
+import { builder } from "./builder.js";
 import { collide } from "./contact.js";
+import { pieces, supported } from "./hull.js";
 import { engines, mounts, stats } from "./parts.js";
+import { deckLocal } from "./sim.js";
 
 const byId = (id) => document.getElementById(id);
 
 export function refit() {
   const dialog = byId("yard");
-  let ship, draft;
+  let ship, draft, state;
+  function change(edit) {
+    const next = structuredClone(draft);
+    edit(next);
+    draft = next;
+    refresh();
+  }
+  const build = builder(change);
   const camera = new PerspectiveCamera(55, 1, 0.1, 500);
   const bays = mounts.map((id) => {
     const label = document.createElement("label");
@@ -38,20 +48,29 @@ export function refit() {
     byId("mass").textContent = `${mass} kg`;
     byId("accel").textContent = `${acceleration.toFixed(1)} m/s²`;
     byId("climb").textContent = `${climb.toFixed(1)} m/s`;
-    const blocked = mounts.some(
+    let issue = build.refresh(draft);
+    const feet = deckLocal(ship, state.player.pos);
+    if (!supported(draft, feet.x, feet.z, Math.round(feet.y)))
+      issue = "Step off that tile before removing it.";
+    const added = pieces(draft)
+      .filter(([id]) => !ship.parts[id])
+      .map(([id]) => id);
+    const blocked = [...mounts, ...added].some(
       (id) =>
-        ship.parts[id].type === "empty" &&
+        (!ship.parts[id] || ship.parts[id].type === "empty") &&
         draft[id].type !== "empty" &&
         collide({ ...ship, parts: draft, pos: ship.pos.clone(), vel: ship.vel.clone() }, id),
     );
-    byId("balance").textContent = blocked
-      ? "Move clear of the cliff to fit this engine."
-      : !acceleration
-        ? "No thrust. Fit or repair an engine."
-        : bias === 0
-          ? "Balanced thrust · flies straight"
-          : `Pulls to ${bias > 0 ? "port" : "starboard"} under thrust`;
-    byId("apply").disabled = blocked;
+    byId("balance").textContent =
+      issue ||
+      (blocked
+        ? "Move clear of the cliff to fit this part."
+        : !acceleration
+          ? "No thrust. Fit or repair an engine."
+          : bias === 0
+            ? "Balanced thrust · flies straight"
+            : `Pulls to ${bias > 0 ? "port" : "starboard"} under thrust`);
+    byId("apply").disabled = blocked || !!issue;
     byId("repair").disabled = Object.values(draft).every((part) => part.health === 100);
   }
   byId("repair").onclick = () => {
@@ -67,13 +86,15 @@ export function refit() {
   return {
     dialog,
     show(current) {
-      ship = current;
+      state = current;
+      ship = state.ship;
+      build.reset();
       draft = structuredClone(ship.parts);
       refresh();
       dialog.showModal();
     },
     preview(boat, updateParts) {
-      updateParts(draft, ship.spin);
+      updateParts(draft, ship.spin, build.ghost);
       const panel = dialog.getBoundingClientRect();
       const below = panel.width > innerWidth / 2;
       const width = below ? innerWidth : panel.left;
@@ -87,9 +108,10 @@ export function refit() {
         innerWidth,
         innerHeight,
       );
-      const target = boat.localToWorld(new Vector3(-2, 0.65, 0));
+      const target = boat.localToWorld(new Vector3(build.active ? 0 : -2, 0.65, 0));
       camera.position
-        .set(-9, 4.5, 1.4)
+        .set(...(build.active ? [-9, 13, 0] : [-9, 4.5, 1.4]))
+        .applyAxisAngle(new Vector3(0, 1, 0), build.angle)
         .multiplyScalar(scale)
         .applyQuaternion(boat.quaternion)
         .add(target);

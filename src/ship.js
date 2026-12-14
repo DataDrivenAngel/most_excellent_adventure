@@ -1,4 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
+import { blocks } from "./blocks.js";
 import { engines, mounts } from "./parts.js";
 import { Model, weather } from "./shapes.js";
 import { hooks } from "./sim.js";
@@ -289,7 +290,9 @@ export function makeShip() {
       if (health > 0) rotor.rotation.x = spin * side;
     };
   });
-  function updateParts(parts, spin) {
+  const updateBlocks = blocks(boat);
+  function updateParts(parts, spin, ghost) {
+    updateBlocks(parts, ghost);
     for (const update of pods) update(parts, spin);
   }
   return { boat, updateParts, wheel, gull, lamp };

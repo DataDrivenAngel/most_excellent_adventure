@@ -1,4 +1,5 @@
 import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
+import { pieces } from "./hull.js";
 import { islands } from "./terrain.js";
 
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
@@ -31,19 +32,27 @@ const solids = islands.map(({ wedges, cliffs }) => {
 });
 
 export function collide(ship, onlyPart) {
-  const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < 8);
+  const blocks = pieces(ship.parts);
+  const reach = blocks.reduce((r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + 1), 8);
+  const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < reach);
   if (!nearby.length) return null;
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
   const center = new Vector3(),
     nearest = new Vector3(),
     normal = new Vector3();
+  const colliders = shapes.slice();
+  for (const [part, p] of blocks) {
+    for (const dx of [-0.25, 0.25])
+      for (const dz of [-0.25, 0.25])
+        colliders.push({ part, local: new Vector3(p.x + dx, p.y - 0.13, p.z + dz), r: 0.35 });
+  }
   let impact = null;
   // At 60 Hz the fastest tip travels less than the smallest radius per step.
   // Correct the deepest overlap first, then check again at the corrected pose.
   for (let pass = 0; pass < 5; pass++) {
     let depth = 0,
       part;
-    for (const shape of shapes) {
+    for (const shape of colliders) {
       if (onlyPart && shape.part !== onlyPart) continue;
       if (ship.parts[shape.part].type === "empty") continue;
       center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);

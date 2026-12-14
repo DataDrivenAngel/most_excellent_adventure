@@ -1,3 +1,4 @@
+import { deckHeight } from "./hull.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -186,14 +187,11 @@ export function step(state, input = {}) {
     constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
   const local = deckLocal(ship, p.pos);
-  p.grounded =
-    deckPoint.y >= -0.001 &&
-    (local.y <= 0.00001 || (p.grounded && !p.onIsland)) &&
-    Math.abs(local.x) <= 4.65 &&
-    Math.abs(local.z - local.y * Math.tan(ship.bank)) <= 1.55;
+  const height = deckHeight(ship.parts, deckPoint, local, ship.bank, p.grounded && !p.onIsland);
+  p.grounded = height !== null;
   if (p.grounded) {
     // Project vertically so gravity never slides a passenger across the tilted deck.
-    p.pos.y -= local.y / Math.cos(ship.bank);
+    p.pos.y -= (local.y - height) / Math.cos(ship.bank);
     p.vel.y = velocityAt(ship, p.pos).y;
   }
   const floor = groundAt(p.pos.x, p.pos.z);
