@@ -34,6 +34,7 @@ export function makeWind(boat) {
   window.addEventListener("pointerdown", start, { once: true });
   window.addEventListener("keydown", (e) => {
     start();
+    if (e.target instanceof HTMLInputElement) return;
     if (e.code === "KeyM" && !e.repeat) muted = !muted;
   });
   return ({ ship, player, time }, paused, parts = ship.parts) => {

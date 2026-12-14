@@ -422,3 +422,27 @@ body:has(#yard[open]) > :is(header, nav, footer, div, .hook) { visibility: hidde
   background: white;
   pointer-events: none;
 }
+#yard #designName {
+  display: block;
+  width: 100%;
+  height: 40px;
+  user-select: text;
+  padding: 0 10px;
+  font: inherit;
+  color: #fff;
+  border: 1px solid #ffffff70;
+  background: #0b0b22;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+#library label { color: #b2e8f5; display: block; font-size: 14px; }
+#library button { margin: 6px 0 14px; }
+#saveStatus { font-size: 14px; margin: 0 0 12px; }
+#yard:has(#library:not([hidden])) #repair { display: none; }
+#yard:has(#library:not([hidden])) h2 { display: none; }
+#yard:has(#library:not([hidden])) small { display: none; }
+@media (max-width: 590px) and (orientation: portrait) {
+  #yard:has(#builder:not([hidden])) { max-height: 70dvh; padding: 10px; }
+  #yard:has(#builder:not([hidden])) #grid { max-width: clamp(260px, calc(70dvh - 294px), 318px); }
+  #yard:has(#builder:not([hidden])) > .yard-buttons:last-child { position: static; }
+}

@@ -1,3 +1,4 @@
+import { designs } from "./designs.js";
 import {
   bare,
   catalog,
@@ -24,17 +25,26 @@ export function builder(change, refresh) {
     level = byId("level");
   const cells = [];
   for (const [type, info] of Object.entries(catalog)) tool.add(new Option(info.name, type));
-  function switchTab(build) {
-    byId("builder").hidden = !build;
-    byId("systemsView").hidden = build;
-    byId("systems").setAttribute("aria-pressed", String(!build));
-    byId("build").setAttribute("aria-pressed", String(build));
+  const openLibrary = designs(
+    () => parts,
+    (plan) => {
+      tool.value = "tile";
+      level.value = "0";
+      change(() => plan);
+    },
+  );
+  function switchTab(tab) {
+    byId("builder").hidden = tab !== "build";
+    byId("systemsView").hidden = tab !== "systems";
+    byId("library").hidden = tab !== "designs";
+    if (tab === "designs") openLibrary();
+    for (const button of byId("tabs").children)
+      button.setAttribute("aria-pressed", String(button.id === tab));
     ghost = null;
     angle = 0;
     zoom = 1;
   }
-  byId("systems").onclick = () => switchTab(false);
-  byId("build").onclick = () => switchTab(true);
+  for (const button of byId("tabs").children) button.onclick = () => switchTab(button.id);
   byId("newHull").onclick = () => {
     level.value = "0";
     tool.value = "tile";
@@ -113,7 +123,7 @@ export function builder(change, refresh) {
   };
   return {
     reset() {
-      switchTab(false);
+      switchTab("systems");
       level.value = "0";
       tool.value = "tile";
       rotation = 0;
@@ -174,7 +184,7 @@ export function builder(change, refresh) {
       return zoom;
     },
     get active() {
-      return !byId("builder").hidden;
+      return byId("systemsView").hidden;
     },
   };
 }

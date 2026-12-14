@@ -34,7 +34,15 @@
     <div class="yard-buttons" id="tabs">
       <button id="systems" aria-pressed="true">Systems</button>
       <button id="build" aria-pressed="false">Build deck</button>
+      <button id="designs" aria-pressed="false">Designs</button>
     </div>
+    <section id="library" hidden>
+      <label>Design name<input id="designName" placeholder="My airship" maxlength="40" autocomplete="off"></label>
+      <button id="saveDesign" disabled>Save draft</button>
+      <label>Saved ships<select id="saved"></select></label>
+      <button id="loadDesign" disabled>Preview selected ship</button>
+      <p id="saveStatus" role="status"></p>
+    </section>
     <section id="builder" hidden>
       <div class="yard-buttons">
         <button id="newHull">New hull</button>
