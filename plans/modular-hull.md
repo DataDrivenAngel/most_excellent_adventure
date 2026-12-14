@@ -19,6 +19,16 @@ Open **B → Build deck → Presets** for the Skiff and Raft, or select **New hu
 
 The editor uses an 11 × 11 grid with a main deck and an upper deck 2 m higher. Whole-meter spacing puts the keel down the centerline of each preset. Installed engines face forward. The mast provides grapple points. Docks, wind propulsion, crafting, multiplayer and pieces breaking loose in flight stay in the [main roadmap](20261214.md).
 
+## Upper decks
+
+Choose **Build deck → Upper · 2 m**. A green + places a Raised deck with posts on a clear floor. The tool then switches to Deck to extend the platform. For a separate support, fit a Pillar and place a Deck or Beam over the gold mark. Select Pillar again to edit the support independently. Focus fades the other deck and Exploded separates the decks for inspection. These views leave physics and saved coordinates unchanged.
+
+For access, choose Stairs, Ramp or Ladder. Green arrows point uphill into the landing. Turn sets the preferred direction when more than one fits. A ramp spans two squares. An Open hatch leaves an opening through the floor. The editor reserves the space needed by the rig and checks the base and landing of each access piece. If a connection breaks, check both level buttons for counts.
+
+Try **Presets → Lookout**. Walk up the port stairs, down the starboard ramp, and press **C** or tap **Climb** beside either end of the ladder. Drop through the hatch. Check the CG height before adding more weight upstairs. The higher the center of mass, the farther the ship banks under steering and the longer it takes to settle. The roll model limits this effect so the ship can recover.
+
+[Upper deck tests](../test/upper.test.js) cover supports, rig clearance, saved designs, access directions, traversal, headroom and roll recovery. Check desktop and touch placement on the starter ship, then save, reload and fly Lookout.
+
 ## Build rules
 
 - Use ship-local coordinates in meters. Positive X points toward the bow, positive Y points up and positive Z points to starboard. A moving or banked ship must show the same sockets as a level ship.

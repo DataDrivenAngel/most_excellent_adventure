@@ -8,6 +8,7 @@ import {
   lookout,
   piece,
   placementError,
+  snapAccess,
   supported,
 } from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
@@ -145,4 +146,19 @@ test("equal mass carried higher increases bank and still recovers", () => {
   assert.ok(high.height > low.height + 0.2);
   assert.ok(high.bank > low.bank * 1.08);
   assert.ok(stats(lookout()).height > stats(example(true)).height);
+});
+
+test("access arrows find a landing even if the selected rotation faces away", () => {
+  const parts = starter();
+  put(parts, "riser", 2, 1);
+  for (const type of ["stairs", "ladder"]) {
+    const p = snapAccess(parts, piece(type, 3, 1, 2));
+    assert.equal(p.rotation, 2);
+    assert.equal(placementError(parts, p), "");
+  }
+  const ramp = snapAccess(parts, piece("ramp", 3, 1, 2));
+  assert.equal(ramp.rotation, 2);
+  parts[cell(3, 1, 2)] = ramp;
+  assert.deepEqual(assemble(blueprint(parts)), parts);
+  assert.match(placementError(parts, piece("pillar", 4, 1, 1)), /ramp/);
 });

@@ -177,6 +177,17 @@ export function placementError(parts, p) {
   return "";
 }
 
+// Use the preferred orientation first, then try other uphill directions.
+// Keep the original candidate if none fit so the editor can explain why.
+export function snapAccess(parts, p) {
+  if (!catalog[p.type].access || !placementError(parts, p)) return p;
+  for (let turn = 1; turn < 4; turn++) {
+    const next = { ...p, rotation: (p.rotation + turn) % 4 };
+    if (!placementError(parts, next)) return next;
+  }
+  return p;
+}
+
 export function disconnected(parts) {
   const reached = new Set(["hull"]);
   const blocks = pieces(parts);

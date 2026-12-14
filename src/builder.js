@@ -11,6 +11,7 @@ import {
   piece,
   placementError,
   rampOver,
+  snapAccess,
 } from "./hull.js";
 import { starter } from "./parts.js";
 
@@ -25,14 +26,25 @@ export function builder(change, refresh) {
   const grid = byId("grid"),
     tool = byId("tool"),
     layers = byId("layers");
-  let upper = false;
+  let upper = false,
+    available = 0;
   const hint = byId("hint");
   function help() {
-    if (catalog[tool.value].access) return "Turn arrow toward upper floor. Tap + to fit.";
+    if (catalog[tool.value].access) {
+      if (available) return "Tap a green arrow to climb that way.";
+      if (!Object.values(parts).some((p) => p.y === 2 && !catalog[p.type].edge))
+        return "Place a Raised deck for the landing first.";
+      return tool.value === "ramp"
+        ? "Clear two squares beside a landing."
+        : "Leave a clear floor beside the landing.";
+    }
     if (tool.value === "hatch") return "Open hole for dropping or jumping through.";
     if (tool.value === "pillar") return "Add a pillar on +, then fit Deck above.";
-    if (tool.value === "riser") return "Tap + above a floor to add a raised deck.";
-    if (upper) return "Extend with + or select Raised deck to start.";
+    if (tool.value === "riser")
+      return available
+        ? "Tap + above a floor to add a raised deck."
+        : "Add clear floors on Main for the posts.";
+    if (upper) return "Tap + to extend. Add Stairs or Ladder to climb.";
     return "Bow ↑   ·   Tap + to build or a piece to remove.";
   }
   function chooseLevel(value) {
@@ -97,12 +109,15 @@ export function builder(change, refresh) {
   };
 
   const candidate = (x, z) =>
-    piece(
-      tool.value,
-      x,
-      z,
-      tool.value === "pillar" ? 1 : upper ? 2 : 0,
-      catalog[tool.value].system ? 0 : rotation,
+    snapAccess(
+      parts,
+      piece(
+        tool.value,
+        x,
+        z,
+        tool.value === "pillar" ? 1 : upper ? 2 : 0,
+        catalog[tool.value].system ? 0 : rotation,
+      ),
     );
   function fixed(x, z) {
     return !upper && ((!custom(parts) && core(x, z)) || (!x && !z));
@@ -151,8 +166,9 @@ export function builder(change, refresh) {
         } else preview();
       };
     }
-  grid.onpointerleave = () => {
+  grid.onpointerleave = (event) => {
     ghost = null;
+    if (event.pointerType === "touch") return;
     hint.textContent = help();
   };
   return {
@@ -187,12 +203,15 @@ export function builder(change, refresh) {
       byId("rotate").disabled = !!catalog[tool.value].system;
       byId("rotate").textContent = `Turn ${"↑→↓←"[rotation]}`;
       byId("newHull").textContent = custom(parts) ? "Starter" : "New hull";
+      available = 0;
       for (const { x, z, button } of cells) {
         const p = candidate(x, z);
         const id = cell(x, z, p.y),
           installed = parts[id];
         const tail = upper && rampOver(parts, x, z);
-        const socket = !placementError(parts, p);
+        const issue = placementError(parts, p);
+        const socket = !issue;
+        if (socket) available++;
         const locked = fixed(x, z);
         button.dataset.cell = id;
         button.className = loose.includes(id)
@@ -210,29 +229,35 @@ export function builder(change, refresh) {
         if (upper && p.y === 2 && parts[cell(x, z, 1)]) button.classList.add("post");
         if (loose.some((key) => parts[key].x === x && parts[key].z === z && key !== id))
           button.classList.add("warning");
-        button.textContent =
-          installed?.x !== undefined
-            ? catalog[installed.type].access
-              ? catalog[installed.type].symbol + "↑→↓←"[installed.rotation]
-              : catalog[installed.type].symbol
-            : tail
-              ? "·"
-              : locked
-                ? x === 4 && z === 0
-                  ? "▲"
-                  : ""
-                : socket
-                  ? "+"
-                  : "·";
-        if (catalog[installed?.type]?.access) button.classList.add("access");
+        let label = issue;
+        button.textContent = "·";
         if (tail) {
+          label = "Remove ramp";
           button.textContent = "⁄";
           button.classList.add("tail");
+        } else if (locked) {
+          label = "Fixed core";
+          button.textContent =
+            installed?.x !== undefined
+              ? catalog[installed.type].symbol
+              : x === 4 && z === 0
+                ? "▲"
+                : "";
+        } else if (installed) {
+          const info = catalog[installed.type];
+          label = `Remove ${info.name}`;
+          button.textContent = info.symbol;
+          if (info.access) {
+            button.textContent += "↑→↓←"[installed.rotation];
+            button.classList.add("access");
+          }
+        } else if (socket) {
+          const info = catalog[p.type];
+          const heading = info.access ? ["forward", "right", "aft", "left"][p.rotation] : "";
+          label = `Add ${info.name} ${heading}`.trim();
+          button.textContent = info.access ? "↑→↓←"[p.rotation] : "+";
         }
-        button.setAttribute(
-          "aria-label",
-          `${tail ? "Remove ramp" : locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
-        );
+        button.setAttribute("aria-label", `${label} at ${x}, ${z}`);
       }
       hint.textContent = help();
       if (!loose.length) return "";
