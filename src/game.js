@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { gates, guidance, radius } from "./course.js";
-import { aviator, makeShip } from "./ship.js";
+import { makeShip } from "./ship.js";
 import { anchor, attach, chest, createState, DT, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
 
@@ -10,7 +10,7 @@ const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(43, 1, 0.1, 500);
+const camera = new T.PerspectiveCamera(74, 1, 0.035, 500);
 const scenery = new T.Group();
 scene.add(scenery);
 const dome = sky(scene, scenery);
@@ -23,7 +23,7 @@ Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
 const { boat, rotors } = makeShip();
-const pilot = aviator();
+
 const ring = new T.Group();
 for (let i = 0; i < 12; i++) {
   const band = new T.Mesh(
@@ -43,17 +43,16 @@ const line = new T.Line(
   new T.LineBasicMaterial({ color: 0x28252c }),
 );
 line.frustumCulled = false;
-scene.add(boat, pilot, line);
+scene.add(boat, line);
 
 let state = createState(),
   paused = false;
-let yaw = -0.45,
-  pitch = 0.178,
-  distance = 21;
+const forward = -Math.PI / 2;
+let yaw = forward - 0.09,
+  pitch = -0.045;
 const keys = new Set();
-const target = new T.Vector3();
 let drag;
-let chase = 0;
+let jump = false;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -65,14 +64,14 @@ resize();
 
 function reset() {
   state = createState();
-  yaw = -0.45;
-  pitch = 0.178;
-  distance = 21;
-  chase = 0;
+  yaw = forward - 0.09;
+  pitch = -0.045;
   pause(false);
 }
 function pause(value) {
   paused = value;
+  if (paused && document.pointerLockElement) document.exitPointerLock();
+  jump = false;
   keys.clear();
   $("alert").hidden = !paused;
   $("pause").setAttribute("aria-label", paused ? "Resume" : "Pause");
@@ -95,34 +94,53 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") pause(!paused);
   if (e.code === "KeyR") reset();
   if (paused) return;
-  if (e.code === "Space") e.preventDefault();
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!state.piloting) jump = true;
+  }
   if (e.code === "KeyE") {
     toggleHelm(state);
-    chase = state.piloting ? 0.8 : 0;
+    if (state.piloting) {
+      yaw = state.ship.yaw + forward;
+      pitch = -0.07;
+    }
   }
   if (e.code === "KeyF") toggleRope();
   keys.add(e.code);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
+// Drag also works when the browser doesn't allow pointer lock.
+function look(dx, dy) {
+  if (paused) return;
+  yaw -= dx * 0.004;
+  pitch = T.MathUtils.clamp(pitch - dy * 0.004, -1.52, 1.52);
+}
 canvas.onpointerdown = (e) => {
-  chase = 0;
+  if (paused) return;
+  if (document.pointerLockElement === canvas) {
+    toggleRope();
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
-  drag = [e.clientX, e.clientY];
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+};
+canvas.onpointermove = (e) => {
+  if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
+  else if (drag) {
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    drag = { x: e.clientX, y: e.clientY, moved: drag.moved || !!dx || !!dy };
+    look(dx, dy);
+  }
+};
+canvas.onpointerup = (e) => {
+  if (drag && !drag.moved && e.pointerType === "mouse")
+    canvas.requestPointerLock?.()?.catch(() => {});
 };
 canvas.onlostpointercapture = () => {
   drag = null;
 };
-canvas.onpointermove = (e) => {
-  if (!drag) return;
-  yaw -= (e.clientX - drag[0]) * 0.006;
-  pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -0.65, 1.3);
-  drag = [e.clientX, e.clientY];
-};
-canvas.onwheel = (e) => {
-  distance = T.MathUtils.clamp(distance + 0.012 * e.deltaY, 9, 35);
-};
-
 function update() {
   const x = keys.has("KeyD") - keys.has("KeyA");
   const z = keys.has("KeyS") - keys.has("KeyW");
@@ -130,20 +148,16 @@ function update() {
     const previous = state.ship.yaw;
     step(state, { thrust: -z, steer: x, lift: keys.has("Space") - keys.has("KeyQ") });
     yaw += state.ship.yaw - previous;
-    if (chase > 0) {
-      const delta = state.ship.yaw - 1.32 - yaw;
-      yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.12;
-      pitch += (0.35 - pitch) * 0.12;
-      chase -= DT;
-    }
     return;
   }
+  if (state.player.grounded) yaw += state.ship.turn * DT;
   step(state, {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
-    jump: keys.delete("Space"),
+    jump,
     reel: keys.has("KeyE") - keys.has("KeyQ"),
   });
+  jump = false;
 }
 
 function render() {
@@ -158,25 +172,15 @@ function render() {
   scenery.position.z -= 10 * Math.sin(ship.pos.z / 38);
   scenery.position.y *= 0.5;
   for (const rotor of rotors) rotor.rotation.x = state.time * 4;
-  pilot.position.copy(p.pos);
-  pilot.rotation.y = p.facing;
+
   const gate = gates[state.passed];
   ring.visible = state.piloting && !!gate;
   if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
   $("guide").hidden = !state.piloting;
   if (state.piloting) $("guide").textContent = guidance(ship, state.passed);
-  target.copy(ship.pos).lerp(p.pos, 0.14);
-  target.y += 2.4 + Math.min(0, p.pos.y - ship.pos.y) * 0.38;
-  if (state.piloting) target.y += 0.55;
-  camera.position.set(
-    Math.sin(yaw) * Math.cos(pitch),
-    Math.sin(pitch),
-    Math.cos(yaw) * Math.cos(pitch),
-  );
-  camera.position
-    .multiplyScalar((distance + (state.piloting ? 3 : 0)) * Math.max(1, 1.03 / camera.aspect))
-    .add(target);
-  camera.lookAt(target);
+  camera.position.copy(p.pos);
+  camera.position.y += 1.62;
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
   camera.updateMatrixWorld();
   dome.position.copy(camera.position);
   const point = anchor(ship);

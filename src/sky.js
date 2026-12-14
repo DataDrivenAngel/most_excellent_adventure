@@ -48,8 +48,8 @@ export function sky(scene, scenery) {
       vec3 sky=mix(vec3(1.,.93,.76),vec3(.28,.797,.945),smoothstep(-.33,.08,n.y));
       sky=mix(sky,vec3(.05,.43,.85),smoothstep(.01,.39,n.y));
       sky=mix(sky,vec3(.32,.76,.91),smoothstep(.23,.81,-n.y));
-      float s=distance(n,normalize(vec3(.732,.065,-.68)));
-      sky+=vec3(1.,.68,.35)*(.33*exp(-4.*s)+.6*exp(-16.*s)+.8*(1.-smoothstep(.043,.045,s)));
+      float s=distance(n,normalize(vec3(.81,.365,.49)));
+      sky+=vec3(1.,.68,.35)*(.33*exp(-4.*s)+.6*exp(-16.*s)+.8*(1.-smoothstep(.062,.064,s)));
       gl_FragColor=vec4(sky,1.);
     }`,
     }),
@@ -64,6 +64,7 @@ export function sky(scene, scenery) {
       r = 78 + random() * 85;
     island(lands, r * Math.cos(a), -25 + random() * 21, r * Math.sin(a), 2 + random() * 6, random);
   }
+  island(lands, 30, -3, 24, 5.4, random);
   const terrain = lands.mesh();
   terrain.castShadow = false;
   scenery.add(terrain);
@@ -76,8 +77,8 @@ export function sky(scene, scenery) {
       const s = 2 + random() * 7;
       clouds.rock(
         0xfff9ee,
-        [r * Math.cos(a) + j * 4, h, r * Math.sin(a)],
-        [s * 1.69, s * 0.65, s],
+        [r * Math.cos(a), h, r * Math.sin(a) + j * 4],
+        [s * 1.3, s * 0.79, s * 1.65],
         0,
       );
     }

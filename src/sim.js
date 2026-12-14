@@ -5,7 +5,7 @@ import { crossedGate, gates } from "./course.js";
 
 export const DT = 1 / 60;
 const up = new Vector3(0, 1, 0);
-const hook = new Vector3(0, 6.4, 2.15);
+export const hook = new Vector3(1.65, 4.55, 2.85);
 export const chest = 0.85;
 
 export function createState() {
@@ -15,9 +15,8 @@ export function createState() {
     piloting: false,
     passed: 0,
     player: {
-      pos: new Vector3(-3, 0, 0.95),
+      pos: new Vector3(-4.05, 0, 0.95),
       vel: new Vector3(),
-      facing: 1.35,
       grounded: true,
       rope: null,
     },
@@ -44,7 +43,7 @@ export function attach(state) {
   offset.y += chest;
   const length = offset.length();
   if (length > 24) return;
-  player.rope = { length, pull: player.grounded ? 0.32 : 0 };
+  player.rope = { length, pull: player.grounded ? 0.78 : 0 };
   if (player.grounded) {
     player.vel.copy(velocityAt(ship, player.pos)).addScaledVector(offset.normalize(), -5);
     player.grounded = false;
@@ -87,14 +86,11 @@ export function step(state, input = {}) {
   const gate = gates[state.passed];
   if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
-    p.pos.set(-3, 0, 0.55).applyAxisAngle(up, ship.yaw).add(ship.pos);
-    p.facing = ship.yaw + Math.PI / 2;
+    p.pos.set(-3.5, 0, 0.96).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
   const move = new Vector3(x, 0, z).clampLength(0, 1);
-  if (move.lengthSq()) p.facing = Math.atan2(x, z);
-  else if (p.grounded) p.facing += ship.turn * DT;
   if (p.grounded) {
     // Follow the same point on a rotating deck, retaining its velocity on takeoff.
     const carried = deckPoint.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
@@ -129,7 +125,7 @@ export function step(state, input = {}) {
     p.vel.y = ship.vel.y;
   }
   if (local.y < -30) {
-    p.pos.set(-3, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);
+    p.pos.set(-4.05, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.vel.copy(ship.vel);
     p.rope = null;
     p.grounded = true;

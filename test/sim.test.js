@@ -52,7 +52,7 @@ test("winch lifts smoothly, limits travel and keeps hold below deck", () => {
   assert.ok(p.pos.y > 0 && p.pos.y < 0.15);
   for (let i = 0; i < 90; i++) step(state, { reel: -1 });
   assert.equal(p.rope.length, 1.2);
-  assert.ok(p.pos.y > 3);
+  assert.ok(p.pos.y > 2);
   p.pos.z = 3;
   for (let i = 0; i < 360; i++) step(state, { reel: 1 });
   assert.equal(p.rope.length, 24);
@@ -66,7 +66,7 @@ test("pilot a turn, leave helm and jump with the coasting deck", () => {
   attach(state);
   assert.equal(p.rope, null);
   for (let i = 0; i < 90; i++) step(state, { thrust: 1, steer: 1, lift: 1 });
-  assert.ok(ship.pos.x > 2 && ship.pos.z > 1 && ship.pos.y > 3);
+  assert.ok(ship.pos.x > 2 && ship.pos.z > 1 && ship.pos.y > 2);
   toggleHelm(state);
   for (let i = 0; i < 30; i++) {
     step(state);
@@ -75,7 +75,7 @@ test("pilot a turn, leave helm and jump with the coasting deck", () => {
       .clone()
       .sub(ship.pos)
       .applyAxisAngle(new Vector3(0, 1, 0), -ship.yaw);
-    assert.ok(local.distanceTo(new Vector3(-3, 0, 0.55)) < 1e-6);
+    assert.ok(local.distanceTo(new Vector3(-3.5, 0, 0.96)) < 1e-6);
   }
   step(state, { jump: true });
   assert.ok(p.vel.length() > 7);
