@@ -1,6 +1,19 @@
 import { catalog, custom, engines, moduleOf, pieces } from "./hull.js";
 export { engines };
 
+// Heights are relative to the main deck. Access pieces span both levels.
+// The fixed starter hull and rig are balanced at the deck datum.
+function massHeight(p) {
+  if (engines[p.type]) return -0.32;
+  if (catalog[p.type].access) return 1;
+  if (p.type === "sail") return 2.25;
+  if (p.type === "helm") return 0.5;
+  if (p.type === "keel") return -0.36;
+  if (p.type === "riser") return 1.5;
+  if (p.type === "panel") return p.y - 0.48;
+  return p.y;
+}
+
 // Mass in kg, thrust in newtons. The intact starter accelerates at 8 m/s².
 export const mounts = ["port", "starboard"];
 
@@ -16,16 +29,20 @@ export function starter() {
 export function stats(parts) {
   const { hull, mast, port, starboard } = parts;
   if (custom(parts)) return hullStats(parts);
-  const mass =
-    800 +
-    pieces(parts).reduce((sum, [, p]) => sum + catalog[p.type].mass, 0) +
-    engines[port.type].mass +
-    engines[starboard.type].mass;
+  const pods = engines[port.type].mass + engines[starboard.type].mass;
+  let mass = 800 + pods;
+  let moment = -0.32 * pods;
+  for (const [, p] of pieces(parts)) {
+    const kg = catalog[p.type].mass;
+    mass += kg;
+    moment += kg * massHeight(p);
+  }
   const left = (engines[port.type].thrust * port.health) / 100;
   const right = (engines[starboard.type].thrust * starboard.health) / 100;
   const agility = 1000 / mass;
   return {
     mass,
+    height: moment / mass,
     acceleration: (left + right) / mass,
     bias: (right - left) * 0.0001 * agility,
     turn: 1.25 * agility * (0.6 + 0.004 * mast.health),
@@ -46,10 +63,12 @@ function hullStats(parts) {
   let mass = 0,
     x = 0,
     z = 0,
+    moment = 0,
     wear = 0;
   for (const [, p] of blocks) {
     const kg = catalog[p.type].mass;
     mass += kg;
+    moment += kg * massHeight(p);
     x += p.x * kg;
     z += p.z * kg;
     if (!engines[p.type]) wear += kg * (1 - p.health / 100);
@@ -72,6 +91,7 @@ function hullStats(parts) {
   return {
     mass,
     center: { x, z },
+    height: moment / mass,
     inertia,
     acceleration: Math.min(14, force / mass),
     turn: 1.25 * agility * (0.6 + 0.004 * (sail?.health ?? 0)),

@@ -63,7 +63,7 @@ export function refit() {
         (part.type === "empty" ? "" : ` · ${part.health}%`);
       select.value = part.type;
     }
-    const { mass, acceleration, climb, bias, center } = stats(draft);
+    const { mass, acceleration, climb, bias, center, height } = stats(draft);
     const marker = byId("center");
     marker.hidden = !center;
     if (center) {
@@ -73,6 +73,8 @@ export function refit() {
     byId("mass").textContent = `${mass} kg`;
     byId("accel").textContent = `${acceleration.toFixed(1)} m/s²`;
     byId("climb").textContent = `${climb.toFixed(1)} m/s`;
+    byId("cg").textContent = `${height.toFixed(2)} m`;
+    byId("cg").classList.toggle("high", height >= 0.4);
     let issue = build.refresh(draft);
     const feet = deckLocal(ship, state.player.pos);
     issue ||= launchError(draft);
@@ -105,6 +107,8 @@ export function refit() {
           : Math.abs(bias) < 0.00001
             ? "Balanced thrust · flies straight"
             : `Pulls to ${bias > 0 ? "port" : "starboard"} under thrust`);
+    if (!issue && !blocked && height >= 0.4)
+      byId("balance").textContent += " · High load, more roll";
     byId("apply").disabled = blocked || !!issue;
     byId("repair").disabled = Object.values(draft).every((part) => part.health === 100);
   }

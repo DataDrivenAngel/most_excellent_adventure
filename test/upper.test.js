@@ -10,8 +10,8 @@ import {
   placementError,
   supported,
 } from "../src/hull.js";
-import { starter } from "../src/parts.js";
-import { climbLadder, createState, deckLocal, install, step } from "../src/sim.js";
+import { starter, stats } from "../src/parts.js";
+import { climbLadder, createState, deckLocal, install, step, toggleHelm } from "../src/sim.js";
 
 function put(parts, type, x, z, y = 2, rotation = 0) {
   const p = piece(type, x, z, y, rotation);
@@ -119,4 +119,30 @@ test("lower walkway stays usable and a support cannot be walked through", () => 
   for (let i = 0; i < 42; i++) step(s, { x: 1 });
   const feet = deckLocal(s.ship, s.player.pos);
   assert.ok(feet.x > 1.5 && feet.x < 1.75 && s.player.grounded);
+});
+
+test("equal mass carried higher increases bank and still recovers", () => {
+  const trials = [];
+  for (const y of [0, 2]) {
+    const s = createState(),
+      parts = starter();
+    for (const sign of [-1, 1]) {
+      put(parts, "riser", 0, sign);
+      for (const x of [0, -1, 1]) put(parts, "tile", x, 2 * sign, y);
+    }
+    install(s, assemble(blueprint(parts)), true);
+    const { height, mass } = stats(parts);
+    s.ship.pos.set(-150, 0, -150);
+    toggleHelm(s);
+    for (let i = 0; i < 120; i++) step(s, { steer: 1, thrust: 1 });
+    const bank = Math.abs(s.ship.bank);
+    trials.push({ height, mass, bank });
+    for (let i = 0; i < 240; i++) step(s);
+    assert.ok(Math.abs(s.ship.bank) < 0.005);
+  }
+  const [low, high] = trials;
+  assert.equal(high.mass, low.mass);
+  assert.ok(high.height > low.height + 0.2);
+  assert.ok(high.bank > low.bank * 1.08);
+  assert.ok(stats(lookout()).height > stats(example(true)).height);
 });

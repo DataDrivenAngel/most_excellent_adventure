@@ -160,7 +160,10 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
   ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * DT);
   const tilt = -ship.turn * (0.055 + Math.min(0.12, Math.abs(ship.vel.dot(forward)) * 0.018));
-  ship.rollRate += (16 * (tilt - ship.bank) - 5.6 * ship.rollRate) * DT;
+  // High loads reduce the righting moment. Keep enough restoring force for
+  // even a fully covered upper deck to recover when the pilot lets go.
+  const stability = 1 - Math.min(0.44, Math.max(0, handling.height) * 0.52);
+  ship.rollRate += (16 * (tilt - stability * ship.bank) - 5.6 * stability * ship.rollRate) * DT;
   ship.bank += ship.rollRate * DT;
   ship.vel.x *= 1 - DT * handling.drag;
   ship.vel.z *= 1 - DT * handling.drag;
