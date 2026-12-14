@@ -2,6 +2,7 @@ import * as T from "../vendor/three.module.min.js";
 import { gates, guidance, radius } from "./course.js";
 import { makeHands } from "./hands.js";
 import { makePilot } from "./pilot.js";
+import { addRuins, inscriptionAt } from "./ruins.js";
 import { makeShip } from "./ship.js";
 import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
@@ -27,6 +28,7 @@ scene.add(scenery);
 const land = new T.Group();
 scene.add(land);
 const updateSky = sky(scene, scenery, land);
+addRuins(land);
 const aim = new T.Raycaster();
 const center = new T.Vector2();
 const sun = new T.DirectionalLight(0xffe7bb, 2.25);
@@ -213,8 +215,13 @@ function render() {
   const gate = gates[state.passed];
   ring.visible = state.piloting && !!gate;
   if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
-  $("guide").hidden = !state.piloting;
-  if (state.piloting) $("guide").textContent = guidance(ship, state.passed);
+  const guide = state.piloting
+    ? guidance(ship, state.passed)
+    : p.onIsland
+      ? inscriptionAt(p.pos)
+      : null;
+  $("guide").hidden = !guide;
+  if (guide) $("guide").textContent = guide;
   wind(state, paused);
   camera.updateProjectionMatrix();
   camera.position.copy(p.pos);
