@@ -93,3 +93,30 @@ test("ramp reserves its whole run and needs both endpoints", () => {
   assert.ok(disconnected(parts).includes(cell(2, 2, 2)));
   assert.throws(() => assemble(blueprint(parts)));
 });
+
+test("overhead planks stop both jump impulses but a hatch leaves headroom", () => {
+  for (const hatch of [false, true]) {
+    const s = createState();
+    install(s, lookout(), true);
+    s.player.pos.set(hatch ? 2 : 3, 0, 0);
+    let maxHeight = 0;
+    for (let i = 0; i < 65; i++) {
+      step(s, { jump: i === 0 || i === 22 });
+      maxHeight = Math.max(maxHeight, deckLocal(s.ship, s.player.pos).y);
+    }
+    assert.ok(hatch ? maxHeight > 2 : maxHeight < 0.06, `height ${maxHeight}`);
+  }
+});
+
+test("lower walkway stays usable and a support cannot be walked through", () => {
+  const s = createState(),
+    parts = example(true);
+  put(parts, "pillar", 2, 1, 1);
+  put(parts, "tile", 2, 1);
+  put(parts, "tile", 1, 1);
+  install(s, parts, true);
+  s.player.pos.set(0, 0, 1);
+  for (let i = 0; i < 42; i++) step(s, { x: 1 });
+  const feet = deckLocal(s.ship, s.player.pos);
+  assert.ok(feet.x > 1.5 && feet.x < 1.75 && s.player.grounded);
+});

@@ -1,4 +1,4 @@
-import { along, custom, deckHeight, moduleOf } from "./hull.js";
+import { along, custom, deckHeight, incline, inSupport, moduleOf, supported } from "./hull.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -192,6 +192,33 @@ export function install(state, parts, replace) {
   }
 }
 
+// Resolve contacts in the moving ship frame after the rope has pulled the player.
+// Leave the ladder opening and hatches clear. A walking passenger can step off
+// the last tread, while an airborne passenger cannot pass through the floor.
+function passengerContact(ship, player, from, to, walking) {
+  const parts = ship.parts;
+  const { x, y, z } = to;
+  const slope = walking ? incline(parts, to, ship.bank) : null;
+  if (inSupport(parts, to) || (walking && slope !== null && slope - from.y > 0.26)) {
+    to.x = from.x;
+    to.z = from.z;
+    player.run.setScalar(0);
+  }
+  for (const h of [0, 2]) {
+    const ceiling = h - 0.23 - 1.72;
+    if (from.y >= h - 0.001 || to.y <= ceiling || !supported(parts, to.x, to.z, h)) continue;
+    if (walking && h === 2 && from.y > 1.74) continue;
+    if (from.y <= ceiling + 0.001) {
+      to.y = ceiling;
+      player.vel.y = Math.min(player.vel.y, velocityAt(ship, player.pos).y);
+    } else if (!supported(parts, from.x, from.z, h)) {
+      to.x = from.x;
+      to.z = from.z;
+    }
+  }
+  if (to.x !== x || to.y !== y || to.z !== z) player.pos.copy(deckWorld(ship, to));
+}
+
 export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const { x = 0, z = 0, jump = false, reel = 0 } = input;
@@ -261,7 +288,9 @@ export function step(state, input = {}) {
     constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
   const local = deckLocal(ship, p.pos);
-  const height = deckHeight(ship.parts, deckPoint, local, ship.bank, p.grounded && !p.onIsland);
+  const onDeck = p.grounded && !p.onIsland;
+  passengerContact(ship, p, deckPoint, local, onDeck);
+  const height = deckHeight(ship.parts, deckPoint, local, ship.bank, onDeck);
   p.grounded = height !== null;
   if (p.grounded) {
     // Project vertically so gravity never slides a passenger across the tilted deck.

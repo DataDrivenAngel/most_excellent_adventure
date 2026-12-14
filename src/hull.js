@@ -238,6 +238,21 @@ export function deckHeight(parts, from, to, bank, walking) {
   return null;
 }
 
+// Treat a post or the cross-braced pair under a raised deck as a barrier.
+// Keep the same footprint in the refit safety check and the movement solver.
+export function inSupport(parts, feet) {
+  if (feet.y >= 1.78 || feet.y <= -1.72) return false;
+  for (const p of Object.values(parts)) {
+    if (p.type !== "pillar" && p.type !== "riser") continue;
+    const x = Math.abs(feet.x - p.x),
+      z = Math.abs(feet.z - p.z);
+    if (p.type === "pillar" && x < 0.26 && z < 0.26) return true;
+    if (p.type === "riser" && (p.rotation % 2 ? z < 0.24 && x < 0.59 : x < 0.24 && z < 0.59))
+      return true;
+  }
+  return false;
+}
+
 export function moduleOf(parts, type) {
   return Object.values(parts).find((p) => p.type === type);
 }
