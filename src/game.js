@@ -18,16 +18,20 @@ scene.add(camera);
 const hands = makeHands(camera);
 const scenery = new T.Group();
 scene.add(scenery);
-const dome = sky(scene, scenery);
-const sun = new T.DirectionalLight(0xffecbe, 2.35);
+const updateSky = sky(scene, scenery);
+const moon = new T.DirectionalLight(0xb6caff, 1.14);
 const lightOffset = new T.Vector3(-5, 12, 9);
-scene.add(sun.target);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
-sun.shadow.normalBias = 0.035;
-scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
+scene.add(moon.target);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
+moon.shadow.normalBias = 0.035;
+scene.add(moon, new T.HemisphereLight(0xa0afff, 0xcf6bc7, 0.78));
 const { boat, rotors, wheel, gull } = makeShip();
+
+const lamp = new T.PointLight(0xff973c, 6, 6);
+lamp.position.set(-2.8, 2.12, -0.42);
+boat.add(lamp);
 
 const ring = new T.Group();
 for (let i = 0; i < 12; i++) {
@@ -181,8 +185,8 @@ function render() {
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   wheel.rotation.x = -ship.turn * 0.8;
-  sun.position.copy(ship.pos).add(lightOffset);
-  sun.target.position.copy(ship.pos);
+  moon.position.copy(ship.pos).add(lightOffset);
+  moon.target.position.copy(ship.pos);
   // Distant scenery stays at the horizon. Only nearby objects use full world scale.
   scenery.position.copy(ship.pos);
   scenery.position.x -= 10 * Math.sin(ship.pos.x / 38);
@@ -200,7 +204,7 @@ function render() {
   camera.rotation.set(pitch, yaw, 0, "YXZ");
   const glove = hands(state);
   camera.updateMatrixWorld();
-  dome.position.copy(camera.position);
+  updateSky(camera.position, state.time);
   const point = anchor(ship, p.rope?.index);
   line.visible = !!p.rope;
   if (p.rope) {

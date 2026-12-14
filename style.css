@@ -9,7 +9,7 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: #65c6ea;
+  background: #100e28;
   color: #fffaf0;
   font:
     500 15px Outfit,
@@ -42,8 +42,8 @@ header,
 button,
 footer,
 #alert {
-  background: #102c3be6;
-  border: 1px solid #ffffff52;
+  background: #130f2eed;
+  border: 1px solid #ffdb9c73;
   box-shadow: 0 4px 12px #05384e29;
 }
 header {
@@ -64,7 +64,7 @@ h1 {
   letter-spacing: 1.7px;
   text-transform: uppercase;
   font-weight: 650;
-  color: #a1f0db;
+  color: #b2e8f5;
 }
 nav {
   right: 24px;
@@ -79,7 +79,7 @@ button {
   cursor: pointer;
 }
 button:hover {
-  background: #245567;
+  background: #473467;
 }
 button svg {
   width: 22px;
@@ -108,7 +108,7 @@ kbd {
   text-align: center;
   padding: 3px 7px;
   border-radius: 6px;
-  background: #fff5dc;
+  background: #fff0c9;
   color: #162e3e;
   box-shadow: 0 2px #aaa594;
 }
@@ -184,7 +184,7 @@ b {
   left: 50%;
   transform: translateX(-50%);
   font-variant-numeric: tabular-nums;
-  background: #102c3be6;
+  background: #130f2eed;
   border-radius: 24px;
   padding: 10px 18px;
   color: #ffda84;
@@ -240,7 +240,7 @@ b {
     height: 44px;
     width: 44px;
     border-radius: 50%;
-    background: #fff5dcdb;
+    background: #fff0c9db;
     box-shadow: 0 2px 8px #15283a67;
   }
   #actions {
