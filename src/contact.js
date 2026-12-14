@@ -1,5 +1,5 @@
 import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
-import { custom, pieces } from "./hull.js";
+import { custom, engines, pieces } from "./hull.js";
 import { islands } from "./terrain.js";
 
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
@@ -33,7 +33,10 @@ const solids = islands.map(({ wedges, cliffs }) => {
 
 export function collide(ship, onlyPart) {
   const blocks = pieces(ship.parts);
-  const reach = blocks.reduce((r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + 1), 8);
+  const reach = blocks.reduce(
+    (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + (p.type === "sail" ? 6 : 1)),
+    8,
+  );
   const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < reach);
   if (!nearby.length) return null;
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
@@ -44,6 +47,15 @@ export function collide(ship, onlyPart) {
   for (const [part, p] of blocks) {
     const add = (x, y, z, r) =>
       colliders.push({ part, local: new Vector3(p.x + x, p.y + y, p.z + z), r });
+    if (engines[p.type]) {
+      for (const x of [-0.35, 0, 0.35]) add(x, -0.32, 0, 0.41);
+      continue;
+    }
+    if (p.type === "sail") {
+      for (let i = 1; i <= 10; i++) add(0, i * 0.48, 0, 0.29);
+      for (let i = -3; i <= 3; i++) add(0, 3.6, i * 0.58, 0.32);
+    }
+    if (p.type === "helm") add(0.3, 0.7, 0, 0.46);
     if (p.type === "riser") for (let i = 1; i <= 4; i++) add(0, -i * 0.4, 0, 0.45);
     if (p.type === "keel") add(0, -0.38, 0, 0.42);
     if (p.type === "panel") {

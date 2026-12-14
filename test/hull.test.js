@@ -6,12 +6,15 @@ import {
   cell,
   deckHeight,
   disconnected,
+  example,
+  launchError,
   piece,
   placementError,
   supported,
 } from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
-import { createState, deckLocal, step } from "../src/sim.js";
+import { anchor, createState, deckLocal, install, step, toggleHelm } from "../src/sim.js";
+import { Vector3 } from "../vendor/three.core.min.js";
 
 test("a socket extends the banked deck and carries the player across its seam", () => {
   for (const sign of [-1, 1]) {
@@ -78,4 +81,62 @@ test("panels are directional and do not support feet or a new row", () => {
   parts[cell(0, 1)] = panel;
   assert.ok(!supported(parts, 0, 1));
   assert.ok(placementError(parts, piece("tile", 0, 2)));
+});
+
+test("custom hull geometry drives launch, helm position, moving anchors and respawn", () => {
+  const s = createState();
+  const parts = example(false);
+  assert.equal(launchError(parts), "");
+  install(s, parts, true);
+  const feet = deckLocal(s.ship, s.player.pos);
+  assert.equal(feet.x, -2.16);
+  toggleHelm(s);
+  for (let i = 0; i < 80; i++) step(s, { steer: 1, thrust: 1 });
+  assert.ok(deckLocal(s.ship, s.player.pos).distanceTo(feet) < 1e-6);
+  assert.ok(deckLocal(s.ship, anchor(s.ship)).distanceTo(new Vector3(1, 3.6, 1.9)) < 1e-6);
+  const hit = { part: cell(3, 1), local: new Vector3(0.1, 0, 0.2) };
+  assert.ok(deckLocal(s.ship, anchor(s.ship, hit)).distanceTo(new Vector3(3.1, 0, 1.2)) < 1e-6);
+  toggleHelm(s);
+  s.player.grounded = false;
+  s.player.pos.y = -60;
+  step(s);
+  assert.ok(deckLocal(s.ship, s.player.pos).distanceTo(feet) < 1e-6);
+});
+
+test("mirrored thrust and mass distribution affect custom hull handling", () => {
+  const small = example(false),
+    large = example(true);
+  assert.equal(launchError(large), "");
+  assert.ok(stats(small).acceleration > stats(large).acceleration);
+  assert.ok(stats(small).turn > stats(large).turn);
+  assert.equal(stats(small).bias, 0);
+  small[cell(-2, 2)].health = 0;
+  assert.ok(stats(small).bias < 0);
+  small[cell(-2, 2)].health = 100;
+  small[cell(-2, -2)].health = 0;
+  assert.ok(stats(small).bias > 0);
+  const craft = bare();
+  craft[cell(-1, 0)] = piece("helm", -1, 0);
+  craft[cell(1, 0)] = piece("sail", 1, 0);
+  craft[cell(-2, 0)] = piece("beam", -2, 0);
+  craft[cell(-3, 0)] = piece("cruise", -3, 0);
+  assert.equal(stats(craft).bias, 0);
+  assert.equal(launchError(craft), "");
+  assert.ok(placementError(craft, piece("tile", -4, 0)));
+  assert.ok(placementError(craft, piece("helm", 0, 1)));
+  delete craft[cell(-1, 0)];
+  assert.ok(launchError(craft));
+});
+
+test("turning does not move the keel when changing engine mass", () => {
+  const s = createState();
+  install(s, example(true), true);
+  toggleHelm(s);
+  for (let i = 0; i < 90; i++) step(s, { steer: 1, thrust: 0.5 });
+  const { pos, vel } = s.ship;
+  const before = [...pos, ...vel];
+  const draft = structuredClone(s.ship.parts);
+  draft[cell(-2, 3)].type = "light";
+  install(s, draft, false);
+  assert.deepEqual([...pos, ...vel], before);
 });

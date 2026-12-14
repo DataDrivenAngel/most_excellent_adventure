@@ -1,11 +1,29 @@
+export const engines = {
+  cruise: { name: "Cruise", mass: 100, thrust: 4000, color: 0x12506a },
+  racing: { name: "Racing", mass: 175, thrust: 5900, color: 0xd84427 },
+  light: { name: "Light", mass: 45, thrust: 2700, color: 0x41b89a },
+  empty: { name: "Empty", mass: 0, thrust: 0 },
+};
 // Ship-local coordinates in metres, +X forward, +Z starboard.
 export const catalog = {
+  helm: { name: "Helm", symbol: "☸", mass: 65, system: true },
+  sail: { name: "Mast & sail", symbol: "⚑", mass: 110, system: true },
   tile: { name: "Deck", mass: 24, symbol: "▤" },
   beam: { name: "Beam", mass: 36, symbol: "╪" },
   keel: { name: "Keel", mass: 62, symbol: "◆" },
   riser: { name: "Raised deck", mass: 50, symbol: "↥" },
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
 };
+for (const [type, engine] of Object.entries(engines)) {
+  if (type !== "empty")
+    catalog[type] = {
+      name: `${engine.name} pod`,
+      symbol: "↑",
+      mass: engine.mass,
+      edge: true,
+      system: true,
+    };
+}
 export const directions = [
   [1, 0],
   [0, 1],
@@ -38,7 +56,8 @@ function connections(parts, p) {
     const id = cell(a, b, y);
     const other = parts[id];
     if (!other || other.x === undefined || catalog[other.type].edge) continue;
-    if (type === "keel" && (other.type !== "keel" || dz)) continue;
+    if (type === "keel" && (!["keel", "helm", "sail"].includes(other.type) || dz)) continue;
+    if (engines[type] && other.type !== "beam") continue;
     links.push(id);
   }
   return links;
@@ -48,6 +67,15 @@ export function placementError(parts, p) {
   const { x, z, y, type } = p;
   if (parts[cell(x, z, y)] || (!custom(parts) && core(x, z))) return "Occupied socket";
   if (Math.abs(x) > 5 || Math.abs(z) > 5) return "Outside frame";
+  if (engines[parts[cell(x + 1, z, y)]?.type] || (engines[type] && parts[cell(x - 1, z, y)]))
+    return "Leave an empty socket behind each propeller";
+  if (catalog[type].system) {
+    if (!custom(parts)) return "Choose New hull for custom systems";
+    if (y !== 0) return "Use a main deck socket";
+    if (!engines[type] && moduleOf(parts, type)) return "Only one of this part fits";
+    if (parts[cell(x, z, 2)]) return "Keep this column clear above the module";
+  }
+  if (y === 2 && catalog[parts[cell(x, z)]?.type]?.system) return "Keep the module below clear";
   if (!custom(parts)) {
     if (type === "keel") return "Start a new hull to extend the keel";
     if (x === -5 && Math.abs(z) === 3) return "Keep the propellers clear";
@@ -56,6 +84,7 @@ export function placementError(parts, p) {
   if (type === "keel" && (z !== 0 || y !== 0)) return "Extend the keel fore or aft";
   if (type === "riser" && y !== 2) return "Choose the upper level over a beam";
   if (!connections(parts, p).length) {
+    if (engines[type]) return "Fit a pod next to a beam";
     if (type === "riser") return "Place a beam directly below first";
     if (type === "panel") return "Rotate the slope to face away from an edge";
     return "Connect to a supported edge";
@@ -95,4 +124,38 @@ export function deckHeight(parts, from, to, bank, walking) {
     if (supported(parts, to.x, z, h)) return h;
   }
   return null;
+}
+
+export function moduleOf(parts, type) {
+  return Object.values(parts).find((p) => p.type === type);
+}
+
+// The wheel includes the floor where the pilot stands. Keep headroom above it.
+export function launchError(parts) {
+  if (disconnected(parts).length) return "Reconnect the loose sections.";
+  if (!custom(parts)) return "";
+  if (!moduleOf(parts, "helm")) return "Add a helm on the main deck.";
+  if (!moduleOf(parts, "sail")) return "Add a mast and sail on the main deck.";
+  return "";
+}
+
+export function example(wide) {
+  const parts = bare();
+  const add = (type, x, z) => {
+    parts[cell(x, z)] = piece(type, x, z);
+  };
+  for (let x = -3; x <= 3; x++) {
+    add("keel", x, 0);
+    for (const side of [-1, 1]) {
+      add(x === -2 ? "beam" : "tile", x, side);
+      if (wide) add("tile", x, 2 * side);
+    }
+  }
+  add("helm", -2, 0);
+  add("sail", 1, 0);
+  for (const side of [-1, 1]) {
+    if (wide) add("beam", -2, 2 * side);
+    add("cruise", -2, (wide ? 3 : 2) * side);
+  }
+  return parts;
 }

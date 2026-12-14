@@ -10,6 +10,7 @@ export function makeWind(boat) {
   flag.position.set(0, 7.12, 0);
   flag.frustumCulled = false;
   boat.add(flag);
+  flag.raycast = () => {};
   let audio,
     gain,
     filter,

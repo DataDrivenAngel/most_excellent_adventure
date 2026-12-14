@@ -297,7 +297,7 @@ export function makeShip() {
     if (parts.hull.type === "hull") {
       if (!core.parent) boat.add(core, wheel, lamp, gull);
     } else if (core.parent) boat.remove(core, wheel, lamp, gull);
-    updateBlocks(parts, ghost);
+    updateBlocks(parts, ghost, spin);
     for (const update of pods) update(parts, spin);
   }
   return { boat, updateParts, wheel, gull, lamp };

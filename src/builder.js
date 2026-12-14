@@ -1,4 +1,14 @@
-import { bare, catalog, cell, core, custom, disconnected, piece, placementError } from "./hull.js";
+import {
+  bare,
+  catalog,
+  cell,
+  core,
+  custom,
+  disconnected,
+  example,
+  piece,
+  placementError,
+} from "./hull.js";
 import { starter } from "./parts.js";
 
 const byId = (id) => document.getElementById(id);
@@ -30,6 +40,14 @@ export function builder(change, refresh) {
     tool.value = "tile";
     change(() => (custom(parts) ? starter() : bare()));
   };
+  byId("examples").onchange = (e) => {
+    const choice = e.target.value;
+    if (!choice) return;
+    level.value = "0";
+    tool.value = "tile";
+    change(() => example(choice === "raft"));
+    e.target.value = "";
+  };
   byId("orbitLeft").onclick = () => {
     angle -= Math.PI / 4;
   };
@@ -45,11 +63,12 @@ export function builder(change, refresh) {
   };
   tool.onchange = () => {
     if (tool.value === "riser") level.value = "2";
-    if (tool.value === "keel") level.value = "0";
+    if (tool.value === "keel" || catalog[tool.value].system) level.value = "0";
     refresh();
   };
   level.onchange = refresh;
-  const candidate = (x, z) => piece(tool.value, x, z, Number(level.value), rotation);
+  const candidate = (x, z) =>
+    piece(tool.value, x, z, Number(level.value), catalog[tool.value].system ? 0 : rotation);
   function fixed(x, z) {
     return (!custom(parts) && core(x, z)) || (!x && !z && level.value === "0");
   }
@@ -88,7 +107,9 @@ export function builder(change, refresh) {
     }
   grid.onpointerleave = () => {
     ghost = null;
-    byId("hint").textContent = help;
+    byId("hint").textContent = custom(parts)
+      ? "Bow ↑  ·  White dot marks the center of mass."
+      : help;
   };
   return {
     reset() {
@@ -101,6 +122,10 @@ export function builder(change, refresh) {
       parts = draft;
       ghost = null;
       const loose = disconnected(parts);
+      byId("rotate").disabled = !!catalog[tool.value].system;
+      for (const opt of tool.options)
+        opt.hidden = !custom(parts) && (catalog[opt.value].system || opt.value === "keel");
+      if (tool.selectedOptions[0].hidden) tool.value = "tile";
       byId("rotate").textContent = `Turn ${"↑→↓←"[rotation]}`;
       byId("newHull").textContent = custom(parts) ? "Starter" : "New hull";
       for (const { x, z, button } of cells) {
@@ -134,7 +159,9 @@ export function builder(change, refresh) {
           `${locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
         );
       }
-      byId("hint").textContent = help;
+      byId("hint").textContent = custom(parts)
+        ? "Bow ↑  ·  White dot marks the center of mass."
+        : help;
       return loose.length ? "Reconnect loose pieces on both levels." : "";
     },
     get ghost() {

@@ -409,3 +409,16 @@ body:has(#yard[open]) > :is(header, nav, footer, div, .hook) { visibility: hidde
   #yard:has(#builder:not([hidden])) .yard-buttons button { height: 30px; }
   #yard:has(#builder:not([hidden])) #grid { margin: 4px auto; }
 }
+#yard #examples { flex: 1; width: 24%; font-size: 13px; height: 32px; margin: 0; padding: 0; }
+#yard .yard-buttons { gap: 6px; }
+#grid { position: relative; }
+#center {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #202840;
+  background: white;
+  pointer-events: none;
+}

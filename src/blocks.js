@@ -1,4 +1,4 @@
-import { pieces } from "./hull.js";
+import { engines, pieces } from "./hull.js";
 import { Model } from "./shapes.js";
 
 function deck(type) {
@@ -16,6 +16,8 @@ function deck(type) {
     for (const z of [-0.37, 0.37]) m.box(0x82412a, [0, -1, z], [0.16, 2, 0.16]);
     m.box(0xc89755, [0, -1, 0], [0.12, 1.92, 0.1], [0.4, 0, 0]);
   }
+  if (type === "helm") helm(m);
+  if (type === "sail") rig(m);
   return m.mesh();
 }
 
@@ -26,13 +28,29 @@ export function blocks(boat) {
   panel.box(0xe5a543, [-0.42, -0.05, 0], [0.14, 0.15, 1]);
   const models = {
     tile: deck(),
+    helm: deck("helm"),
+    sail: deck("sail"),
+    cruise: pod(engines.cruise),
+    racing: pod(engines.racing),
+    light: pod(engines.light),
     keel: deck("keel"),
     beam: deck("beam"),
     riser: deck("riser"),
     panel: panel.mesh(),
   };
   const attached = new Map();
-  return (parts, ghost) => {
+  const fan = new Model();
+  fan.box(0xd2985c, [0, 0, 0], [0.065, 0.83, 0.088]);
+  fan.rock(0xffdc96, [0, 0, 0], [0.09, 0.09, 0.09]);
+  const rotor = fan.mesh();
+  const rotors = new Map();
+  return (parts, ghost, spin) => {
+    for (const [id, blade] of rotors) {
+      if (!engines[parts[id]?.type]) {
+        boat.remove(blade);
+        rotors.delete(id);
+      }
+    }
     for (const [id, mesh] of attached) {
       if (id === "preview" ? ghost : parts[id]?.x !== undefined) continue;
       boat.remove(mesh);
@@ -51,6 +69,17 @@ export function blocks(boat) {
         boat.add(mesh);
         attached.set(id, mesh);
       }
+      if (id !== "preview" && engines[p.type]) {
+        if (!rotors.has(id)) {
+          const blade = rotor.clone();
+          blade.userData.part = id;
+          rotors.set(id, blade);
+          boat.add(blade);
+        }
+        const blade = rotors.get(id);
+        blade.position.set(p.x - 0.46, p.y - 0.32, p.z);
+        if (p.health) blade.rotation.x = spin;
+      }
       mesh.geometry = source.geometry;
       mesh.position.set(p.x, p.y, p.z);
       mesh.rotation.y = (-p.rotation * Math.PI) / 2;
@@ -63,4 +92,56 @@ export function blocks(boat) {
       } else mesh.material.color.setRGB(1, 0.4 + p.health * 0.006, 0.4 + p.health * 0.006);
     }
   };
+}
+
+function pod(engine) {
+  const m = new Model();
+  const tube = (color, x, r, length) =>
+    m.rod(color, [x, -0.32, 0], [x + length, -0.32, 0], r, r, 12);
+  tube(engine.color, -0.36, 0.31, 0.72);
+  for (const x of [-0.38, 0.24]) tube(0xffbd54, x, 0.34, 0.085);
+  tube(0x282039, -0.42, 0.22, 0.05);
+  m.box(0x673727, [0, -0.14, 0], [0.18, 0.18, 1]);
+  m.box(0x673727, [0, -0.14, 0], [1, 0.18, 0.18]);
+  m.rock(0xffcb63, [0.34, -0.32, 0], [0.15, 0.26, 0.26]);
+  return m.mesh();
+}
+function rig(m) {
+  m.rod(0x603628, [0, 0, 0], [0, 4.8, 0], 0.1, 0.065);
+  for (const side of [-1, 1]) {
+    m.rod(0x72402b, [0, 3.6, 0], [0, 3.6, side * 1.9], 0.06);
+    m.rod(0x372733, [0, 4.75, 0], [0, 3.6, side * 1.9], 0.022);
+    m.rock(0xffcb54, [0, 3.6, side * 1.9], [0.14, 0.14, 0.14]);
+  }
+  // A fore-and-aft sail keeps the helm's sightline clear.
+  const at = (i, j) => {
+    const t = i / 8,
+      u = j / 6;
+    return [
+      -0.05 - u * (2.35 - 1.72 * t),
+      1.98 + t * 2.48,
+      -0.08 - 0.42 * Math.sin(u * Math.PI) * Math.sin(t * Math.PI),
+    ];
+  };
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 6; j++) {
+      m.face(
+        i === 1 || i === 6 ? 0xffe9bb : j % 2 ? 0xd43525 : 0xf65329,
+        at(i, j),
+        at(i + 1, j),
+        at(i + 1, j + 1),
+        at(i, j + 1),
+      );
+    }
+  m.rod(0x683929, at(0, 0), at(0, 6), 0.045);
+  m.face(0xffbd4f, [0, 4.8, 0], [-1.2, 4.7, 0], [0, 4.48, 0]);
+}
+function helm(m) {
+  m.box(0x76402b, [0.37, 0.48, 0], [0.15, 0.96, 0.17]);
+  const at = (i, r) => [0.31, 1 + Math.sin((i * Math.PI) / 6) * r, Math.cos((i * Math.PI) / 6) * r];
+  for (let i = 0; i < 12; i++) {
+    m.rod(0xffb144, at(i, 0.29), at(i + 1, 0.29), 0.035);
+    if (i % 2 === 0) m.rod(0x542736, at(i, 0), at(i, 0.39), 0.023);
+  }
+  m.rock(0xffbd54, [0.3, 1, 0], [0.09, 0.09, 0.09]);
 }

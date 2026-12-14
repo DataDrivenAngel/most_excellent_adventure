@@ -1,28 +1,30 @@
 import { PerspectiveCamera, Vector3 } from "../vendor/three.module.min.js";
 import { builder } from "./builder.js";
 import { collide } from "./contact.js";
-import { custom, pieces, supported } from "./hull.js";
+import { custom, launchError, pieces, supported } from "./hull.js";
 import { engines, mounts, stats } from "./parts.js";
-import { deckLocal } from "./sim.js";
+import { deckLocal, install } from "./sim.js";
 
 const byId = (id) => document.getElementById(id);
 
 export function refit() {
   const dialog = byId("yard");
-  let ship, draft, state;
+  let ship, draft, state, replacing;
   const past = [],
     future = [];
   function change(edit) {
     const next = structuredClone(draft);
-    past.push(draft);
+    past.push({ draft, replacing });
     future.length = 0;
-    draft = edit(next) ?? next;
+    const design = edit(next);
+    if (design) replacing = true;
+    draft = design ?? next;
     refresh();
   }
   function restore(from, to) {
     if (!from.length) return;
-    to.push(draft);
-    draft = from.pop();
+    to.push({ draft, replacing });
+    ({ draft, replacing } = from.pop());
     refresh();
   }
   byId("undo").onclick = () => restore(past, future);
@@ -51,7 +53,7 @@ export function refit() {
     byId("redo").disabled = !future.length;
     byId("bays").hidden = custom(draft);
     byId("frame-health").textContent = custom(draft)
-      ? "Frame preview · engine mounts come next"
+      ? `${pieces(draft).length} parts · Fit engine pods beside beams in Build deck.`
       : `Hull ${draft.hull.health}%   ·   Mast ${draft.mast.health}%`;
     for (const { id, title, select } of bays) {
       const part = draft[id];
@@ -61,25 +63,32 @@ export function refit() {
         (part.type === "empty" ? "" : ` · ${part.health}%`);
       select.value = part.type;
     }
-    const { mass, acceleration, climb, bias } = stats(draft);
+    const { mass, acceleration, climb, bias, center } = stats(draft);
+    const marker = byId("center");
+    marker.hidden = !center;
+    if (center) {
+      marker.style.left = `${50 + (center.z * 100) / 11}%`;
+      marker.style.top = `${50 - (center.x * 100) / 11}%`;
+    }
     byId("mass").textContent = `${mass} kg`;
     byId("accel").textContent = `${acceleration.toFixed(1)} m/s²`;
     byId("climb").textContent = `${climb.toFixed(1)} m/s`;
     let issue = build.refresh(draft);
     const feet = deckLocal(ship, state.player.pos);
-    if (custom(draft)) issue ||= "Frame preview · return to Starter to fly.";
-    else if (!supported(draft, feet.x, feet.z, Math.round(feet.y)))
+    issue ||= launchError(draft);
+
+    if (!replacing && !state.piloting && !supported(draft, feet.x, feet.z, Math.round(feet.y)))
       issue = "Step off that tile before removing it.";
-    const added = pieces(draft)
-      .filter(([id]) => !ship.parts[id])
-      .map(([id]) => id);
+    const added = Object.keys(draft).filter(
+      (id) =>
+        !ship.parts[id] ||
+        ship.parts[id].type !== draft[id].type ||
+        draft[id].rotation !== ship.parts[id].rotation,
+    );
     const blocked =
-      !custom(draft) &&
-      [...mounts, ...added].some(
-        (id) =>
-          (!ship.parts[id] || ship.parts[id].type === "empty") &&
-          draft[id].type !== "empty" &&
-          collide({ ...ship, parts: draft, pos: ship.pos.clone(), vel: ship.vel.clone() }, id),
+      !issue &&
+      added.some((id) =>
+        collide({ ...ship, parts: draft, pos: ship.pos.clone(), vel: ship.vel.clone() }, id),
       );
     byId("balance").textContent =
       issue ||
@@ -87,7 +96,7 @@ export function refit() {
         ? "Move clear of the cliff to fit this part."
         : !acceleration
           ? "No thrust. Fit or repair an engine."
-          : bias === 0
+          : Math.abs(bias) < 0.00001
             ? "Balanced thrust · flies straight"
             : `Pulls to ${bias > 0 ? "port" : "starboard"} under thrust`);
     byId("apply").disabled = blocked || !!issue;
@@ -100,8 +109,7 @@ export function refit() {
   };
   byId("cancel").onclick = () => dialog.close();
   byId("apply").onclick = () => {
-    ship.parts = draft;
-    ship.impact = null;
+    install(state, draft, replacing);
     dialog.close();
   };
   return {
@@ -110,6 +118,7 @@ export function refit() {
       return draft;
     },
     show(current) {
+      replacing = false;
       state = current;
       ship = state.ship;
       past.length = future.length = 0;

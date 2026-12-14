@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { makeHands } from "./hands.js";
+import { catalog } from "./hull.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
@@ -230,7 +231,7 @@ function render() {
   );
 
   const guide = ship.impact
-    ? `Island contact · ${ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+    ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
     : p.onIsland
       ? inscriptionAt(p.pos)
       : null;
@@ -302,10 +303,12 @@ function render() {
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
   if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {
-    selected =
-      hit.object === boat || hit.object.parent === boat
-        ? { local: boat.worldToLocal(hit.point) }
-        : { fixed: hit.point };
+    if (hit.object.parent === boat) {
+      const part = hit.object.userData.part;
+      const local = boat.worldToLocal(hit.point);
+      if (part) local.sub(ship.parts[part]);
+      selected = { local, part };
+    } else selected = { fixed: hit.point };
   }
   $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
   markers.forEach((m, i) => {

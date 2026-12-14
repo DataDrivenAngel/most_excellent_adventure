@@ -46,10 +46,11 @@
         <select id="level" aria-label="Deck level"><option value="0">Main</option><option value="2">Upper</option></select>
         <button id="rotate" title="Turn preview by 90 degrees">Turn ↑</button>
       </div>
-      <div id="grid" aria-label="Hull plan, bow at top"></div>
+      <div id="grid" aria-label="Hull plan, bow at top"><span id="center" hidden aria-label="Center of mass"></span></div>
       <div id="hint">Tap + to add a tile or a plank to remove it.</div>
       <div class="yard-buttons">
         <button id="orbitLeft" aria-label="Orbit left">↶ View</button>
+        <select id="examples" aria-label="Example hulls"><option value="">Presets</option><option value="skiff">Skiff</option><option value="raft">Raft</option></select>
         <button id="zoom">Zoom</button>
         <button id="orbitRight" aria-label="Orbit right">View ↷</button>
       </div>

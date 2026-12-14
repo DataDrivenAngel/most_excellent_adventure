@@ -1,4 +1,4 @@
-import { deckHeight } from "./hull.js";
+import { custom, deckHeight, moduleOf } from "./hull.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -51,7 +51,15 @@ function deckWorld(ship, point) {
 
 export function anchor(ship, index = 0) {
   if (index.fixed) return index.fixed.clone();
-  return deckWorld(ship, index.local ?? hooks[index]);
+  if (index.local) {
+    const part = ship.parts[index.part];
+    return deckWorld(ship, part?.x !== undefined ? index.local.clone().add(part) : index.local);
+  }
+  if (custom(ship.parts)) {
+    const mast = moduleOf(ship.parts, "sail");
+    return deckWorld(ship, new Vector3(0, 3.6, index === 0 ? 1.9 : -1.9).add(mast));
+  }
+  return deckWorld(ship, hooks[index]);
 }
 
 function velocityAt(ship, point) {
@@ -119,6 +127,27 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   ship.pos.addScaledVector(ship.vel, DT);
 }
 
+function station(ship, helm) {
+  const tile = custom(ship.parts) && moduleOf(ship.parts, "helm");
+  if (tile) return new Vector3(tile.x - 0.16, tile.y, tile.z);
+  return helm ? new Vector3(-3.5, 0, 0.96) : new Vector3(-4.05, 0, 0.95);
+}
+
+export function install(state, parts, replace) {
+  const { player, ship } = state;
+  ship.parts = parts;
+  ship.impact = null;
+  player.rope = null;
+  if (replace || state.piloting) {
+    player.pos.copy(deckWorld(ship, station(ship, state.piloting)));
+    player.run.setScalar(0);
+    player.vel.copy(velocityAt(ship, player.pos));
+    player.grounded = true;
+    player.onIsland = false;
+    player.airJump = true;
+  }
+}
+
 export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const { x = 0, z = 0, jump = false, reel = 0 } = input;
@@ -135,7 +164,7 @@ export function step(state, input = {}) {
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   if (piloting) {
     p.run.setScalar(0);
-    p.pos.copy(deckWorld(ship, new Vector3(-3.5, 0, 0.96)));
+    p.pos.copy(deckWorld(ship, station(ship, true)));
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
@@ -210,7 +239,7 @@ export function step(state, input = {}) {
     p.run.clampLength(0, 7);
   }
   if (local.y < -30) {
-    p.pos.copy(deckWorld(ship, new Vector3(-4.05, 0, 0.95)));
+    p.pos.copy(deckWorld(ship, station(ship, false)));
     p.vel.copy(ship.vel);
     p.run.setScalar(0);
     p.rope = null;
