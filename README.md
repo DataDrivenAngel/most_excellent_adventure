@@ -6,7 +6,6 @@
 - Aim at the ship or a green-topped island within 24 m. Press F when the dot turns mint to grapple that surface. Otherwise F targets the highlighted spar. Click a ring directly to attach or switch sides mid-swing. Use Q to reel in or E to pay out. Steer across the rope with WASD to build speed. Press F to release and carry your momentum into the next jump. Try stepping off the rail before catching yourself.
 - Explore three larger islands with rolling ridges and irregular cliffs beyond the practice island. Look for a pair of old watch stations with brass diamonds. Walk close to read their inscriptions. Press E while standing untethered on deck to take the helm. W/S thrust forward or reverse, A/D steer, Space climbs and Q descends. Press E again to walk on the coasting ship.
 - The ship collides with the four green-topped islands. Approach slowly, reverse away from cliffs or climb over them. Distant islands remain scenery.
-- At the helm, try flying through three golden rings. Follow the turn and altitude hints above the ship. The course is optional and starts over on reset.
 - Press M to mute or restore wind noise. Enable reduced motion in your device settings to disable camera roll, landing dip and speed zoom. Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
 - On touchscreens, drag to look, move with the left stick, and use the buttons on the right to jump, grapple, reel or fly.
 

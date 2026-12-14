@@ -2,7 +2,6 @@
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide } from "./contact.js";
-import { crossedGate, gates } from "./course.js";
 import { groundAt } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -26,7 +25,6 @@ export function createState() {
       impact: null,
     },
     piloting: false,
-    passed: 0,
     player: {
       pos: new Vector3(-4.05, 0, 0.95),
       vel: new Vector3(),
@@ -122,13 +120,10 @@ export function step(state, input = {}) {
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
-  const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
   const contact = collide(ship);
   if (contact && contact.speed > 1) ship.impact = { ...contact, until: state.time + 1.5 };
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
-  const gate = gates[state.passed];
-  if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
     p.run.setScalar(0);
     p.pos.copy(deckWorld(ship, new Vector3(-3.5, 0, 0.96)));

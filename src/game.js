@@ -1,5 +1,4 @@
 import * as T from "../vendor/three.module.min.js";
-import { gates, guidance, radius } from "./course.js";
 import { makeHands } from "./hands.js";
 import { makePilot } from "./pilot.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
@@ -45,17 +44,6 @@ const wind = makeWind(boat);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lean = 0,
   dip = 0;
-const ring = new T.Group();
-for (let i = 0; i < 12; i++) {
-  const band = new T.Mesh(
-    new T.TorusGeometry(radius, 0.31, 6, 8, Math.PI / 6),
-    new T.MeshBasicMaterial({ color: i % 3 === 0 ? 0xfff6cb : 0xff990e }),
-  );
-  band.rotation.z = (i * Math.PI) / 6;
-  ring.add(band);
-}
-ring.rotation.y = Math.PI / 2;
-scene.add(ring);
 // A segmented cord stays visible at arm's length and curves when slack.
 const line = new T.InstancedMesh(
   new T.CylinderGeometry(0.014, 0.014, 1, 6),
@@ -212,16 +200,11 @@ function render() {
   scenery.position.y *= 0.5;
   for (const rotor of rotors) rotor.rotation.x = state.time * 4;
 
-  const gate = gates[state.passed];
-  ring.visible = state.piloting && !!gate;
-  if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
   const guide = ship.impact
     ? `Island contact · ${ship.impact.part}`
-    : state.piloting
-      ? guidance(ship, state.passed)
-      : p.onIsland
-        ? inscriptionAt(p.pos)
-        : null;
+    : p.onIsland
+      ? inscriptionAt(p.pos)
+      : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
   wind(state, paused);
