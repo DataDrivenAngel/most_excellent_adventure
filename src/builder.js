@@ -13,7 +13,7 @@ import {
 import { starter } from "./parts.js";
 
 const byId = (id) => document.getElementById(id);
-const help = "Bow ↑  ·  Tap + to build, or a piece to remove it.";
+
 export function builder(change, refresh) {
   let parts,
     ghost,
@@ -22,14 +22,29 @@ export function builder(change, refresh) {
     zoom = 1;
   const grid = byId("grid"),
     tool = byId("tool"),
-    level = byId("level");
+    layers = byId("layers");
+  let upper = false;
+  const hint = byId("hint");
+  function help() {
+    if (tool.value === "pillar") return "Add a pillar on +, then fit Deck above.";
+    if (tool.value === "riser") return "Tap + above a floor to add a raised deck.";
+    if (upper) return "Extend with + or select Raised deck to start.";
+    return "Bow ↑   ·   Tap + to build or a piece to remove.";
+  }
+  function chooseLevel(value) {
+    upper = value;
+    tool.value = upper && !Object.values(parts).some((p) => p.y) ? "riser" : "tile";
+    refresh();
+  }
+  byId("mainLevel").onclick = () => chooseLevel(false);
+  byId("upper").onclick = () => chooseLevel(true);
   const cells = [];
   for (const [type, info] of Object.entries(catalog)) tool.add(new Option(info.name, type));
   const openLibrary = designs(
     () => parts,
     (plan) => {
       tool.value = "tile";
-      level.value = "0";
+      upper = false;
       change(() => plan);
     },
   );
@@ -46,14 +61,14 @@ export function builder(change, refresh) {
   }
   for (const button of byId("tabs").children) button.onclick = () => switchTab(button.id);
   byId("newHull").onclick = () => {
-    level.value = "0";
+    upper = false;
     tool.value = "tile";
     change(() => (custom(parts) ? starter() : bare()));
   };
   byId("examples").onchange = (e) => {
     const choice = e.target.value;
     if (!choice) return;
-    level.value = "0";
+    upper = false;
     tool.value = "tile";
     change(() => example(choice === "raft"));
     e.target.value = "";
@@ -72,15 +87,21 @@ export function builder(change, refresh) {
     refresh();
   };
   tool.onchange = () => {
-    if (tool.value === "riser") level.value = "2";
-    if (tool.value === "keel" || catalog[tool.value].system) level.value = "0";
+    if (catalog[tool.value].upper) upper = true;
+    if (tool.value === "keel" || catalog[tool.value].system) upper = false;
     refresh();
   };
-  level.onchange = refresh;
+
   const candidate = (x, z) =>
-    piece(tool.value, x, z, Number(level.value), catalog[tool.value].system ? 0 : rotation);
+    piece(
+      tool.value,
+      x,
+      z,
+      tool.value === "pillar" ? 1 : upper ? 2 : 0,
+      catalog[tool.value].system ? 0 : rotation,
+    );
   function fixed(x, z) {
-    return (!custom(parts) && core(x, z)) || (!x && !z && level.value === "0");
+    return !upper && ((!custom(parts) && core(x, z)) || (!x && !z));
   }
   for (let x = 5; x >= -5; x--)
     for (let z = -5; z <= 5; z++) {
@@ -108,34 +129,48 @@ export function builder(change, refresh) {
           change((next) => {
             delete next[id];
           });
-        else if (!placementError(parts, p))
+        else if (!placementError(parts, p)) {
+          if (p.type === "riser" || p.type === "pillar") tool.value = "tile";
           change((next) => {
             next[id] = p;
           });
-        else preview();
+        } else preview();
       };
     }
   grid.onpointerleave = () => {
     ghost = null;
-    byId("hint").textContent = custom(parts)
-      ? "Bow ↑  ·  White dot marks the center of mass."
-      : help;
+    hint.textContent = help();
   };
   return {
     reset() {
       switchTab("systems");
-      level.value = "0";
+      upper = false;
       tool.value = "tile";
       rotation = 0;
+      layers.value = "focus";
     },
     refresh(draft) {
       parts = draft;
       ghost = null;
+      if (upper && tool.value === "tile" && !Object.values(parts).some((p) => p.y))
+        tool.value = "riser";
       const loose = disconnected(parts);
-      byId("rotate").disabled = !!catalog[tool.value].system;
+      const high = loose.filter((id) => draft[id].y > 0).length;
+      for (const [id, selected, count] of [
+        ["mainLevel", !upper, loose.length - high],
+        ["upper", upper, high],
+      ]) {
+        const button = byId(id);
+        button.setAttribute("aria-pressed", String(selected));
+        button.classList.toggle("loose", count > 0);
+        button.textContent =
+          (id === "upper" ? "Upper" : "Main") +
+          (count ? ` ! ${count}` : id === "upper" ? " · 2 m" : " · 0 m");
+      }
       for (const opt of tool.options)
         opt.hidden = !custom(parts) && (catalog[opt.value].system || opt.value === "keel");
       if (tool.selectedOptions[0].hidden) tool.value = "tile";
+      byId("rotate").disabled = !!catalog[tool.value].system;
       byId("rotate").textContent = `Turn ${"↑→↓←"[rotation]}`;
       byId("newHull").textContent = custom(parts) ? "Starter" : "New hull";
       for (const { x, z, button } of cells) {
@@ -154,6 +189,12 @@ export function builder(change, refresh) {
               : socket
                 ? "socket"
                 : "";
+        const base = parts[cell(x, z)];
+        if (upper && !installed && ((!custom(parts) && core(x, z)) || base))
+          button.classList.add("below");
+        if (upper && p.y === 2 && parts[cell(x, z, 1)]) button.classList.add("post");
+        if (loose.some((key) => parts[key].x === x && parts[key].z === z && key !== id))
+          button.classList.add("warning");
         button.textContent =
           installed?.x !== undefined
             ? catalog[installed.type].symbol
@@ -169,10 +210,13 @@ export function builder(change, refresh) {
           `${locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
         );
       }
-      byId("hint").textContent = custom(parts)
-        ? "Bow ↑  ·  White dot marks the center of mass."
-        : help;
-      return loose.length ? "Reconnect loose pieces on both levels." : "";
+      hint.textContent = help();
+      if (!loose.length) return "";
+      const where = high === loose.length ? "Upper" : high ? "both levels" : "Main";
+      return `Loose pieces on ${where}. Reconnect or Undo.`;
+    },
+    get view() {
+      return byId("builder").hidden ? null : { upper, mode: layers.value };
     },
     get ghost() {
       return ghost;

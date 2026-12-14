@@ -11,7 +11,8 @@ export const catalog = {
   tile: { name: "Deck", mass: 24, symbol: "▤" },
   beam: { name: "Beam", mass: 36, symbol: "╪" },
   keel: { name: "Keel", mass: 62, symbol: "◆" },
-  riser: { name: "Raised deck", mass: 50, symbol: "↥" },
+  riser: { name: "Raised deck", mass: 50, symbol: "R", upper: true },
+  pillar: { name: "Pillar", mass: 18, symbol: "P", upper: true, edge: true },
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
 };
 for (const [type, engine] of Object.entries(engines)) {
@@ -41,10 +42,48 @@ export function bare() {
   return { hull: piece("keel", 0, 0) };
 }
 
+function footing(parts, x, z) {
+  if (!custom(parts) && core(x, z)) return "hull";
+  const id = cell(x, z);
+  return ["beam", "tile", "keel"].includes(parts[id]?.type) ? id : null;
+}
+
+// Reserve the boom behind a custom mast and the fixed rigging on Skylark.
+// Check both installation orders, including reassembly from a saved design.
+function clearance(parts, { x, z, y, type }) {
+  if (!y) {
+    if (catalog[type].system && (parts[cell(x, z, 1)] || parts[cell(x, z, 2)]))
+      return "Keep this column clear above the module";
+    if (type === "sail" && [1, 2].some((d) => parts[cell(x - d, z, 2)] || parts[cell(x - d, z, 1)]))
+      return "Leave two squares behind the mast clear";
+    return "";
+  }
+  if (catalog[parts[cell(x, z)]?.type]?.system) return "Keep the module below clear";
+  if ([1, 2].some((d) => parts[cell(x + d, z)]?.type === "sail"))
+    return "Keep the sail and boom clear";
+  if (!custom(parts)) {
+    if (!z && x >= -4 && x <= 3) return "Keep the mast and rigging clear";
+    if (x <= -2 && x >= -4 && z === 1) return "Keep the helm and boarding area clear";
+    if ((x === -1 || x === -2) && z === -1) return "Keep the lookout clear";
+    if (x === 1 && Math.abs(z) === 1) return "Keep the mast stays clear";
+  }
+  const top = parts[cell(x, z, 2)];
+  if (type === "pillar" && top && !["tile", "beam"].includes(top.type))
+    return "Only a deck or beam fits on a pillar";
+  if (y === 2 && parts[cell(x, z, 1)] && !["tile", "beam"].includes(type))
+    return "Place a deck or beam on the pillar";
+  return "";
+}
+
 function connections(parts, p) {
   const { x, z, y, type, rotation } = p;
-  if (type === "riser") return [cell(x, z)].filter((id) => parts[id]?.type === "beam");
+  if (type === "riser" || type === "pillar") {
+    const base = footing(parts, x, z);
+    return base ? [base] : [];
+  }
   const links = [];
+  if (y === 2 && (type === "tile" || type === "beam") && parts[cell(x, z, 1)]?.type === "pillar")
+    links.push(cell(x, z, 1));
   for (const [i, [dx, dz]] of directions.entries()) {
     const a = x + dx,
       b = z + dz;
@@ -65,27 +104,30 @@ function connections(parts, p) {
 
 export function placementError(parts, p) {
   const { x, z, y, type } = p;
-  if (parts[cell(x, z, y)] || (!custom(parts) && core(x, z))) return "Occupied socket";
+  if (parts[cell(x, z, y)] || (!custom(parts) && y === 0 && core(x, z))) return "Occupied socket";
   if (Math.abs(x) > 5 || Math.abs(z) > 5) return "Outside frame";
+  if (type === "pillar" ? y !== 1 : y !== 0 && y !== 2) return "Invalid mounting height";
+  const clash = clearance(parts, p);
+  if (clash) return clash;
   if (engines[parts[cell(x + 1, z, y)]?.type] || (engines[type] && parts[cell(x - 1, z, y)]))
     return "Leave an empty socket behind each propeller";
   if (catalog[type].system) {
     if (!custom(parts)) return "Choose New hull for custom systems";
     if (y !== 0) return "Use a main deck socket";
     if (!engines[type] && moduleOf(parts, type)) return "Only one of this part fits";
-    if (parts[cell(x, z, 2)]) return "Keep this column clear above the module";
   }
-  if (y === 2 && catalog[parts[cell(x, z)]?.type]?.system) return "Keep the module below clear";
+
   if (!custom(parts)) {
     if (type === "keel") return "Start a new hull to extend the keel";
-    if (x === -5 && Math.abs(z) === 3) return "Keep the propellers clear";
-    if (Math.abs(z) === 2 && Math.abs(x) > 1) return "Keep the rails and engines clear";
+    if (!y && x === -5 && Math.abs(z) === 3) return "Keep the propellers clear";
+    if (!y && Math.abs(z) === 2 && Math.abs(x) > 1) return "Keep the rails and engines clear";
   }
   if (type === "keel" && (z !== 0 || y !== 0)) return "Extend the keel fore or aft";
-  if (type === "riser" && y !== 2) return "Choose the upper level over a beam";
+  if (type === "riser" && y !== 2) return "Choose Upper over a deck or beam";
   if (!connections(parts, p).length) {
     if (engines[type]) return "Fit a pod next to a beam";
-    if (type === "riser") return "Place a beam directly below first";
+    if (type === "riser" || type === "pillar") return "Build a deck or beam below first";
+    if (y === 2 && type !== "panel") return "Start with Raised deck or a pillar";
     if (type === "panel") return "Rotate the slope to face away from an edge";
     return "Connect to a supported edge";
   }
@@ -116,8 +158,7 @@ export function supported(parts, x, z, y = 0) {
   );
 }
 export function deckHeight(parts, from, to, bank, walking) {
-  const levels = new Set([0, ...pieces(parts).map(([, p]) => p.y)]);
-  for (const h of [...levels].sort((a, b) => b - a)) {
+  for (const h of [2, 0]) {
     if (from.y < h - 0.001 || (to.y > h + 0.00001 && !(walking && Math.abs(from.y - h) < 0.001)))
       continue;
     const z = to.z - (to.y - h) * Math.tan(bank);

@@ -46,14 +46,14 @@ export function assemble(layout) {
       parts[id].type = type;
     });
   }
-  requireValid(Array.isArray(layout.placements) && layout.placements.length <= 242);
+  requireValid(Array.isArray(layout.placements) && layout.placements.length <= 363);
   for (const data of layout.placements) {
     requireValid(data && typeof data === "object");
     const { id, type, x, y, z, rotation } = data;
     requireValid(typeof type === "string" && Object.hasOwn(catalog, type));
     requireValid(
       [x, y, z, rotation].every(Number.isInteger) &&
-        [0, 2].includes(y) &&
+        [0, 1, 2].includes(y) &&
         rotation >= 0 &&
         rotation < 4,
     );

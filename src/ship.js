@@ -1,5 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
-import { blocks } from "./blocks.js";
+import { blocks, fade } from "./blocks.js";
 import { engines, mounts } from "./parts.js";
 import { Model, weather } from "./shapes.js";
 import { hooks } from "./sim.js";
@@ -293,11 +293,12 @@ export function makeShip() {
     };
   });
   const updateBlocks = blocks(boat);
-  function updateParts(parts, spin, ghost) {
+  function updateParts(parts, spin, ghost, view) {
+    fade(core, view?.mode === "focus" && view.upper);
     if (parts.hull.type === "hull") {
       if (!core.parent) boat.add(core, wheel, lamp, gull);
     } else if (core.parent) boat.remove(core, wheel, lamp, gull);
-    updateBlocks(parts, ghost, spin);
+    updateBlocks(parts, ghost, spin, view);
     for (const update of pods) update(parts, spin);
   }
   return { boat, updateParts, wheel, gull, lamp };

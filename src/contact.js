@@ -56,6 +56,10 @@ export function collide(ship, onlyPart) {
       for (let i = -3; i <= 3; i++) add(0, 3.6, i * 0.58, 0.32);
     }
     if (p.type === "helm") add(0.3, 0.7, 0, 0.46);
+    if (p.type === "pillar") {
+      for (let h = -0.85; h < 0.8; h += 0.25) add(0, h, 0, 0.17);
+      continue;
+    }
     if (p.type === "riser") for (let i = 1; i <= 4; i++) add(0, -i * 0.4, 0, 0.45);
     if (p.type === "keel") add(0, -0.38, 0, 0.42);
     if (p.type === "panel") {

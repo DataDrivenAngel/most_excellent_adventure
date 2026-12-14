@@ -1,6 +1,15 @@
 import { engines, pieces } from "./hull.js";
 import { Model } from "./shapes.js";
 
+export function fade(mesh, faded) {
+  const material = mesh.material;
+  if (material.transparent === faded) return;
+  material.transparent = faded;
+  material.opacity = faded ? 0.24 : 1;
+  material.depthWrite = !faded;
+  material.needsUpdate = true;
+}
+
 function deck(type) {
   const m = new Model();
   m.box(0x663725, [0, -0.15, 0], [0.99, 0.16, 0.99]);
@@ -26,7 +35,11 @@ export function blocks(boat) {
   const panel = new Model();
   panel.box(0x276679, [0, -0.48, 0], [1.3, 0.13, 0.99], [0, 0, -0.785]);
   panel.box(0xe5a543, [-0.42, -0.05, 0], [0.14, 0.15, 1]);
+  const pillar = new Model();
+  pillar.box(0x844222, [0, -0.1, 0], [0.18, 1.8, 0.18]);
+  for (const h of [-0.92, 0.66]) pillar.box(0xe7ad42, [0, h, 0], [0.28, 0.14, 0.28]);
   const models = {
+    pillar: pillar.mesh(),
     tile: deck(),
     helm: deck("helm"),
     sail: deck("sail"),
@@ -44,7 +57,7 @@ export function blocks(boat) {
   fan.rock(0xffdc96, [0, 0, 0], [0.09, 0.09, 0.09]);
   const rotor = fan.mesh();
   const rotors = new Map();
-  return (parts, ghost, spin) => {
+  return (parts, ghost, spin, view) => {
     for (const [id, blade] of rotors) {
       if (!engines[parts[id]?.type]) {
         boat.remove(blade);
@@ -82,6 +95,8 @@ export function blocks(boat) {
       }
       mesh.geometry = source.geometry;
       mesh.position.set(p.x, p.y, p.z);
+      if (view?.mode === "split" && p.y) mesh.position.y += p.y;
+      if (id !== "preview") fade(mesh, view?.mode === "focus" && Boolean(p.y) !== view.upper);
       mesh.rotation.y = (-p.rotation * Math.PI) / 2;
       if (id === "preview") {
         mesh.material.transparent = true;

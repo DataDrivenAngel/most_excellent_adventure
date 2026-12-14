@@ -128,7 +128,8 @@ export function refit() {
       dialog.showModal();
     },
     preview(boat, updateParts) {
-      updateParts(draft, ship.spin, build.ghost);
+      const view = build.view;
+      updateParts(draft, ship.spin, build.ghost, view);
       const panel = dialog.getBoundingClientRect();
       const below = panel.width > innerWidth / 2;
       const width = below ? innerWidth : panel.left;
@@ -142,9 +143,13 @@ export function refit() {
         innerWidth,
         innerHeight,
       );
-      const target = boat.localToWorld(new Vector3(build.active ? 0 : -2, 0.65, 0));
+      const target = boat.localToWorld(
+        new Vector3(build.active ? 0 : -2, view?.mode === "split" ? 2 : 0.65, 0),
+      );
       camera.position
-        .set(...(build.active ? [-9, 13, 0] : [-9, 4.5, 1.4]))
+        .set(
+          ...(view?.mode === "split" ? [-13, 7, 0] : build.active ? [-9, 13, 0] : [-9, 4.5, 1.4]),
+        )
         .applyAxisAngle(new Vector3(0, 1, 0), build.angle)
         .multiplyScalar(scale * build.zoom)
         .applyQuaternion(boat.quaternion)
