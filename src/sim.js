@@ -1,18 +1,11 @@
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 import { Vector3 } from "../vendor/three.core.min.js";
-
 import { crossedGate, gates } from "./course.js";
+import { groundAt } from "./terrain.js";
 
 export const DT = 1 / 60;
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
-// World coordinates at the center of each flat island top.
-export const islands = [
-  { x: 1, y: 0, z: 12, r: 3 },
-  { x: -6, y: -6, z: -53, r: 5.6 },
-  { x: 43, y: -4, z: -19, r: 5 },
-  { x: 30, y: -2, z: 24, r: 5.4 },
-];
 export const chest = 0.85;
 
 export function createState() {
@@ -95,6 +88,7 @@ export function step(state, input = {}) {
   const { x = 0, z = 0, jump = false, reel = 0 } = input;
   state.time += DT;
   const previousY = p.pos.y;
+  const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
   const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
@@ -146,15 +140,14 @@ export function step(state, input = {}) {
     p.pos.y = ship.pos.y;
     p.vel.y = ship.vel.y;
   }
-  p.onIsland = false;
-  for (const { x, y, z, r } of islands) {
-    if (previousY >= y && p.pos.y <= y && Math.hypot(p.pos.x - x, p.pos.z - z) <= r) {
-      p.pos.y = y;
-      p.vel.y = 0;
-      p.onIsland = true;
-      p.grounded = true;
-      break;
-    }
+  const floor = groundAt(p.pos.x, p.pos.z);
+  const walking = p.onIsland && !jump;
+  p.onIsland =
+    floor !== null && (walking || (previousY >= (previousFloor ?? floor) && p.pos.y <= floor));
+  if (p.onIsland) {
+    p.pos.y = floor;
+    p.vel.y = 0;
+    p.grounded = true;
   }
   if (local.y < -30) {
     p.pos.set(-4.05, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);

@@ -1,7 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { Model } from "./shapes.js";
 
-import { islands } from "./sim.js";
+import { islands } from "./terrain.js";
 
 function island(m, x, y, z, r, random) {
   const rock = [0x85665b, 0x60515b, 0x926855, 0x564560];
@@ -70,9 +70,50 @@ export function sky(scene, scenery, land) {
     island(lands, r * Math.cos(a), -25 + random() * 21, r * Math.sin(a), 2 + random() * 6, random);
   }
   const platforms = new Model();
-  for (const { x, y, z, r } of islands) {
-    island(platforms, x, y - r * 0.22, z, r, random);
-    platforms.rod(0x64c6a3, [x, y - r * 0.24, z], [x, y, z], r, r, 64);
+  for (const { x, y, z, r, wedges, rim } of islands) {
+    for (const faces of wedges) {
+      for (const [a, b, c] of faces) {
+        const tint = [0x54bc98, 0x59c49c, 0x4bb393, 0x50b895][Math.floor(random() * 4)];
+        platforms.face(tint, a.toArray(), b.toArray(), c.toArray());
+      }
+    }
+    const base = rim.map((v) => [
+      x + (v.x - x) * 0.84,
+      y - r * (0.43 + random() * 0.28),
+      z + (v.z - z) * 0.84,
+    ]);
+    rim.forEach((v, i) => {
+      const k = (i + 1) % rim.length;
+      const a = v.toArray(),
+        b = rim[k].toArray();
+      const lip = a.slice(),
+        next = b.slice();
+      lip[1] -= 0.46;
+      next[1] -= 0.46;
+      platforms.face(0x258880, a, b, next, lip);
+      platforms.face([0x79555d, 0x85665b, 0x674f64][i % 3], lip, next, base[k], base[i]);
+      platforms.face(0x51405a, base[i], base[k], [x, y - r * 1.24, z]);
+      if (r < 5 || i % 4 === 0) return;
+      const tree = wedges[i][random() > 0.5 ? 7 : 9][0];
+      const h = 1.6 + random() * 3.2;
+      const top = tree.clone();
+      top.y += h;
+      platforms.rod(0x674036, tree.toArray(), top.toArray(), 0.16, 0.09, 6);
+      for (let j = 0; j < 3; j++) {
+        const low = tree.clone(),
+          high = tree.clone();
+        low.y += h * (0.24 + j * 0.24);
+        high.y += h * (0.89 + j * 0.21);
+        platforms.rod(
+          [0x155956, 0x237868, 0x48a489][j],
+          low.toArray(),
+          high.toArray(),
+          h * (0.31 - j * 0.055),
+          0,
+          7,
+        );
+      }
+    });
   }
   land.add(platforms.mesh());
   const terrain = lands.mesh();

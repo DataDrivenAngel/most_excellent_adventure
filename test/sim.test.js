@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  anchor,
-  attach,
-  chest,
-  constrain,
-  createState,
-  islands,
-  step,
-  toggleHelm,
-} from "../src/sim.js";
+import { anchor, attach, chest, constrain, createState, step, toggleHelm } from "../src/sim.js";
+import { groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 test("deck carries a standing passenger through hover and landing", () => {
@@ -137,11 +129,16 @@ test("islands support walking independently of the ship until the edge", () => {
     state.ship.turn = 1;
     for (let i = 0; i < 90; i++) step(state);
     assert.ok(p.onIsland);
-    assert.deepEqual(p.pos.toArray(), [x, y, z]);
+    assert.ok(p.pos.distanceTo(new Vector3(x, y, z)) < 1e-6);
     toggleHelm(state);
     assert.equal(state.piloting, false);
-    for (let i = 0; i < 90; i++) step(state, { x: 1 });
-    assert.ok(p.pos.x > x + r && p.pos.y < y && !p.grounded);
+    for (let i = 0; i < 450 && p.onIsland; i++) {
+      step(state, { x: 1 });
+      const floor = groundAt(p.pos.x, p.pos.z);
+      if (floor !== null) assert.equal(p.pos.y, floor);
+    }
+    for (let i = 0; i < 70; i++) step(state);
+    assert.ok(p.pos.x > x + r * 0.7 && p.pos.y < y && !p.grounded);
   }
 });
 
@@ -154,4 +151,14 @@ test("surface anchors stay fixed on land and rotate with the hull", () => {
   assert.deepEqual(anchor(state.ship, state.player.rope.index), fixed);
   attach(state, { local: new Vector3(2, 1, 0) });
   assert.ok(anchor(state.ship, state.player.rope.index).distanceTo(new Vector3(5, 1, -2)) < 1e-6);
+});
+
+test("every hillside face has matching walkable elevation", () => {
+  for (const land of islands) {
+    for (const [a, b, c] of land.wedges.flat()) {
+      const mid = a.clone().add(b).add(c).divideScalar(3);
+      const height = groundAt(mid.x, mid.z);
+      assert.ok(height !== null && Math.abs(height - mid.y) < 1e-6);
+    }
+  }
 });

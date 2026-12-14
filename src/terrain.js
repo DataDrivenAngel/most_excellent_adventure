@@ -1,0 +1,61 @@
+import { Ray, Vector3 } from "../vendor/three.core.min.js";
+
+const sectors = 32;
+function island(x, y, z, r, phase) {
+  const center = new Vector3(x, y, z);
+  const rings = [];
+  for (let j = 1; j <= 6; j++) {
+    const t = j / 6;
+    const ring = [];
+    for (let i = 0; i < sectors; i++) {
+      const a = (i * 2 * Math.PI) / sectors;
+      const radius = r * t * (1 + 0.17 * Math.sin(3 * a + phase) + 0.09 * Math.cos(7 * a - phase));
+      const dx = radius * Math.cos(a),
+        dz = radius * Math.sin(a);
+      const rise =
+        phase === 0
+          ? 0
+          : r *
+            (0.13 * Math.sin(dx * 0.32) * Math.cos(dz * 0.27) +
+              0.09 * t * Math.sin(a + phase) -
+              0.1 * t * t);
+      ring.push(new Vector3(x + dx, y + rise, z + dz));
+    }
+    rings.push(ring);
+  }
+  const wedges = rings[0].map((_, i) => {
+    const k = (i + 1) % sectors;
+    const faces = [[center, rings[0][k], rings[0][i]]];
+    for (let j = 1; j < rings.length; j++) {
+      const inner = rings[j - 1],
+        outer = rings[j];
+      faces.push([inner[i], inner[k], outer[i]], [outer[i], inner[k], outer[k]]);
+    }
+    return faces;
+  });
+  return { x, y, z, r, wedges, rim: rings.at(-1) };
+}
+
+export const islands = [
+  island(1, 0, 12, 3, 0),
+  island(-6, -4, -53, 21, 1),
+  island(43, -2, -22, 15, 2),
+  island(30, 0, 26, 17, 3),
+];
+
+const down = new Ray(new Vector3(), new Vector3(0, -1, 0));
+const hit = new Vector3();
+export function groundAt(x, z) {
+  for (const land of islands) {
+    const dx = x - land.x,
+      dz = z - land.z;
+    if (Math.hypot(dx, dz) > land.r * 1.3) continue;
+    const angle = Math.atan2(dz, dx);
+    const sector = Math.floor((angle * sectors) / (2 * Math.PI) + sectors) % sectors;
+    down.origin.set(x, 100, z);
+    for (const [a, b, c] of land.wedges[sector]) {
+      if (down.intersectTriangle(a, b, c, false, hit)) return hit.y;
+    }
+  }
+  return null;
+}
