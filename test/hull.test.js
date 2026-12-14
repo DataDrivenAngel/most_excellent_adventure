@@ -140,3 +140,48 @@ test("turning does not move the keel when changing engine mass", () => {
   install(s, draft, false);
   assert.deepEqual([...pos, ...vel], before);
 });
+
+test("the same six-second input trace carries the lighter skiff farther and turns it faster", () => {
+  function fly(wide) {
+    const state = createState();
+    install(state, example(wide), true);
+    toggleHelm(state);
+    const station = deckLocal(state.ship, state.player.pos);
+    for (let i = 0; i < 360; i++) {
+      step(state, { thrust: i < 180 ? 1 : 0, steer: i >= 180 && i < 240 ? 1 : 0 });
+      assert.ok(deckLocal(state.ship, state.player.pos).distanceTo(station) < 1e-6);
+      assert.equal(state.ship.impact, null);
+    }
+    return state.ship;
+  }
+  const skiff = fly(false),
+    raft = fly(true);
+  assert.ok(skiff.pos.x > raft.pos.x);
+  assert.ok(Math.abs(skiff.yaw) > Math.abs(raft.yaw));
+});
+
+test("both presets damage the struck bow tile, back away and repair in place", () => {
+  for (const wide of [false, true]) {
+    const s = createState();
+    const b = s.ship;
+    install(s, example(wide), true);
+    toggleHelm(s);
+    b.pos.set(1, -1, 0);
+    b.altitude = -1;
+    b.yaw = -Math.PI / 2;
+    for (let i = 0; i < 150; i++) step(s, { thrust: 1 });
+    const struck = b.parts[b.impact.part];
+    assert.equal(struck.type, "tile");
+    assert.equal(struck.x, 3);
+    assert.ok(struck.health < 100);
+    assert.equal(b.parts.hull.health, 100);
+    for (let i = 0; i < 200; i++) step(s, { thrust: -1 });
+    assert.ok(b.pos.z < 0);
+    const pos = b.pos.clone();
+    const repaired = structuredClone(b.parts);
+    for (const part of Object.values(repaired)) part.health = 100;
+    install(s, repaired, false);
+    assert.deepEqual(b.pos, pos);
+    assert.deepEqual(b.parts, example(wide));
+  }
+});

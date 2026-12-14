@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assemble, blueprint, library } from "../src/blueprint.js";
+import { collide } from "../src/contact.js";
 import { bare, cell, disconnected, example, piece, supported } from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
+import { createState } from "../src/sim.js";
 
 test("named hulls restore part IDs, transforms, deck footprint and handling independent of array order", () => {
   const parts = example(false);
@@ -69,4 +71,15 @@ test("a failed save leaves previous hulls intact and health stays out of the fil
   assert.equal(skiff.hull.health, 22);
   assert.deepEqual(store.load("Raft"), example(true));
   assert.throws(() => store.load("Missing"));
+});
+
+test("a restored raft reaches the cliff on a pass that clears the skiff", () => {
+  for (const wide of [false, true]) {
+    const { ship } = createState();
+    ship.parts = assemble(blueprint(example(wide)));
+    ship.pos.set(1, -1, 7);
+    const impact = collide(ship);
+    if (wide) assert.ok(impact);
+    else assert.equal(impact, null);
+  }
 });
