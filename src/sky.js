@@ -80,29 +80,18 @@ export function sky(scene, scenery, land) {
     island(lands, r * Math.cos(a), -25 + random() * 21, r * Math.sin(a), 2 + random() * 6, random);
   }
   const platforms = new Model();
-  for (const { x, y, z, r, wedges, rim } of islands) {
+  for (const { r, wedges, cliffs } of islands) {
     for (const faces of wedges) {
       for (const [a, b, c] of faces) {
         const tint = [0x81b462, 0x94bf69, 0x6ca956, 0x7ab661][Math.floor(random() * 4)];
         platforms.face(tint, a.toArray(), b.toArray(), c.toArray());
       }
     }
-    const base = rim.map((v) => [
-      x + (v.x - x) * 0.84,
-      y - r * (0.43 + random() * 0.28),
-      z + (v.z - z) * 0.84,
-    ]);
-    rim.forEach((v, i) => {
-      const k = (i + 1) % rim.length;
-      const a = v.toArray(),
-        b = rim[k].toArray();
-      const lip = a.slice(),
-        next = b.slice();
-      lip[1] -= 0.46;
-      next[1] -= 0.46;
-      platforms.face(0x557e40, a, b, next, lip);
-      platforms.face([0x79555d, 0x85665b, 0x674f64][i % 3], lip, next, base[k], base[i]);
-      platforms.face(0x51405a, base[i], base[k], [x, y - r * 1.24, z]);
+    cliffs.forEach(([lip, wall, foot], i) => {
+      const coords = (v) => v.toArray();
+      platforms.face(0x557e40, ...lip.map(coords));
+      platforms.face([0x79555d, 0x85665b, 0x674f64][i % 3], ...wall.map(coords));
+      platforms.face(0x51405a, ...foot.map(coords));
       if (r < 5 || i % 4 === 0) return;
       const tree = wedges[i][random() > 0.5 ? 7 : 9][0];
       const h = 1.6 + random() * 3.2;

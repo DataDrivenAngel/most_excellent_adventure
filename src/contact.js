@@ -1,0 +1,72 @@
+import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
+import { islands } from "./terrain.js";
+
+// Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
+const shapes = [];
+function ball(part, x, y, z, r) {
+  shapes.push({ part, local: new Vector3(x, y, z), r });
+}
+for (const side of [-1, 1]) {
+  for (let x = -4; x <= 3; x++) ball("hull", x, -0.86, side * 0.69, 1.02);
+  for (let x = -5; x <= -2.5; x += 0.5)
+    ball(side < 0 ? "port" : "starboard", x, -0.8, side * 2.46, 0.56);
+}
+ball("hull", 4, -0.6, 0, 1.12);
+ball("hull", 4.95, -0.15, 0, 0.72);
+for (let i = 0; i < 4; i++) ball("hull", 5.3 + i * 0.36, 0.32 + i * 0.18, 0, 0.25);
+for (let y = 0; y <= 7.25; y += 0.5) ball("mast", 0, y, 0, 0.3);
+
+const solids = islands.map(({ wedges, cliffs }) => {
+  const bounds = new Box3();
+  const faces = [];
+  for (const points of [...wedges.flat(), ...cliffs.flat()]) {
+    for (let i = 2; i < points.length; i++) {
+      const triangle = new Triangle(points[0], points[i - 1], points[i]);
+      const box = new Box3().setFromPoints([triangle.a, triangle.b, triangle.c]);
+      bounds.union(box);
+      faces.push({ triangle, box });
+    }
+  }
+  return { bounds, faces };
+});
+
+export function collide(ship) {
+  const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < 8);
+  if (!nearby.length) return null;
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const center = new Vector3(),
+    nearest = new Vector3(),
+    normal = new Vector3();
+  let impact = null;
+  // At 60 Hz the fastest tip travels less than the smallest radius per step.
+  // Correct the deepest overlap first, then check again at the corrected pose.
+  for (let pass = 0; pass < 5; pass++) {
+    let depth = 0,
+      part;
+    for (const shape of shapes) {
+      center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
+      for (const solid of nearby) {
+        if (solid.bounds.distanceToPoint(center) >= shape.r) continue;
+        for (const { triangle, box } of solid.faces) {
+          if (box.distanceToPoint(center) >= shape.r) continue;
+          triangle.closestPointToPoint(center, nearest);
+          const distance = nearest.distanceTo(center);
+          if (shape.r - distance <= depth) continue;
+          depth = shape.r - distance;
+          normal.subVectors(center, nearest).normalize();
+          if (!distance) triangle.getNormal(normal);
+          part = shape.part;
+        }
+      }
+    }
+    if (!depth) break;
+    ship.pos.addScaledVector(normal, depth + 0.0001);
+    const speed = Math.max(0, -normal.dot(ship.vel));
+    ship.vel.addScaledVector(normal, speed);
+    if (!impact || speed > impact.speed) impact = { part, speed };
+    // Avoid winding up the hover spring while pushing against a surface.
+    if (normal.y > 0.55) ship.altitude = Math.max(ship.altitude, ship.pos.y - 0.5);
+    if (normal.y < -0.55) ship.altitude = Math.min(ship.altitude, ship.pos.y + 0.5);
+  }
+  return impact;
+}

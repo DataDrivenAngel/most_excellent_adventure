@@ -215,11 +215,13 @@ function render() {
   const gate = gates[state.passed];
   ring.visible = state.piloting && !!gate;
   if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
-  const guide = state.piloting
-    ? guidance(ship, state.passed)
-    : p.onIsland
-      ? inscriptionAt(p.pos)
-      : null;
+  const guide = ship.impact
+    ? `Island contact · ${ship.impact.part}`
+    : state.piloting
+      ? guidance(ship, state.passed)
+      : p.onIsland
+        ? inscriptionAt(p.pos)
+        : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
   wind(state, paused);

@@ -33,7 +33,27 @@ function island(x, y, z, r, phase) {
     }
     return faces;
   });
-  return { x, y, z, r, wedges, rim: rings.at(-1) };
+  // Both the renderer and the ship use this same closed set of cliff faces.
+  const rim = rings.at(-1);
+  const lip = rim.map((v) => new Vector3(v.x, v.y - 0.46, v.z));
+  const base = rim.map(
+    (v, i) =>
+      new Vector3(
+        x + (v.x - x) * 0.84,
+        y - r * (0.55 + 0.12 * Math.sin(i * 26 + phase)),
+        z + (v.z - z) * 0.84,
+      ),
+  );
+  const tip = new Vector3(x, y - r * 1.24, z);
+  const cliffs = rim.map((v, i) => {
+    const k = (i + 1) % sectors;
+    return [
+      [v, rim[k], lip[k], lip[i]],
+      [lip[i], lip[k], base[k], base[i]],
+      [base[i], base[k], tip],
+    ];
+  });
+  return { x, y, z, r, wedges, cliffs };
 }
 
 export const islands = [

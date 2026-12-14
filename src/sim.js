@@ -1,5 +1,7 @@
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
+
 import { Vector3 } from "../vendor/three.core.min.js";
+import { collide } from "./contact.js";
 import { crossedGate, gates } from "./course.js";
 import { groundAt } from "./terrain.js";
 
@@ -21,6 +23,7 @@ export function createState() {
       rollRate: 0,
       drive: 0,
       altitude: 0,
+      impact: null,
     },
     piloting: false,
     passed: 0,
@@ -121,6 +124,9 @@ export function step(state, input = {}) {
   const deckPoint = deckLocal(ship, p.pos);
   const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
+  const contact = collide(ship);
+  if (contact && contact.speed > 1) ship.impact = { ...contact, until: state.time + 1.5 };
+  if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   const gate = gates[state.passed];
   if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
