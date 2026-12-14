@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skylark · Most Excellent Adventure</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas aria-label="Skylark, a single-player sky sailing game"></canvas>
+  <header>
+    <svg viewBox="0 0 64 64" width="50" height="50" fill="none" aria-hidden="true">
+      <circle cx="32" cy="32" r="28" stroke="#ffca60" stroke-width="2"/>
+      <path d="M32 7 37 32 29 32ZM28 14 26 32 11 32ZM39 21 41 32 51 32ZM10 35Q30 39 55 34L45 45H21Z" fill="#ffcb64"/>
+      <path d="M19 48Q26 44 32 48T46 48" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div><h1>Skylark</h1><span id="status">On deck</span></div>
+  </header>
+  <nav>
+    <button id="reset" title="Reset (R)" aria-label="Reset">
+      <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7 M4 4v6h6"/></svg>
+    </button>
+    <button id="pause" title="Pause (Esc)" aria-label="Pause">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg>
+    </button>
+  </nav>
+  <div id="marker"></div>
+  <div id="alert" hidden>Paused</div>
+  <footer>
+    <span><kbd>WASD</kbd> Move</span>
+    <span><kbd>Space</kbd> Jump</span>
+    <span><kbd>F</kbd> <b id="action">Grapple</b></span>
+    <span><kbd>Drag</kbd> Orbit</span>
+  </footer>
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>

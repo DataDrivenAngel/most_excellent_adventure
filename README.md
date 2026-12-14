@@ -1,0 +1,19 @@
+# Most Excellent Adventure
+
+[Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. This single-player test range runs entirely on the client.
+
+- Move with WASD and jump with Space. Drag to orbit and scroll to zoom.
+- Press F or click the gold ring to grapple. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
+- Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
+
+## Development
+
+Serve the root with `python3 -m http.server 4173` and open http://localhost:4173/. The static files are the release. No build or package install is needed to play.
+
+Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physics tests. Smoke test jumping, catching a fall, releasing and resetting before pushing. GitHub Pages publishes the root of main. Verify the public URL after deployment. Revert the offending commit to roll back.
+
+- `src/sim.js` advances the world by one fixed tick using plain inputs and Three's vector math.
+- `src/game.js` handles the browser, camera and drawing. The ship and sky are procedural meshes.
+- `vendor/` contains Three.js 0.180.0 from its npm build and Outfit from Google Fonts, with licenses.
+
+[Development plan](plans/20261214.md)

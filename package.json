@@ -1,0 +1,13 @@
+{
+  "name": "most-excellent-adventure",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "biome check src test && npm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.3.8",
+    "three": "0.180.0"
+  }
+}

@@ -1,0 +1,157 @@
+import * as T from "../vendor/three.module.min.js";
+import { aviator, makeShip } from "./ship.js";
+import { anchor, attach, chest, createState, DT, step } from "./sim.js";
+import { sky } from "./sky.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = document.querySelector("canvas");
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(43, 1, 0.1, 500);
+const dome = sky(scene);
+const sun = new T.DirectionalLight(0xffecbe, 2.35);
+sun.position.set(-5, 12, 9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
+sun.shadow.normalBias = 0.035;
+scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
+const { boat, rotors } = makeShip();
+const pilot = aviator();
+const line = new T.Line(
+  new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]),
+  new T.LineBasicMaterial({ color: 0x28252c }),
+);
+line.frustumCulled = false;
+scene.add(boat, pilot, line);
+
+let state = createState(),
+  paused = false;
+let yaw = -0.45,
+  pitch = 0.178,
+  distance = 21;
+const keys = new Set();
+const target = new T.Vector3();
+let drag;
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+}
+window.addEventListener("resize", resize);
+resize();
+
+function reset() {
+  state = createState();
+  yaw = -0.45;
+  pitch = 0.178;
+  distance = 21;
+  pause(false);
+}
+function pause(value) {
+  paused = value;
+  keys.clear();
+  $("alert").hidden = !paused;
+  $("pause").setAttribute("aria-label", paused ? "Resume" : "Pause");
+  $("pause").title = paused ? "Resume (Esc)" : "Pause (Esc)";
+  $("pause").firstElementChild.firstElementChild.setAttribute(
+    "d",
+    paused ? "M8 6L17 12L8 18Z" : "M8 5v14 M16 5v14",
+  );
+}
+function toggleRope() {
+  if (paused) return;
+  if (state.player.rope) state.player.rope = null;
+  else attach(state);
+}
+$("reset").onclick = reset;
+$("pause").onclick = () => pause(!paused);
+$("marker").onclick = toggleRope;
+window.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Escape") pause(!paused);
+  if (e.code === "KeyR") reset();
+  if (paused) return;
+  if (e.code === "Space") e.preventDefault();
+  if (e.code === "KeyF") toggleRope();
+  keys.add(e.code);
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = [e.clientX, e.clientY];
+};
+canvas.onlostpointercapture = () => {
+  drag = null;
+};
+canvas.onpointermove = (e) => {
+  if (!drag) return;
+  yaw -= (e.clientX - drag[0]) * 0.006;
+  pitch = T.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -0.65, 1.3);
+  drag = [e.clientX, e.clientY];
+};
+canvas.onwheel = (e) => {
+  distance = T.MathUtils.clamp(distance + 0.012 * e.deltaY, 9, 35);
+};
+
+function update() {
+  const x = keys.has("KeyD") - keys.has("KeyA");
+  const z = keys.has("KeyS") - keys.has("KeyW");
+  step(state, {
+    x: x * Math.cos(yaw) + z * Math.sin(yaw),
+    z: z * Math.cos(yaw) - x * Math.sin(yaw),
+    jump: keys.delete("Space"),
+  });
+}
+
+function render() {
+  const { ship, player: p } = state;
+  boat.position.copy(ship.pos);
+  for (const rotor of rotors) rotor.rotation.x = state.time * 4;
+  pilot.position.copy(p.pos);
+  pilot.rotation.y = p.facing;
+  target.copy(ship.pos).lerp(p.pos, 0.14);
+  target.y += 2.4 + Math.min(0, p.pos.y - ship.pos.y) * 0.38;
+  camera.position.set(
+    Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    Math.cos(yaw) * Math.cos(pitch),
+  );
+  camera.position.multiplyScalar(distance * Math.max(1, 1.03 / camera.aspect)).add(target);
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  dome.position.copy(camera.position);
+  const point = anchor(ship);
+  line.visible = !!p.rope;
+  if (p.rope) {
+    const positions = line.geometry.attributes.position;
+    positions.setXYZ(0, point.x, point.y, point.z);
+    positions.setXYZ(1, p.pos.x, p.pos.y + chest, p.pos.z);
+    positions.needsUpdate = true;
+  }
+  const projected = point.project(camera);
+  const marker = $("marker");
+  marker.hidden = Math.abs(projected.z) > 1;
+  marker.style.left = `${(projected.x + 1) * 50}%`;
+  marker.style.top = `${(1 - projected.y) * 50}%`;
+  $("action").textContent = p.rope ? "Release" : "Grapple";
+  $("status").textContent = p.rope ? "Tethered" : p.grounded ? "On deck" : "In air";
+  renderer.render(scene, camera);
+}
+let last = performance.now(),
+  accumulator = 0;
+function frame(now) {
+  if (!paused) accumulator += Math.min((now - last) / 1000, 0.1);
+  last = now;
+  while (accumulator >= DT) {
+    update();
+    accumulator -= DT;
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
