@@ -27,11 +27,7 @@ moon.shadow.mapSize.set(1024, 1024);
 Object.assign(moon.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 moon.shadow.normalBias = 0.035;
 scene.add(moon, new T.HemisphereLight(0xa0afff, 0xcf6bc7, 0.78));
-const { boat, rotors, wheel, gull } = makeShip();
-
-const lamp = new T.PointLight(0xff973c, 6, 6);
-lamp.position.set(-2.8, 2.12, -0.42);
-boat.add(lamp);
+const { boat, rotors, wheel, gull, lamp } = makeShip();
 
 const ring = new T.Group();
 for (let i = 0; i < 12; i++) {
@@ -184,6 +180,7 @@ function render() {
   boat.rotation.y = ship.yaw;
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
+  lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;
   wheel.rotation.x = -ship.turn * 0.8;
   moon.position.copy(ship.pos).add(lightOffset);
   moon.target.position.copy(ship.pos);

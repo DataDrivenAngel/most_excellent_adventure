@@ -1,3 +1,4 @@
+import * as T from "../vendor/three.module.min.js";
 import { Model } from "./shapes.js";
 import { hooks } from "./sim.js";
 
@@ -194,9 +195,41 @@ function lookout() {
   }
   m.rod(0xf34c2a, [-0.09, 0.31, 0], [-0.09, 0.389, 0], 0.194, 0.19);
   m.rod(brass, [-0.25, 0.413, 0], [-0.435, 0.395, 0], 0.086, 0.03, 5);
+  // A bent wizard hat with a brass band and a bell on the tip.
+  const felt = 0x643bb9;
+  m.rod(felt, [-0.06, 0.6, 0], [-0.06, 0.64, 0], 0.311, 0.27, 12);
+  m.rod(felt, [-0.06, 0.61, 0], [0.018, 0.88, -0.04], 0.193, 0.113);
+  m.rod(brass, [-0.06, 0.631, 0], [-0.06, 0.7, 0], 0.221, 0.21, 10);
+  m.rod(felt, [0, 0.84, -0.04], [0.12, 1.02, -0.105], 0.13, 0.063);
+  m.rod(felt, [0.1, 1.015, -0.1], [0.21, 0.945, -0.16], 0.069, 0.022);
+  m.rock(brass, [0.21, 0.914, -0.16], [0.049, 0.061, 0.049]);
   const bird = m.mesh();
   bird.position.set(-1.44, 0.95, -1.18);
   return bird;
+}
+
+function lantern() {
+  const frame = new Model();
+  frame.rod(dark, [0, 0, 0], [0, -0.17, 0], 0.012);
+  frame.rod(brass, [0, -0.24, 0], [0, -0.15, 0], 0.16, 0.042, 6);
+  frame.rod(brass, [0, -0.52, 0], [0, -0.48, 0], 0.1, 0.145, 6);
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3;
+    const x = 0.126 * Math.sin(angle),
+      z = 0.126 * Math.cos(angle);
+    frame.rod(dark, [x, -0.48, z], [x, -0.24, z], 0.012);
+  }
+  const lamp = frame.mesh();
+  const glass = new T.Mesh(
+    new T.CylinderGeometry(0.123, 0.123, 0.24, 6),
+    new T.MeshBasicMaterial({ color: 0xffeb90 }),
+  );
+  glass.position.y = -0.36;
+  const light = new T.PointLight(0xffb05a, 5.3, 6);
+  light.position.set(-0.23, -0.36, 0.1);
+  lamp.add(glass, light);
+  lamp.position.set(-1.86, 2.27, -0.16);
+  return lamp;
 }
 
 export function makeShip() {
@@ -210,7 +243,8 @@ export function makeShip() {
   for (const h of [0.07, 0.74, 0.884]) post(h, h + 0.066, 0.332, dark);
   const boat = m.mesh();
   const gull = lookout();
-  boat.add(gull);
+  const lamp = lantern();
+  boat.add(gull, lamp);
   const wheel = makeWheel();
   boat.add(wheel);
   const prop = new Model();
@@ -224,5 +258,5 @@ export function makeShip() {
     boat.add(rotor);
     return rotor;
   });
-  return { boat, rotors, wheel, gull };
+  return { boat, rotors, wheel, gull, lamp };
 }
