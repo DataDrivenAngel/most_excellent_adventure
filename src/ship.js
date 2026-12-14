@@ -56,6 +56,17 @@ function hull(m) {
     }
   }
   for (let i = -3; i <= 3; i++) m.box(0x8e4724, [0, 0.012, i * 0.4], [8, 0.014, 0.018]);
+  for (let i = -3; i <= 3; i++) {
+    const x = i % 2 === 0 ? -1.48 : 0.63;
+    m.box(0x83412b, [x, 0.012, i * 0.4 + 0.2], [0.02, 0.014, 0.39]);
+    for (const d of [-1, 1])
+      m.rod(
+        dark,
+        [x + d * 0.08, 0.006, i * 0.4 + 0.2],
+        [x + d * 0.08, 0.015, i * 0.4 + 0.2],
+        0.022,
+      );
+  }
   for (const s of [-1, 1]) {
     for (const x of [-2, -1, 0, 1, 2]) {
       m.rod(brass, [x, -0.69, 1.5 * s], [x, -0.69, 1.61 * s], 0.17);
@@ -87,6 +98,19 @@ function rig(m) {
   m.rod(timber, [4.6, 0, 0], [6.45, 0.88, 0], 0.1, 0.055);
   for (const x of [-4.8, 6.45]) m.rod(dark, [0, 6.85, 0], [x, x < 0 ? 0.28 : 0.88, 0], 0.024);
   for (const s of [-1, 1]) m.rod(dark, [0, 6.85, 0], [1, 0, s * 1.6], 0.025);
+  // Brass bindings and rope around the foot of the mast.
+  for (const y of [0, 0.38, 2.1, 4.5]) {
+    m.rod(brass, [0, y, 0], [0, y + 0.084, 0], 0.18, 0.18, 12);
+  }
+  for (let i = 0; i < 6; i++)
+    m.rod(
+      i % 2 ? 0xdca252 : 0xe5b660,
+      [0, 0.1 + i * 0.045, 0],
+      [0, 0.141 + i * 0.045, 0],
+      0.165,
+      0.165,
+      12,
+    );
   // Billowed panels. The alternating warm reds show the seams.
   const cloth = (u, t) => [
     0.06 - u * (3.95 - t * 2.15) + 0.47 * Math.sin(t * Math.PI),
@@ -128,18 +152,38 @@ function rig(m) {
   m.face(red, [0, 7.38, 0], [-2.65, 7.62, 0], [-2.1, 7.23, 0], [-2.65, 6.96, 0], [0, 6.86, 0]);
 }
 
+function makeWheel() {
+  const m = new Model();
+  const point = (a, r) => [0, Math.sin(a) * r, Math.cos(a) * r];
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12;
+    m.rod(i % 3 === 0 ? brass : timber, point(a, 0.364), point(a + Math.PI / 12, 0.364), 0.044);
+    if (i % 3) continue;
+    m.rod(0x883721, [0, 0, 0], point(a, 0.47), 0.028, 0.022);
+    m.rod(brass, point(a, 0.27), point(a, 0.315), 0.034);
+    m.rod(dark, point(a, 0.414), point(a, 0.53), 0.03, 0.042);
+    m.rod(i === 6 ? red : brass, point(a, 0.525), point(a, 0.55), 0.042);
+  }
+  m.rod(brass, [0.11, 0, 0], [-0.06, 0, 0], 0.108, 0.108, 12);
+  m.rod(blue, [-0.06, 0, 0], [-0.077, 0, 0], 0.087, 0.087, 12);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const tip = (t, r) => [-0.08, r * Math.sin(t), r * Math.cos(t)];
+    m.face(ivory, tip(a, 0.08), tip(a - 0.8, 0.026), tip(a + Math.PI, 0), tip(a + 0.8, 0.026));
+  }
+  const wheel = m.mesh();
+  wheel.position.set(-2.25, 0.95, 0.96);
+  return wheel;
+}
+
 export function makeShip() {
   const m = new Model();
   hull(m);
   m.box(timber, [-2.12, 0.5, 0.96], [0.24, 1, 0.22]);
-  const wheel = (a) => [-2.25, 1 + 0.39 * Math.sin(a), 0.96 + 0.39 * Math.cos(a)];
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    m.rod(brass, wheel(a), wheel(a + Math.PI / 6), 0.05);
-    if (i % 2 === 0) m.rod(dark, [-2.25, 1, 0.96], wheel(a), 0.032);
-  }
   rig(m);
   const boat = m.mesh();
+  const wheel = makeWheel();
+  boat.add(wheel);
   const prop = new Model();
   for (const s of [-1, 1]) {
     prop.rod(0xb65b28, [0, 0, 0], [0, s * 1.16, 0], 0.08, 0.18, 5);
@@ -151,5 +195,5 @@ export function makeShip() {
     boat.add(rotor);
     return rotor;
   });
-  return { boat, rotors };
+  return { boat, rotors, wheel };
 }
