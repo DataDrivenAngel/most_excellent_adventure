@@ -2,7 +2,7 @@ import * as T from "../vendor/three.module.min.js";
 import { gates, guidance, radius } from "./course.js";
 import { makeHands } from "./hands.js";
 import { makeShip } from "./ship.js";
-import { anchor, attach, createState, DT, step, toggleHelm } from "./sim.js";
+import { anchor, attach, createState, DT, hooks, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
 
 const $ = (id) => document.getElementById(id);
@@ -85,14 +85,19 @@ function pause(value) {
     paused ? "M8 6L17 12L8 18Z" : "M8 5v14 M16 5v14",
   );
 }
-function toggleRope() {
+const markers = [$("marker"), $("port")];
+let selected = 0;
+function toggleRope(index) {
   if (paused) return;
-  if (state.player.rope) state.player.rope = null;
-  else attach(state);
+  const active = state.player.rope;
+  if (active && (index === undefined || index === active.index)) state.player.rope = null;
+  else attach(state, index ?? selected);
 }
 $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
-$("marker").onclick = toggleRope;
+markers.forEach((m, i) => {
+  m.onclick = () => toggleRope(i);
+});
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Escape") pause(!paused);
@@ -189,7 +194,7 @@ function render() {
   const glove = hands(state);
   camera.updateMatrixWorld();
   dome.position.copy(camera.position);
-  const point = anchor(ship);
+  const point = anchor(ship, p.rope?.index);
   line.visible = !!p.rope;
   if (p.rope) {
     const end = glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
@@ -209,11 +214,29 @@ function render() {
     }
     line.instanceMatrix.needsUpdate = true;
   }
-  const projected = point.project(camera);
-  const marker = $("marker");
-  marker.hidden = state.piloting || Math.abs(projected.z) > 1;
-  marker.style.left = `${(projected.x + 1) * 50}%`;
-  marker.style.top = `${(1 - projected.y) * 50}%`;
+  // Keyboard and locked mouse favor the nearest ring to the reticle.
+  const direction = camera.getWorldDirection(new T.Vector3());
+  let best = -Infinity;
+  for (let i = 0; i < hooks.length; i++) {
+    const marker = markers[i];
+    const world = anchor(ship, i);
+    const dot = world.clone().sub(camera.position).normalize().dot(direction);
+    if (dot > best) {
+      best = dot;
+      selected = i;
+    }
+    const projected = world.project(camera);
+    marker.hidden =
+      state.piloting ||
+      Math.abs(projected.z) > 1 ||
+      Math.abs(projected.x) > 1 ||
+      Math.abs(projected.y) > 1;
+    marker.style.left = `${(projected.x + 1) * 50}%`;
+    marker.style.top = `${(1 - projected.y) * 50}%`;
+  }
+  markers.forEach((m, i) => {
+    m.classList.toggle("active", i === (p.rope?.index ?? selected));
+  });
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
   $("helm").hidden = !!p.rope || !p.grounded;

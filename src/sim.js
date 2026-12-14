@@ -5,7 +5,7 @@ import { crossedGate, gates } from "./course.js";
 
 export const DT = 1 / 60;
 const up = new Vector3(0, 1, 0);
-export const hook = new Vector3(1.65, 4.55, 2.85);
+export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
 
 export function createState() {
@@ -23,8 +23,8 @@ export function createState() {
   };
 }
 
-export function anchor(ship) {
-  return hook.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
+export function anchor(ship, index = 0) {
+  return hooks[index].clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
 }
 
 function velocityAt(ship, point) {
@@ -36,14 +36,14 @@ export function toggleHelm(state) {
   if (state.player.grounded && !state.player.rope) state.piloting = !state.piloting;
 }
 
-export function attach(state) {
-  if (state.piloting) return;
+export function attach(state, index = 0) {
+  if (state.piloting || !hooks[index]) return;
   const { ship, player } = state;
-  const offset = player.pos.clone().sub(anchor(ship));
+  const offset = player.pos.clone().sub(anchor(ship, index));
   offset.y += chest;
   const length = offset.length();
   if (length > 24) return;
-  player.rope = { length, pull: player.grounded ? 0.78 : 0 };
+  player.rope = { index, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
   if (player.grounded) {
     player.vel.copy(velocityAt(ship, player.pos)).addScaledVector(offset.normalize(), -5);
     player.grounded = false;
@@ -111,7 +111,7 @@ export function step(state, input = {}) {
     const rate = reel || (line.pull > 0 ? -1 : 0);
     line.pull -= DT;
     line.length = Math.max(1.2, Math.min(24, line.length + rate * DT * 5));
-    const point = anchor(ship);
+    const point = anchor(ship, line.index);
     constrain(p, point, velocityAt(ship, point));
   }
   const local = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);

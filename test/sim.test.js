@@ -84,3 +84,19 @@ test("pilot a turn, leave helm and jump with the coasting deck", () => {
   for (let i = 0; i < 300; i++) step(state);
   assert.ok(Math.hypot(ship.vel.x, ship.vel.z) < 0.2);
 });
+
+test("switching spars in the air keeps momentum and follows the new anchor", () => {
+  const state = createState();
+  attach(state);
+  for (let i = 0; i < 50; i++) step(state);
+  const p = state.player;
+  const before = p.vel.clone();
+  attach(state, 1);
+  assert.deepEqual(p.vel, before);
+  assert.equal(p.rope.index, 1);
+  for (let i = 0; i < 100; i++) step(state, { reel: -1 });
+  const point = anchor(state.ship, 1);
+  point.y -= chest;
+  assert.ok(p.pos.distanceTo(point) <= 1.201);
+  assert.ok(p.pos.z < 0);
+});

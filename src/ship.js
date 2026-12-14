@@ -1,5 +1,5 @@
 import { Model } from "./shapes.js";
-import { hook } from "./sim.js";
+import { hooks } from "./sim.js";
 
 const timber = 0x753923,
   dark = 0x402732,
@@ -91,8 +91,11 @@ function hull(m) {
 }
 
 function rig(m) {
-  m.rod(timber, [0, 4.55, 0], hook.toArray(), 0.09);
-  m.rod(dark, [0, 7.2, 0], hook.toArray(), 0.034);
+  for (const hook of hooks) {
+    m.rod(timber, [0, hook.y, 0], hook.toArray(), 0.09);
+    m.rod(dark, [0, 7.2, 0], hook.toArray(), 0.034);
+    m.rock(brass, hook.toArray(), [0.145, 0.145, 0.145]);
+  }
   m.rod(timber, [0, 0, 0], [0, 7.4, 0], 0.15, 0.085);
   m.rod(brass, [0, 7.35, 0], [0, 7.55, 0], 0.145);
   m.rod(timber, [4.6, 0, 0], [6.45, 0.88, 0], 0.1, 0.055);

@@ -115,7 +115,7 @@ kbd {
 b {
   font-weight: 500;
 }
-#marker {
+.hook {
   position: absolute;
   top: 0;
   left: 0;
@@ -130,14 +130,21 @@ b {
   cursor: crosshair;
   transform: translate(-50%, -50%);
 }
-#marker:before {
+.hook:not(.active) {
+  background: #275268;
+  box-shadow: 0 0 0 2px #163b5480;
+}
+.hook:before {
   content: "";
   position: absolute;
   inset: 4px;
   border-radius: 50%;
   background: #6b4129;
 }
-#marker:hover {
+.hook:not(.active):before {
+  background: #faffff;
+}
+.hook:hover {
   scale: 1.1;
 }
 #alert {

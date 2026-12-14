@@ -3,7 +3,7 @@
 [Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. This single-player test range runs entirely on the client.
 
 - Move with WASD and jump with Space. Drag to look around in first person. Click the scene for free mouse look, then click again to toggle the grapple. Escape releases the cursor.
-- Press F or click the gold ring to grapple. Use Q to reel in or E to pay out. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
+- Look toward either spar. F grapples the highlighted ring. Click a ring directly to attach or switch sides mid-swing. Use Q to reel in or E to pay out. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
 - Press E while standing untethered to take the helm. W/S thrust forward or reverse, A/D steer, Space climbs and Q descends. Press E again to walk on the coasting ship.
 - At the helm, try flying through three golden rings. Follow the turn and altitude hints above the ship. The course is optional and starts over on reset.
 - Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
