@@ -35,7 +35,8 @@ export function makeWind(boat) {
     start();
     if (e.code === "KeyM" && !e.repeat) muted = !muted;
   });
-  return ({ ship, player, time }, paused) => {
+  return ({ ship, player, time }, paused, parts = ship.parts) => {
+    flag.visible = parts.hull.type === "hull";
     const gust = 1 + 0.16 * Math.sin(time * 2.3) + 0.09 * Math.sin(time * 4.1);
     const pos = fabric.attributes.position;
     for (let i = 0; i < pos.count; i++) {

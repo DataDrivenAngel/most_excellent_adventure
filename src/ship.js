@@ -253,7 +253,9 @@ export function makeShip() {
     m.rod(color, [-1.44, from, -1.18], [-1.44, to, -1.18], r, r, 10);
   post(0, 0.95, 0.317, timber);
   for (const h of [0.07, 0.74, 0.884]) post(h, h + 0.066, 0.332, dark);
-  const boat = weather(m.mesh(), true);
+  const boat = new T.Group();
+  const core = weather(m.mesh(), true);
+  boat.add(core);
   const gull = lookout();
   const lamp = lantern();
   boat.add(gull, lamp);
@@ -277,7 +279,7 @@ export function makeShip() {
     }
     let current;
     return (parts, spin) => {
-      const { type, health } = parts[id];
+      const { type, health } = parts[id] ?? { type: "empty" };
       const next = models[type];
       if (current !== next) {
         if (current) boat.remove(current, rotor);
@@ -292,6 +294,9 @@ export function makeShip() {
   });
   const updateBlocks = blocks(boat);
   function updateParts(parts, spin, ghost) {
+    if (parts.hull.type === "hull") {
+      if (!core.parent) boat.add(core, wheel, lamp, gull);
+    } else if (core.parent) boat.remove(core, wheel, lamp, gull);
     updateBlocks(parts, ghost);
     for (const update of pods) update(parts, spin);
   }

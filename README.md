@@ -8,6 +8,7 @@
 - The hull, engine pods and mast collide with the cliffs, tops and undersides of the four green islands. Slide along a cliff, reverse away or climb over it. Distant islands remain scenery.
 - Press B or tap the wrench while at the helm or standing untethered on deck. Flight pauses for a refit. Try twin Racing engines for speed, Light engines for faster climbing and turning, or Empty to remove a pod. Unequal thrust pulls the bow toward the weaker side. Apply keeps the changes for this run. Cancel discards them.
 - Open **B → Build deck**. The bow points up. Select a green + to extend the deck or a plank to remove it. Apply to walk on the new tiles. Keep every tile connected and step off a tile before removing it.
+- Select Beam to support a Raised deck above it. Use Turn for a sloped panel and face its arrow away from the supporting edge. New hull starts a keel preview. Undo and Redo step through the draft. Cancel leaves the flying ship unchanged.
 - Impacts above 3 m/s damage the struck part. Hull damage adds drag, mast damage slows steering and engine damage cuts thrust. Open the wrench, choose Repair all for free, then Apply. R restores the starter ship.
 - Press M to mute or restore wind noise. Enable reduced motion in your device settings to disable camera roll, landing dip and speed zoom. Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
 - On touchscreens, drag to look, move with the left stick, and use the buttons on the right to jump, grapple, reel or fly.

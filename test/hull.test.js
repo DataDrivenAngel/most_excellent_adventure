@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { collide } from "../src/contact.js";
-import { cell, disconnected, piece, placementError, supported } from "../src/hull.js";
+import {
+  bare,
+  cell,
+  deckHeight,
+  disconnected,
+  piece,
+  placementError,
+  supported,
+} from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
 import { createState, deckLocal, step } from "../src/sim.js";
 
@@ -47,4 +55,27 @@ test("an outer tile hits terrain and removing it clears the contact", () => {
   assert.equal(collide(ship, id)?.part, id);
   delete ship.parts[id];
   assert.equal(collide(ship, id), null);
+});
+
+test("a raised platform supports landing from above and walking underneath", () => {
+  const parts = starter();
+  parts[cell(0, 2)] = piece("beam", 0, 2);
+  parts[cell(0, 2, 2)] = piece("riser", 0, 2, 2);
+  parts[cell(1, 2, 2)] = piece("tile", 1, 2, 2);
+  assert.deepEqual(disconnected(parts), []);
+  const at = (y) => ({ x: 0, y, z: 2 });
+  assert.equal(deckHeight(parts, at(2.2), at(1.8), 0, false), 2);
+  assert.equal(deckHeight(parts, at(0.1), at(-0.1), 0, false), 0);
+  assert.equal(deckHeight(parts, at(1.8), at(2.1), 0, false), null);
+  delete parts[cell(0, 2)];
+  assert.equal(disconnected(parts).length, 2);
+});
+test("panels are directional and do not support feet or a new row", () => {
+  const parts = bare();
+  assert.ok(placementError(parts, piece("panel", 0, 1)));
+  const panel = piece("panel", 0, 1, 0, 1);
+  assert.equal(placementError(parts, panel), "");
+  parts[cell(0, 1)] = panel;
+  assert.ok(!supported(parts, 0, 1));
+  assert.ok(placementError(parts, piece("tile", 0, 2)));
 });

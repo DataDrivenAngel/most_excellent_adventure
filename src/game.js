@@ -217,7 +217,7 @@ function render() {
     gloves.visible = false;
     pilot(state, yaw, false);
     line.visible = false;
-    wind(state, true);
+    wind(state, true, yard.parts);
     updateSky(preview.position, state.time);
     renderer.render(scene, preview);
     return;

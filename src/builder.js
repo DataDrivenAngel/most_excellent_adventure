@@ -1,14 +1,19 @@
-import { cell, core, disconnected, piece, placementError } from "./hull.js";
+import { bare, catalog, cell, core, custom, disconnected, piece, placementError } from "./hull.js";
+import { starter } from "./parts.js";
 
 const byId = (id) => document.getElementById(id);
-const help = "Bow ↑  ·  Tap + to add a tile, or a plank to remove it.";
-
-export function builder(change) {
+const help = "Bow ↑  ·  Tap + to build, or a piece to remove it.";
+export function builder(change, refresh) {
   let parts,
     ghost,
-    angle = 0;
-  const grid = byId("grid");
+    angle = 0,
+    rotation = 0,
+    zoom = 1;
+  const grid = byId("grid"),
+    tool = byId("tool"),
+    level = byId("level");
   const cells = [];
+  for (const [type, info] of Object.entries(catalog)) tool.add(new Option(info.name, type));
   function switchTab(build) {
     byId("builder").hidden = !build;
     byId("systemsView").hidden = build;
@@ -16,35 +21,64 @@ export function builder(change) {
     byId("build").setAttribute("aria-pressed", String(build));
     ghost = null;
     angle = 0;
+    zoom = 1;
   }
   byId("systems").onclick = () => switchTab(false);
   byId("build").onclick = () => switchTab(true);
+  byId("newHull").onclick = () => {
+    level.value = "0";
+    tool.value = "tile";
+    change(() => (custom(parts) ? starter() : bare()));
+  };
   byId("orbitLeft").onclick = () => {
     angle -= Math.PI / 4;
   };
   byId("orbitRight").onclick = () => {
     angle += Math.PI / 4;
   };
+  byId("zoom").onclick = () => {
+    zoom = zoom === 1 ? 0.7 : 1;
+  };
+  byId("rotate").onclick = () => {
+    rotation = (rotation + 1) % 4;
+    refresh();
+  };
+  tool.onchange = () => {
+    if (tool.value === "riser") level.value = "2";
+    if (tool.value === "keel") level.value = "0";
+    refresh();
+  };
+  level.onchange = refresh;
+  const candidate = (x, z) => piece(tool.value, x, z, Number(level.value), rotation);
+  function fixed(x, z) {
+    return (!custom(parts) && core(x, z)) || (!x && !z && level.value === "0");
+  }
   for (let x = 5; x >= -5; x--)
     for (let z = -5; z <= 5; z++) {
       const button = document.createElement("button");
-      const id = cell(x, z);
-      button.dataset.cell = id;
       grid.append(button);
-      cells.push({ x, z, id, button });
+      cells.push({ x, z, button });
       const preview = () => {
-        const p = piece("tile", x, z);
+        const p = candidate(x, z),
+          installed = parts[cell(x, z, p.y)];
         const issue = placementError(parts, p);
-        ghost = parts[id] || core(x, z) ? null : { ...p, invalid: !!issue };
-        byId("hint").textContent = parts[id]
-          ? `Remove deck · ${parts[id].health}% health`
-          : issue || "Add deck · 24 kg";
+        ghost = installed || fixed(x, z) ? null : { ...p, invalid: !!issue };
+        byId("hint").textContent = fixed(x, z)
+          ? "Fixed core"
+          : installed
+            ? `Remove ${catalog[installed.type].name} · ${installed.health}% health`
+            : issue || `Add ${catalog[p.type].name} · ${catalog[p.type].mass} kg`;
       };
       button.onpointerenter = preview;
       button.onfocus = preview;
       button.onclick = () => {
-        const p = piece("tile", x, z);
-        if (parts[id]) change((next) => delete next[id]);
+        const p = candidate(x, z),
+          id = cell(x, z, p.y);
+        if (fixed(x, z)) return preview();
+        if (parts[id])
+          change((next) => {
+            delete next[id];
+          });
         else if (!placementError(parts, p))
           change((next) => {
             next[id] = p;
@@ -57,45 +91,60 @@ export function builder(change) {
     byId("hint").textContent = help;
   };
   return {
-    reset: () => switchTab(false),
+    reset() {
+      switchTab(false);
+      level.value = "0";
+      tool.value = "tile";
+      rotation = 0;
+    },
     refresh(draft) {
       parts = draft;
       ghost = null;
       const loose = disconnected(parts);
-      for (const { x, z, id, button } of cells) {
-        const occupied = parts[id];
-        const socket = !placementError(parts, piece("tile", x, z));
+      byId("rotate").textContent = `Turn ${"↑→↓←"[rotation]}`;
+      byId("newHull").textContent = custom(parts) ? "Starter" : "New hull";
+      for (const { x, z, button } of cells) {
+        const p = candidate(x, z);
+        const id = cell(x, z, p.y),
+          installed = parts[id];
+        const socket = !placementError(parts, p);
+        const locked = fixed(x, z);
+        button.dataset.cell = id;
         button.className = loose.includes(id)
           ? "invalid"
-          : occupied
-            ? "installed"
-            : core(x, z)
-              ? "core"
+          : locked
+            ? "core"
+            : installed
+              ? "installed"
               : socket
                 ? "socket"
                 : "";
-        button.textContent = occupied
-          ? "▤"
-          : core(x, z)
-            ? x === 4 && z === 0
-              ? "▲"
-              : ""
-            : socket
-              ? "+"
-              : "·";
+        button.textContent =
+          installed?.x !== undefined
+            ? catalog[installed.type].symbol
+            : locked
+              ? x === 4 && z === 0
+                ? "▲"
+                : ""
+              : socket
+                ? "+"
+                : "·";
         button.setAttribute(
           "aria-label",
-          `${occupied ? "Remove tile" : socket ? "Add tile" : "Blocked"} at ${x}, ${z}`,
+          `${locked ? "Core" : installed ? `Remove ${catalog[installed.type].name}` : socket ? `Add ${catalog[p.type].name}` : "Blocked"} at ${x}, ${z}`,
         );
       }
       byId("hint").textContent = help;
-      return loose.length ? "Reconnect the red tiles or remove them." : "";
+      return loose.length ? "Reconnect loose pieces on both levels." : "";
     },
     get ghost() {
       return ghost;
     },
     get angle() {
       return angle;
+    },
+    get zoom() {
+      return zoom;
     },
     get active() {
       return !byId("builder").hidden;

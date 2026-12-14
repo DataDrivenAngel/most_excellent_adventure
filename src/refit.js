@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "../vendor/three.module.min.js";
 import { builder } from "./builder.js";
 import { collide } from "./contact.js";
-import { pieces, supported } from "./hull.js";
+import { custom, pieces, supported } from "./hull.js";
 import { engines, mounts, stats } from "./parts.js";
 import { deckLocal } from "./sim.js";
 
@@ -10,13 +10,24 @@ const byId = (id) => document.getElementById(id);
 export function refit() {
   const dialog = byId("yard");
   let ship, draft, state;
+  const past = [],
+    future = [];
   function change(edit) {
     const next = structuredClone(draft);
-    edit(next);
-    draft = next;
+    past.push(draft);
+    future.length = 0;
+    draft = edit(next) ?? next;
     refresh();
   }
-  const build = builder(change);
+  function restore(from, to) {
+    if (!from.length) return;
+    to.push(draft);
+    draft = from.pop();
+    refresh();
+  }
+  byId("undo").onclick = () => restore(past, future);
+  byId("redo").onclick = () => restore(future, past);
+  const build = builder(change, refresh);
   const camera = new PerspectiveCamera(55, 1, 0.1, 500);
   const bays = mounts.map((id) => {
     const label = document.createElement("label");
@@ -27,18 +38,24 @@ export function refit() {
       select.add(new Option(engine.name, type));
     }
     select.onchange = () => {
-      draft[id] = { type: select.value, health: 100 };
-      refresh();
+      change((next) => {
+        next[id] = { type: select.value, health: 100 };
+      });
     };
     label.append(title, select);
     byId("bays").append(label);
     return { id, title, select };
   });
   function refresh() {
-    byId("frame-health").textContent =
-      `Hull ${draft.hull.health}%   ·   Mast ${draft.mast.health}%`;
+    byId("undo").disabled = !past.length;
+    byId("redo").disabled = !future.length;
+    byId("bays").hidden = custom(draft);
+    byId("frame-health").textContent = custom(draft)
+      ? "Frame preview · engine mounts come next"
+      : `Hull ${draft.hull.health}%   ·   Mast ${draft.mast.health}%`;
     for (const { id, title, select } of bays) {
       const part = draft[id];
+      if (!part) continue;
       title.textContent =
         (id === "port" ? "Port" : "Starboard") +
         (part.type === "empty" ? "" : ` · ${part.health}%`);
@@ -50,17 +67,20 @@ export function refit() {
     byId("climb").textContent = `${climb.toFixed(1)} m/s`;
     let issue = build.refresh(draft);
     const feet = deckLocal(ship, state.player.pos);
-    if (!supported(draft, feet.x, feet.z, Math.round(feet.y)))
+    if (custom(draft)) issue ||= "Frame preview · return to Starter to fly.";
+    else if (!supported(draft, feet.x, feet.z, Math.round(feet.y)))
       issue = "Step off that tile before removing it.";
     const added = pieces(draft)
       .filter(([id]) => !ship.parts[id])
       .map(([id]) => id);
-    const blocked = [...mounts, ...added].some(
-      (id) =>
-        (!ship.parts[id] || ship.parts[id].type === "empty") &&
-        draft[id].type !== "empty" &&
-        collide({ ...ship, parts: draft, pos: ship.pos.clone(), vel: ship.vel.clone() }, id),
-    );
+    const blocked =
+      !custom(draft) &&
+      [...mounts, ...added].some(
+        (id) =>
+          (!ship.parts[id] || ship.parts[id].type === "empty") &&
+          draft[id].type !== "empty" &&
+          collide({ ...ship, parts: draft, pos: ship.pos.clone(), vel: ship.vel.clone() }, id),
+      );
     byId("balance").textContent =
       issue ||
       (blocked
@@ -74,8 +94,9 @@ export function refit() {
     byId("repair").disabled = Object.values(draft).every((part) => part.health === 100);
   }
   byId("repair").onclick = () => {
-    for (const part of Object.values(draft)) part.health = 100;
-    refresh();
+    change((next) => {
+      for (const part of Object.values(next)) part.health = 100;
+    });
   };
   byId("cancel").onclick = () => dialog.close();
   byId("apply").onclick = () => {
@@ -85,9 +106,13 @@ export function refit() {
   };
   return {
     dialog,
+    get parts() {
+      return draft;
+    },
     show(current) {
       state = current;
       ship = state.ship;
+      past.length = future.length = 0;
       build.reset();
       draft = structuredClone(ship.parts);
       refresh();
@@ -112,7 +137,7 @@ export function refit() {
       camera.position
         .set(...(build.active ? [-9, 13, 0] : [-9, 4.5, 1.4]))
         .applyAxisAngle(new Vector3(0, 1, 0), build.angle)
-        .multiplyScalar(scale)
+        .multiplyScalar(scale * build.zoom)
         .applyQuaternion(boat.quaternion)
         .add(target);
       camera.lookAt(target);

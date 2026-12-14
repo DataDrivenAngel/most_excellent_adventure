@@ -36,10 +36,21 @@
       <button id="build" aria-pressed="false">Build deck</button>
     </div>
     <section id="builder" hidden>
+      <div class="yard-buttons">
+        <button id="newHull">New hull</button>
+        <button id="undo">Undo</button>
+        <button id="redo">Redo</button>
+      </div>
+      <div id="tools">
+        <select id="tool" aria-label="Build piece"></select>
+        <select id="level" aria-label="Deck level"><option value="0">Main</option><option value="2">Upper</option></select>
+        <button id="rotate" title="Turn preview by 90 degrees">Turn ↑</button>
+      </div>
       <div id="grid" aria-label="Hull plan, bow at top"></div>
       <div id="hint">Tap + to add a tile or a plank to remove it.</div>
       <div class="yard-buttons">
         <button id="orbitLeft" aria-label="Orbit left">↶ View</button>
+        <button id="zoom">Zoom</button>
         <button id="orbitRight" aria-label="Orbit right">View ↷</button>
       </div>
     </section>

@@ -391,3 +391,21 @@ body:has(#yard[open]) > :is(header, nav, footer, div, .hook) { visibility: hidde
 #yard:has(#builder:not([hidden])) { padding: 12px 16px; }
 #yard:has(#builder:not([hidden])) #tabs { margin: 0 0 8px; }
 #yard:has(#builder:not([hidden])) #balance { margin: 6px 0; }
+#yard #bays[hidden] { display: none; }
+#tools { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+#yard #tools > * { height: 34px; min-width: 0; margin: 0; font-size: 14px; }
+#yard:has(#builder:not([hidden])) #grid { max-width: clamp(252px, calc(100dvh - 350px), 318px); }
+#yard:has(#builder:not([hidden])) > .yard-buttons:last-child {
+  position: sticky;
+  bottom: -1px;
+  background: #141431;
+  padding-block: 4px;
+  z-index: 2;
+}
+#yard:has(#builder:not([hidden])) #balance { min-height: 20px; }
+@media (max-height: 660px), (max-width:590px) {
+  #yard:has(#builder:not([hidden])) { font-size: 13px; }
+  #yard:has(#builder:not([hidden])) :is(#hint, #tabs, #builder, #balance) { margin: 4px 0; }
+  #yard:has(#builder:not([hidden])) .yard-buttons button { height: 30px; }
+  #yard:has(#builder:not([hidden])) #grid { margin: 4px auto; }
+}

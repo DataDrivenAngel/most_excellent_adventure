@@ -1,4 +1,4 @@
-import { catalog, pieces } from "./hull.js";
+import { catalog, custom, pieces } from "./hull.js";
 // Mass in kg, thrust in newtons. The intact starter accelerates at 8 m/s².
 export const engines = {
   cruise: { name: "Cruise", mass: 100, thrust: 4000, color: 0x12506a },
@@ -19,6 +19,13 @@ export function starter() {
 
 export function stats(parts) {
   const { hull, mast, port, starboard } = parts;
+  if (custom(parts))
+    return {
+      mass: pieces(parts).reduce((sum, [, p]) => sum + catalog[p.type].mass, 0),
+      acceleration: 0,
+      climb: 0,
+      bias: 0,
+    };
   const mass =
     800 +
     pieces(parts).reduce((sum, [, p]) => sum + catalog[p.type].mass, 0) +

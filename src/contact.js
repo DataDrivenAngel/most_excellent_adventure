@@ -1,5 +1,5 @@
 import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
-import { pieces } from "./hull.js";
+import { custom, pieces } from "./hull.js";
 import { islands } from "./terrain.js";
 
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
@@ -40,8 +40,18 @@ export function collide(ship, onlyPart) {
   const center = new Vector3(),
     nearest = new Vector3(),
     normal = new Vector3();
-  const colliders = shapes.slice();
+  const colliders = custom(ship.parts) ? [] : shapes.slice();
   for (const [part, p] of blocks) {
+    const add = (x, y, z, r) =>
+      colliders.push({ part, local: new Vector3(p.x + x, p.y + y, p.z + z), r });
+    if (p.type === "riser") for (let i = 1; i <= 4; i++) add(0, -i * 0.4, 0, 0.45);
+    if (p.type === "keel") add(0, -0.38, 0, 0.42);
+    if (p.type === "panel") {
+      const angle = (p.rotation * Math.PI) / 2;
+      for (const t of [-0.3, 0, 0.3])
+        add(t * Math.cos(angle), -0.48 - t, t * Math.sin(angle), 0.42);
+      continue;
+    }
     for (const dx of [-0.25, 0.25])
       for (const dz of [-0.25, 0.25])
         colliders.push({ part, local: new Vector3(p.x + dx, p.y - 0.13, p.z + dz), r: 0.35 });
