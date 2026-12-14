@@ -162,3 +162,47 @@ test("every hillside face has matching walkable elevation", () => {
     }
   }
 });
+
+test("walking accelerates and braking takes several steps", () => {
+  const s = createState();
+  step(s, { x: 1 });
+  assert.ok(s.player.vel.x > 0 && s.player.vel.x < 1);
+  for (let i = 0; i < 15; i++) step(s, { x: 1 });
+  step(s);
+  assert.ok(s.player.vel.x > 3);
+  for (let i = 0; i < 10; i++) step(s);
+  assert.ok(Math.abs(s.player.vel.x) < 1e-6);
+});
+
+test("fast releases retain speed and diving reaches terminal velocity", () => {
+  const s = createState();
+  const p = s.player;
+  p.grounded = false;
+  p.pos.set(0, 10, -12);
+  p.vel.set(16, 0, 0);
+  for (let i = 0; i < 95; i++) step(s);
+  assert.equal(p.vel.y, -24);
+  assert.ok(p.vel.x > 14);
+});
+
+test("pumping a taut rope builds sideways speed without stretching", () => {
+  const s = createState();
+  const p = s.player;
+  p.grounded = false;
+  p.pos.set(0, 0, -10);
+  const fixed = new Vector3(0, 10, -10);
+  attach(s, { fixed });
+  for (let i = 0; i < 30; i++) step(s, { x: 1 });
+  assert.ok(p.vel.x > 5);
+  assert.ok(
+    p.pos
+      .clone()
+      .add(new Vector3(0, chest, 0))
+      .distanceTo(fixed) <=
+      p.rope.length + 1e-6,
+  );
+  p.rope = null;
+  const speed = p.vel.x;
+  step(s);
+  assert.ok(p.vel.x > speed * 0.99);
+});

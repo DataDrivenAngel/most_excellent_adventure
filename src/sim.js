@@ -17,6 +17,7 @@ export function createState() {
     player: {
       pos: new Vector3(-4.05, 0, 0.95),
       vel: new Vector3(),
+      run: new Vector3(),
       grounded: true,
       onIsland: false,
       airJump: true,
@@ -52,7 +53,8 @@ export function attach(state, index = 0) {
     if (player.onIsland) player.vel.setScalar(0);
     else player.vel.copy(velocityAt(ship, player.pos));
     player.onIsland = false;
-    player.vel.addScaledVector(offset.normalize(), -5);
+    player.vel.add(player.run).addScaledVector(offset.normalize(), -5);
+    player.vel.y = Math.max(player.vel.y, 3);
     player.grounded = false;
   }
 }
@@ -95,31 +97,48 @@ export function step(state, input = {}) {
   const gate = gates[state.passed];
   if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
+    p.run.setScalar(0);
     p.pos.set(-3.5, 0, 0.96).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
-    if (p.onIsland) p.vel.copy(move).multiplyScalar(4.5);
+    // Accelerate relative to the surface. A directional jump gets an immediate push.
+    const target = move.multiplyScalar(4.5);
+    if (jump && target.lengthSq() > 0) p.run.copy(target);
+    else p.run.add(target.sub(p.run).clampLength(0, DT * 38));
+    if (p.onIsland) p.vel.copy(p.run);
     else {
       // Follow the same point on a rotating deck, retaining its velocity on takeoff.
       const carried = deckPoint.clone().applyAxisAngle(up, ship.yaw).add(ship.pos);
-      p.vel.subVectors(carried, p.pos).divideScalar(DT).addScaledVector(move, 4.5);
+      p.vel.subVectors(carried, p.pos).divideScalar(DT).add(p.run);
     }
     if (jump) {
       p.vel.y += 7.5;
       p.grounded = false;
     }
   } else {
-    p.vel.addScaledVector(move, DT * (p.rope ? 13 : 6));
-    p.vel.multiplyScalar(1 - DT * 0.22);
+    if (p.rope) {
+      // Pump across the tether, without pushing outward against a taut line.
+      const radial = p.pos.clone().addScaledVector(up, chest).sub(anchor(ship, p.rope.index));
+      if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
+      p.vel.addScaledVector(move, DT * 14);
+    } else {
+      // Limit steering acceleration without removing inherited swing or ship speed.
+      const along = p.vel.dot(move);
+      p.vel.addScaledVector(move, DT * Math.min(5.5, Math.max(0, 10 - along) * 3));
+    }
+    p.vel.x *= 1 - DT * 0.06;
+    p.vel.z *= 1 - DT * 0.06;
     if (jump && p.airJump && !p.rope) {
       p.vel.y = 7.5;
       p.airJump = false;
     }
   }
-  p.vel.y -= 16 * DT;
+  const gravity = p.vel.y < -5 && !p.rope ? 22 : 16;
+  p.vel.y = Math.max(-24, p.vel.y - gravity * DT);
+  const airborne = !p.grounded;
   p.pos.addScaledVector(p.vel, DT);
   if (p.rope) {
     // The initial short pull lifts a grounded player clear of the deck.
@@ -149,9 +168,16 @@ export function step(state, input = {}) {
     p.vel.y = 0;
     p.grounded = true;
   }
+  if (airborne && p.grounded) {
+    p.run.copy(p.vel);
+    if (!p.onIsland) p.run.sub(velocityAt(ship, p.pos));
+    p.run.y = 0;
+    p.run.clampLength(0, 7);
+  }
   if (local.y < -30) {
     p.pos.set(-4.05, 0, 0.95).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.vel.copy(ship.vel);
+    p.run.setScalar(0);
     p.rope = null;
     p.grounded = true;
   }

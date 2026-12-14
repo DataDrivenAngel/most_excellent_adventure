@@ -69,9 +69,11 @@ let yaw = forward - 0.09,
 const keys = new Set();
 let drag;
 let jump = false;
+let baseFov;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 92 : 74;
+  baseFov = camera.aspect < 1 ? 92 : 74;
+  camera.fov = baseFov;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
@@ -207,6 +209,9 @@ function render() {
   if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
   $("guide").hidden = !state.piloting;
   if (state.piloting) $("guide").textContent = guidance(ship, state.passed);
+  const boost = p.grounded ? 0 : T.MathUtils.clamp((p.vel.length() - 7) * 0.55, 0, 9);
+  camera.fov = T.MathUtils.lerp(camera.fov, baseFov + boost, 0.14);
+  camera.updateProjectionMatrix();
   camera.position.copy(p.pos);
   camera.position.y += 1.62;
   camera.rotation.set(pitch, yaw, 0, "YXZ");
