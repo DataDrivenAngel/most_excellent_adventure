@@ -44,24 +44,33 @@ export function sky(scene, scenery, land) {
       depthWrite: false,
       vertexShader: `varying vec3 dir;
     void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      uniforms: { clock: { value: 0 } },
       fragmentShader: `varying vec3 dir;
+    uniform float clock;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){
+      vec2 i=floor(p), f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                 mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+    }
     void main(){
       vec3 n=normalize(dir);
-      vec3 sky=mix(vec3(.50,.24,.52),vec3(.12,.115,.32),smoothstep(-.13,.21,n.y));
-      sky=mix(sky,vec3(.018,.027,.105),smoothstep(.14,.66,n.y));
-      sky=mix(sky,vec3(.055,.04,.17),smoothstep(.1,.6,-n.y));
-      vec3 moon=normalize(vec3(.80,.224,.535));
-      float d=distance(n,moon);
-      float shade=distance(n,normalize(moon+vec3(-.026,.035,.042)));
-      float crescent=(1.-smoothstep(.077,.079,d))*smoothstep(.071,.073,shade);
-      sky+=vec3(.38,.27,.19)*exp(-10.*d);
-      sky=mix(sky,vec3(1.,.93,.69),crescent);
+      vec3 haze=vec3(.88,.93,.95);
+      vec3 sky=mix(haze,vec3(.16,.52,.84),smoothstep(-.06,.64,n.y));
+      vec2 uv=n.xz/max(.08,abs(n.y));
+      uv.x+=clock*.027;
+      float cloud=.55*noise(uv)+.29*noise(uv*2.2)+.16*noise(uv*5.1);
+      float cover=smoothstep(n.y<0.?.24:.49,.72,cloud)*smoothstep(.04,.25,abs(n.y));
+      sky=mix(sky,vec3(1.,.99,.95),cover);
+      float d=distance(n,normalize(vec3(12.,7.,8.)));
+      sky+=vec3(.84,.62,.32)*(exp(-7.*d)+.5*(1.-smoothstep(.054,.058,d)));
       gl_FragColor=vec4(sky,1.);
     }`,
     }),
   );
   scene.add(dome);
-  scene.fog = new T.FogExp2(0x593880, 0.009);
+  scene.fog = new T.FogExp2(0xe0edf2, 0.012);
   const lands = new Model();
 
   for (let i = 0; i < 21; i++) {
@@ -119,68 +128,33 @@ export function sky(scene, scenery, land) {
   const terrain = lands.mesh();
   terrain.castShadow = false;
   scenery.add(terrain);
-  const clouds = new Model();
-  for (let i = 0; i < 68; i++) {
-    const a = random() * Math.PI * 2,
-      r = 35 + random() * 150;
-    const h = i % 6 === 0 ? 48 + random() * 24 : -29 - random() * 12;
-    for (let j = 0; j < 7; j++) {
-      const s = 2 + random() * 7;
-      clouds.rock(
-        0xfff9ee,
-        [r * Math.cos(a), h + (s - 4) * 0.6, r * Math.sin(a) + j * 5],
-        [s * 1.3, s * 0.83, s * 1.34],
-        0,
-      );
+  const banks = [-32, 19, 46].map((height, layer) => {
+    const clouds = new Model();
+    for (let i = 0; i < 32; i++) {
+      const a = random() * Math.PI * 2;
+      const r = (layer ? 64 : 22) + random() * 86;
+      const h = height + random() * 11;
+      for (let j = 0; j < 6; j++) {
+        const size = 3 + random() * 8;
+        clouds.rock(
+          0xffffff,
+          [r * Math.cos(a) + j * 4, h + size * 0.32, r * Math.sin(a)],
+          [size * 1.45, size * (layer === 2 ? 0.26 : 0.69), size],
+        );
+      }
     }
-  }
-  const banks = clouds.mesh(
-    new T.MeshLambertMaterial({
-      color: 0x786799,
-      emissive: 0x22193f,
-      fog: false,
-      flatShading: true,
-    }),
-  );
-  banks.castShadow = false;
-  scenery.add(banks);
-  // Keep the stars on the sky sphere so they never drift when walking or flying.
-  const stars = [];
-  for (let i = 0; i < 1800; i++) {
-    const a = random() * Math.PI * 2,
-      y = random() * 1.35 - 0.35;
-    const r = Math.sqrt(1 - y * y);
-    if (r * Math.cos(a) * 0.81 + y * 0.227 + r * Math.sin(a) * 0.541 > 0.994) continue;
-    stars.push(r * Math.cos(a) * 350, y * 350, r * Math.sin(a) * 350);
-  }
-  const field = new T.BufferGeometry();
-  field.setAttribute("position", new T.Float32BufferAttribute(stars, 3));
-  const glints = new T.Points(
-    field,
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      uniforms: { time: { value: 0 } },
-      vertexShader: `uniform float time;
-      varying float glow;
-      void main(){
-        float seed=fract(position.y*19.13);
-        glow=.68+.32*sin(time*1.6+position.x);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=(seed>.92 ? 19.:2.+seed*3.)*(.6+.5*glow);
-      }`,
-      fragmentShader: `varying float glow;
-      void main(){
-        vec2 p=abs(gl_PointCoord*2.-1.);
-        float star=1.-smoothstep(.75,1.,p.x+p.y+10.*p.x*p.y);
-        gl_FragColor=vec4(1.,.9,.65,glow*(star+.24*exp(-4.*length(p))));
-      }`,
-    }),
-  );
-  dome.add(glints);
+    const bank = clouds.mesh(
+      new T.MeshLambertMaterial({ color: 0xd6e5ee, emissive: 0x879cb6, flatShading: true }),
+    );
+    bank.castShadow = bank.receiveShadow = false;
+    scenery.add(bank);
+    return bank;
+  });
   return (eye, time) => {
     dome.position.copy(eye);
-    glints.material.uniforms.time.value = time;
+    dome.material.uniforms.clock.value = time;
+    banks.forEach((bank, i) => {
+      bank.position.x = 18 * Math.sin(time * (0.025 + i * 0.012) + i);
+    });
   };
 }

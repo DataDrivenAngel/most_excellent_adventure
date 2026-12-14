@@ -29,14 +29,14 @@ scene.add(land);
 const updateSky = sky(scene, scenery, land);
 const aim = new T.Raycaster();
 const center = new T.Vector2();
-const moon = new T.DirectionalLight(0xb6caff, 1.14);
-const lightOffset = new T.Vector3(-5, 12, 9);
-scene.add(moon.target);
-moon.castShadow = true;
-moon.shadow.mapSize.set(1024, 1024);
-Object.assign(moon.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
-moon.shadow.normalBias = 0.035;
-scene.add(moon, new T.HemisphereLight(0xa0afff, 0xcf6bc7, 0.78));
+const sun = new T.DirectionalLight(0xffe7bb, 2.25);
+const lightOffset = new T.Vector3(12, 7, 8);
+scene.add(sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
+sun.shadow.normalBias = 0.035;
+scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, rotors, wheel, gull, lamp } = makeShip();
 
 const ring = new T.Group();
@@ -195,8 +195,8 @@ function render() {
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;
   wheel.rotation.x = -ship.turn * 0.8;
-  moon.position.copy(ship.pos).add(lightOffset);
-  moon.target.position.copy(ship.pos);
+  sun.position.copy(p.pos).add(lightOffset);
+  sun.target.position.copy(p.pos);
   // Distant scenery stays at the horizon. Only nearby objects use full world scale.
   scenery.position.copy(ship.pos);
   scenery.position.x -= 10 * Math.sin(ship.pos.x / 38);
