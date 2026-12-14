@@ -1,7 +1,8 @@
 import * as T from "../vendor/three.module.min.js";
 import { gates, guidance, radius } from "./course.js";
+import { makeHands } from "./hands.js";
 import { makeShip } from "./ship.js";
-import { anchor, attach, chest, createState, DT, step, toggleHelm } from "./sim.js";
+import { anchor, attach, createState, DT, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(74, 1, 0.035, 500);
+scene.add(camera);
+const hands = makeHands(camera);
 const scenery = new T.Group();
 scene.add(scenery);
 const dome = sky(scene, scenery);
@@ -35,13 +38,14 @@ for (let i = 0; i < 12; i++) {
 }
 ring.rotation.y = Math.PI / 2;
 scene.add(ring);
-const line = new T.Line(
-  new T.BufferGeometry().setAttribute(
-    "position",
-    new T.BufferAttribute(new Float32Array(13 * 3), 3),
-  ),
-  new T.LineBasicMaterial({ color: 0x28252c }),
+// A segmented cord stays visible at arm's length and curves when slack.
+const line = new T.InstancedMesh(
+  new T.CylinderGeometry(0.014, 0.014, 1, 6),
+  new T.MeshLambertMaterial({ color: 0xffc764 }),
+  12,
 );
+const cordSegment = new T.Object3D();
+const up = new T.Vector3(0, 1, 0);
 line.frustumCulled = false;
 scene.add(boat, line);
 
@@ -181,21 +185,28 @@ function render() {
   camera.position.copy(p.pos);
   camera.position.y += 1.62;
   camera.rotation.set(pitch, yaw, 0, "YXZ");
+  const glove = hands(state);
   camera.updateMatrixWorld();
   dome.position.copy(camera.position);
   const point = anchor(ship);
   line.visible = !!p.rope;
   if (p.rope) {
-    const positions = line.geometry.attributes.position;
-    const end = p.pos.clone();
-    end.y += chest;
+    const end = glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
     const sag = Math.max(0, p.rope.length - end.distanceTo(point)) * 0.5;
-    for (let i = 0; i < positions.count; i++) {
-      const t = i / (positions.count - 1);
-      const pt = point.clone().lerp(end, t);
-      positions.setXYZ(i, pt.x, pt.y - 4 * t * (1 - t) * sag, pt.z);
+    let start = point;
+    for (let i = 0; i < line.count; i++) {
+      const t = (i + 1) / line.count;
+      const next = point.clone().lerp(end, t);
+      next.y -= 4 * t * (1 - t) * sag;
+      const dir = next.clone().sub(start);
+      cordSegment.position.lerpVectors(start, next, 0.5);
+      cordSegment.scale.y = dir.length() + 0.002;
+      cordSegment.quaternion.setFromUnitVectors(up, dir.normalize());
+      cordSegment.updateMatrix();
+      line.setMatrixAt(i, cordSegment.matrix);
+      start = next;
     }
-    positions.needsUpdate = true;
+    line.instanceMatrix.needsUpdate = true;
   }
   const projected = point.project(camera);
   const marker = $("marker");
