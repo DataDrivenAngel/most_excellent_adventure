@@ -171,3 +171,22 @@ b {
 [hidden] {
   display: none;
 }
+#guide {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  background: #102c3be6;
+  border-radius: 24px;
+  padding: 10px 18px;
+  color: #ffda84;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 770px) {
+  #guide {
+    top: 80px;
+    font-size: 13px;
+  }
+}

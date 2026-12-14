@@ -5,6 +5,7 @@
 - Move with WASD and jump with Space. Drag to orbit and scroll to zoom.
 - Press F or click the gold ring to grapple. Use Q to reel in or E to pay out. Steer with WASD, then press F to let go. Try stepping off the rail before catching yourself.
 - Press E while standing untethered to take the helm. W/S thrust forward or reverse, A/D steer, Space climbs and Q descends. Press E again to walk on the coasting ship.
+- At the helm, try flying through three golden rings. Follow the turn and altitude hints above the ship. The course is optional and starts over on reset.
 - Press R to reset the scene and Escape to pause. Falling too far returns you to the ship.
 
 ## Development

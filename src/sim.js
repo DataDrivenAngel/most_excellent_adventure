@@ -1,6 +1,8 @@
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 import { Vector3 } from "../vendor/three.core.min.js";
 
+import { crossedGate, gates } from "./course.js";
+
 export const DT = 1 / 60;
 const up = new Vector3(0, 1, 0);
 const hook = new Vector3(0, 6.4, 2.15);
@@ -11,6 +13,7 @@ export function createState() {
     time: 0,
     ship: { pos: new Vector3(), vel: new Vector3(), yaw: 0, turn: 0, altitude: 0 },
     piloting: false,
+    passed: 0,
     player: {
       pos: new Vector3(-3, 0, 0.95),
       vel: new Vector3(),
@@ -79,7 +82,10 @@ export function step(state, input = {}) {
   const { x = 0, z = 0, jump = false, reel = 0 } = input;
   state.time += DT;
   const deckPoint = p.pos.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw);
+  const before = ship.pos.clone();
   fly(ship, state.time, piloting ? input : {});
+  const gate = gates[state.passed];
+  if (gate && crossedGate(before, ship.pos, gate)) state.passed++;
   if (piloting) {
     p.pos.set(-3, 0, 0.55).applyAxisAngle(up, ship.yaw).add(ship.pos);
     p.facing = ship.yaw + Math.PI / 2;

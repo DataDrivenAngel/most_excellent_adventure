@@ -1,4 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
+import { gates, guidance, radius } from "./course.js";
 import { aviator, makeShip } from "./ship.js";
 import { anchor, attach, chest, createState, DT, step, toggleHelm } from "./sim.js";
 import { sky } from "./sky.js";
@@ -23,6 +24,17 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb8b5ce, 1.86));
 const { boat, rotors } = makeShip();
 const pilot = aviator();
+const ring = new T.Group();
+for (let i = 0; i < 12; i++) {
+  const band = new T.Mesh(
+    new T.TorusGeometry(radius, 0.31, 6, 8, Math.PI / 6),
+    new T.MeshBasicMaterial({ color: i % 3 === 0 ? 0xfff6cb : 0xff990e }),
+  );
+  band.rotation.z = (i * Math.PI) / 6;
+  ring.add(band);
+}
+ring.rotation.y = Math.PI / 2;
+scene.add(ring);
 const line = new T.Line(
   new T.BufferGeometry().setAttribute(
     "position",
@@ -41,6 +53,7 @@ let yaw = -0.45,
 const keys = new Set();
 const target = new T.Vector3();
 let drag;
+let chase = 0;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -55,6 +68,7 @@ function reset() {
   yaw = -0.45;
   pitch = 0.178;
   distance = 21;
+  chase = 0;
   pause(false);
 }
 function pause(value) {
@@ -82,13 +96,17 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR") reset();
   if (paused) return;
   if (e.code === "Space") e.preventDefault();
-  if (e.code === "KeyE") toggleHelm(state);
+  if (e.code === "KeyE") {
+    toggleHelm(state);
+    chase = state.piloting ? 0.8 : 0;
+  }
   if (e.code === "KeyF") toggleRope();
   keys.add(e.code);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 canvas.onpointerdown = (e) => {
+  chase = 0;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, e.clientY];
 };
@@ -112,6 +130,12 @@ function update() {
     const previous = state.ship.yaw;
     step(state, { thrust: -z, steer: x, lift: keys.has("Space") - keys.has("KeyQ") });
     yaw += state.ship.yaw - previous;
+    if (chase > 0) {
+      const delta = state.ship.yaw - 1.32 - yaw;
+      yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.12;
+      pitch += (0.35 - pitch) * 0.12;
+      chase -= DT;
+    }
     return;
   }
   step(state, {
@@ -136,14 +160,22 @@ function render() {
   for (const rotor of rotors) rotor.rotation.x = state.time * 4;
   pilot.position.copy(p.pos);
   pilot.rotation.y = p.facing;
+  const gate = gates[state.passed];
+  ring.visible = state.piloting && !!gate;
+  if (ring.visible) ring.position.set(gate.x, gate.y + 2.4, gate.z);
+  $("guide").hidden = !state.piloting;
+  if (state.piloting) $("guide").textContent = guidance(ship, state.passed);
   target.copy(ship.pos).lerp(p.pos, 0.14);
   target.y += 2.4 + Math.min(0, p.pos.y - ship.pos.y) * 0.38;
+  if (state.piloting) target.y += 0.55;
   camera.position.set(
     Math.sin(yaw) * Math.cos(pitch),
     Math.sin(pitch),
     Math.cos(yaw) * Math.cos(pitch),
   );
-  camera.position.multiplyScalar(distance * Math.max(1, 1.03 / camera.aspect)).add(target);
+  camera.position
+    .multiplyScalar((distance + (state.piloting ? 3 : 0)) * Math.max(1, 1.03 / camera.aspect))
+    .add(target);
   camera.lookAt(target);
   camera.updateMatrixWorld();
   dome.position.copy(camera.position);
