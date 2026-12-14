@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
-import { Model } from "./shapes.js";
+import { meadow } from "./meadow.js";
+import { Model, weather } from "./shapes.js";
 
 import { islands } from "./terrain.js";
 
@@ -82,7 +83,7 @@ export function sky(scene, scenery, land) {
   for (const { x, y, z, r, wedges, rim } of islands) {
     for (const faces of wedges) {
       for (const [a, b, c] of faces) {
-        const tint = [0x54bc98, 0x59c49c, 0x4bb393, 0x50b895][Math.floor(random() * 4)];
+        const tint = [0x81b462, 0x94bf69, 0x6ca956, 0x7ab661][Math.floor(random() * 4)];
         platforms.face(tint, a.toArray(), b.toArray(), c.toArray());
       }
     }
@@ -99,7 +100,7 @@ export function sky(scene, scenery, land) {
         next = b.slice();
       lip[1] -= 0.46;
       next[1] -= 0.46;
-      platforms.face(0x258880, a, b, next, lip);
+      platforms.face(0x557e40, a, b, next, lip);
       platforms.face([0x79555d, 0x85665b, 0x674f64][i % 3], lip, next, base[k], base[i]);
       platforms.face(0x51405a, base[i], base[k], [x, y - r * 1.24, z]);
       if (r < 5 || i % 4 === 0) return;
@@ -124,7 +125,7 @@ export function sky(scene, scenery, land) {
       }
     });
   }
-  land.add(platforms.mesh());
+  land.add(weather(platforms.mesh()));
   const terrain = lands.mesh();
   terrain.castShadow = false;
   scenery.add(terrain);
@@ -150,7 +151,9 @@ export function sky(scene, scenery, land) {
     scenery.add(bank);
     return bank;
   });
+  const sway = meadow(scene, random);
   return (eye, time) => {
+    sway(time);
     dome.position.copy(eye);
     dome.material.uniforms.clock.value = time;
     banks.forEach((bank, i) => {

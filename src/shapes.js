@@ -63,3 +63,38 @@ export class Model {
     return mesh;
   }
 }
+
+// Bake local texture coordinates so grain and scuffs travel with the model.
+export function weather(mesh, wood = false) {
+  const n = 128;
+  const pixels = new Uint8Array(n * n * 4);
+  let seed = 17;
+  for (let i = 0; i < n * n; i++) {
+    seed = (seed * 16807) % 2147483647;
+    const noise = seed / 2147483647;
+    const x = ((i % n) * Math.PI * 2) / n,
+      y = (Math.floor(i / n) * Math.PI * 2) / n;
+    const streak = Math.sin(y * 14 + 2 * Math.sin(x * 2) + Math.sin(y * 4 + x));
+    const stain = Math.sin(x * 3 + Math.cos(y * 4)) * Math.sin(y * 2 + x);
+    const value = Math.min(
+      255,
+      219 + stain * 29 + streak * (wood ? 19 : 6) + noise * 36 - (noise < 0.032 ? 72 : 0),
+    );
+    pixels.set([value, value, value, 255], i * 4);
+  }
+  const map = new T.DataTexture(pixels, n, n);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  const p = mesh.geometry.attributes.position;
+  const uv = [];
+  for (let i = 0; i < p.count; i++) {
+    uv.push(p.getX(i) * 0.43 + p.getY(i) * 0.17, p.getZ(i) * (wood ? 1.6 : 0.48) + p.getY(i) * 0.7);
+  }
+  mesh.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  mesh.material = paint.clone();
+  mesh.material.map = map;
+  return mesh;
+}

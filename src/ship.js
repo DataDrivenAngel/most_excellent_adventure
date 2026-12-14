@@ -1,5 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
-import { Model } from "./shapes.js";
+import { Model, weather } from "./shapes.js";
 import { hooks } from "./sim.js";
 
 const timber = 0x753923,
@@ -240,7 +240,7 @@ export function makeShip() {
     m.rod(color, [-1.44, from, -1.18], [-1.44, to, -1.18], r, r, 10);
   post(0, 0.95, 0.317, timber);
   for (const h of [0.07, 0.74, 0.884]) post(h, h + 0.066, 0.332, dark);
-  const boat = m.mesh();
+  const boat = weather(m.mesh(), true);
   const gull = lookout();
   const lamp = lantern();
   boat.add(gull, lamp);
