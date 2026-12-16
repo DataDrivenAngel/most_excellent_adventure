@@ -4,6 +4,7 @@ import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
+import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
@@ -26,6 +27,7 @@ import {
 import { sky } from "./sky.js";
 import { pickTarget } from "./targeting.js";
 import { setupTouch } from "./touch.js";
+import { formatTrial } from "./trial-format.js";
 import { makeWind } from "./wind.js";
 
 const $ = (id) => document.getElementById(id);
@@ -214,6 +216,14 @@ const altKbd = document.createElement("kbd");
 altKbd.textContent = "- / =";
 altHint.append(altKbd, " Altitude");
 $("flight").append(altHint);
+// Trial-run readout (elapsed trial time, docking speed). Read defensively each
+// frame; it stays hidden until the sailing-trial sim slice sets those fields.
+const trialEl = document.createElement("div");
+trialEl.id = "trial";
+trialEl.setAttribute("role", "status");
+trialEl.style.cssText =
+  "position:fixed;right:14px;top:112px;font:12px system-ui;color:#fff;text-shadow:0 1px 2px #000;z-index:4;pointer-events:none";
+document.body.append(trialEl);
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 function showTime() {
@@ -246,6 +256,11 @@ function press(code) {
   if (code === "KeyG") {
     if (state.ship.moored) unmoor(state);
     else moor(state);
+  }
+  // Dock repair (H): restore the part under the reticle to full health while moored.
+  // Free for now (supplies/crafting parked), like the yard's Repair all for one part.
+  if (code === "KeyH" && state.ship.moored && typeof selected === "object" && selected?.part) {
+    repairPart(state.ship.parts, selected.part);
   }
   if (code === "KeyC") {
     // Climb a ladder if one is in reach; otherwise try to pull up over a deck ledge.
@@ -480,6 +495,13 @@ function render() {
     } else selected = { fixed: hit.point };
   }
   $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
+  // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
+  const aimedPart = !state.piloting && typeof selected === "object" ? selected.part : null;
+  if (ship.moored && aimedPart && ship.parts[aimedPart]?.health < 100) {
+    $("guide").hidden = false;
+    $("guide").textContent =
+      `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;
+  }
   markers.forEach((m, i) => {
     m.classList.toggle("active", i === (p.rope?.index ?? selected));
   });
@@ -533,6 +555,10 @@ function render() {
   setGauge(powerGauge, ship.power ?? 0, maxPower);
   setGauge(fuelGauge, ship.fuel ?? 0, maxFuel);
   gaugeBox.hidden = !(maxPower > 0) && !(maxFuel > 0);
+  // Trial-timing readout, read defensively (blank until the trial slice sets it).
+  const trial = formatTrial(ship.trialTime, ship.dockingSpeed);
+  trialEl.textContent = trial;
+  trialEl.hidden = !trial;
   renderer.render(scene, camera);
 }
 let last = performance.now(),
