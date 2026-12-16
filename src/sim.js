@@ -353,23 +353,45 @@ function perform(state, commands) {
 // `state.tick`; see src/commands.js for the format.
 export function step(state, raw = {}, commands = []) {
   perform(state, commands);
-  const { player: p, ship, piloting } = state;
+  const { player, ship, piloting } = state;
   const input = readInput(raw);
-  const { x, z, jump, reel } = input;
   state.tick += 1;
   state.time += DT;
-  const previousY = p.pos.y;
-  const previousFloor = groundAt(p.pos.x, p.pos.z);
-  const deckPoint = deckLocal(ship, p.pos);
-  fly(ship, state.time, piloting ? input : {});
+  // Read the passenger's footing against the ship's pose before the ship moves.
+  const origin = footing(ship, player);
+  stepShip(ship, state.time, piloting ? input : {});
+  stepPlayer(ship, player, piloting, input, origin);
+}
+
+// Where a passenger stands at the start of a tick, before any ship moves.
+export function footing(ship, player) {
+  return {
+    y: player.pos.y,
+    floor: groundAt(player.pos.x, player.pos.z),
+    deck: deckLocal(ship, player.pos),
+  };
+}
+
+// Move one ship for a tick: flight from an already-authorized helm command,
+// then island contact and damage. Reads no player or seat state.
+export function stepShip(ship, time, helm) {
+  fly(ship, time, helm);
   const contact = collide(ship);
   if (contact && contact.speed > 1) {
     damage(ship.parts, contact);
-    ship.impact = { ...contact, until: state.time + 1.5 };
+    ship.impact = { ...contact, until: time + 1.5 };
   }
-  if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
+  if (ship.impact && time >= ship.impact.until) ship.impact = null;
+}
+
+// Move one passenger for a tick against the ship's new pose. `origin` is that
+// passenger's footing() taken before the ship moved; `atHelm` says whether this
+// passenger holds the helm.
+export function stepPlayer(ship, p, atHelm, input, origin) {
+  const { x, z, jump, reel } = input;
+  const { y: previousY, floor: previousFloor, deck: deckPoint } = origin;
   if (p.climb) return climbStep(ship, p);
-  if (piloting) {
+  if (atHelm) {
     p.run.setScalar(0);
     p.pos.copy(deckWorld(ship, station(ship, true)));
     p.vel.copy(velocityAt(ship, p.pos));
