@@ -4,7 +4,7 @@
 
 This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
 
-The boundaries were audited on `bbb80fc` and revalidated on `de0439e`, which includes the additive material, cargo-mass, sail-aerodynamics, builder-input and QA trace modules. The latter baseline is Biome clean with 88 passing tests.
+The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which includes material persistence plus the additive cargo, lift, sail, builder-input and QA trace modules. The latter baseline is Biome clean with 101 passing tests.
 
 ## Simulation contract
 
@@ -38,7 +38,7 @@ A helm lease contains at least `{ shipId, crewId, grantedTick, expiresTick }`. T
 
 Reconnect tokens, connection records and transport credentials stay in the session layer. They never enter the simulation aggregate, snapshots, replays or blueprints.
 
-Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests. A validator accepts a material only when `Object.hasOwn(materials, key)` is true. Cargo inventory applies the same own-key rule to `ITEMS`; inherited keys such as `constructor` are invalid.
+Blueprint version 2 persists an optional validated `material` on each placement; version 1 designs remain loadable and default to wood. Health, pose, velocity and crew state remain runtime-only. A validator accepts a material only when `Object.hasOwn(materials, key)` is true. Cargo inventory applies the same own-key rule to `ITEMS`; inherited keys such as `constructor` are invalid.
 
 ### Command boundary
 
