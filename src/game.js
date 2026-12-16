@@ -1,4 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
+import { WIND } from "./aero.js";
 import { makeHands } from "./hands.js";
 import { catalog } from "./hull.js";
 import { makePilot } from "./pilot.js";
@@ -70,8 +71,13 @@ const up = new T.Vector3(0, 1, 0);
 line.frustumCulled = false;
 scene.add(boat, line);
 
+// A steady ambient breeze so the sail is live in-game (the windsock reads it).
+function ambientWind(s) {
+  s.ship.wind.set(WIND.x, 0, WIND.z);
+}
 let state = createState(),
   paused = false;
+ambientWind(state);
 const forward = -Math.PI / 2;
 let yaw = forward - 0.09,
   pitch = -0.23;
@@ -92,6 +98,7 @@ resize();
 
 function reset() {
   state = createState();
+  ambientWind(state);
   lean = dip = 0;
   camera.fov = baseFov;
   yaw = forward - 0.09;
@@ -152,6 +159,11 @@ function press(code) {
   if (code === "Escape") pause(!paused);
   if (code === "KeyR") reset();
   if (paused) return;
+  // Sail trim ([ / ]) nudges the sheet; reef (T) cycles full -> half -> storm.
+  if (code === "BracketLeft") state.ship.sailTrim = Math.max(-1, state.ship.sailTrim - 0.1);
+  if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
+  if (code === "KeyT")
+    state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
   if (code === "KeyC") return climbLadder(state);
   if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) {
@@ -400,7 +412,9 @@ function render() {
           : "In air";
   if (state.piloting) {
     $("status").textContent = "At helm";
-    $("length").textContent = ` · ${Math.hypot(ship.vel.x, ship.vel.z).toFixed(1)} m/s`;
+    const sp = Math.hypot(ship.vel.x, ship.vel.z).toFixed(1);
+    $("length").textContent =
+      ` · ${sp} m/s · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}%`;
   }
   renderer.render(scene, camera);
 }

@@ -37,6 +37,8 @@ export function createState() {
       parts: starter(),
       spin: 0,
       wind: new Vector3(),
+      sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
+      reef: 1, // sail-area factor in [0, 1] (1 = full sail)
     },
     piloting: false,
     player: {
@@ -202,9 +204,13 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     const apparent = apparentWind(wind, { x: ship.vel.x, z: ship.vel.z });
     const speed = apparentSpeed(apparent);
     if (speed > 1e-9) {
-      const aoa = angleOfAttack(apparent, -ship.yaw);
-      const liftN = sailLift(speed, aoa, SAIL_AREA);
-      const dragN = sailDrag(speed, aoa, SAIL_AREA);
+      // Trim offsets the sail's chord from the hull heading; reef scales the
+      // working area. Defaults (0, 1) leave the force exactly as before.
+      const trim = ship.sailTrim ?? 0;
+      const area = SAIL_AREA * (ship.reef ?? 1);
+      const aoa = angleOfAttack(apparent, -ship.yaw + trim);
+      const liftN = sailLift(speed, aoa, area);
+      const dragN = sailDrag(speed, aoa, area);
       const dirx = apparent.x / speed;
       const dirz = apparent.z / speed;
       // Drag acts downwind; lift 90 degrees from it. Combine into one force.
