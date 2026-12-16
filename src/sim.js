@@ -35,6 +35,16 @@ const MOOR_MAX_SPEED = 2;
 const MOOR_MAX_RISE = 4;
 // How far above the feet (m) a deck ledge may be and still be grabbed.
 const LEDGE_REACH = 1.7;
+// Rudder authority rises with apparent airflow and saturates at RUDDER_FULL
+// (m/s); RUDDER_FLOOR keeps a minimum bite so a near-stationary ship can still
+// be nudged. RUDDER_FULL sits below the flight trials' airspeeds so their full-
+// authority steering is unchanged. shortcut: a single speed scale, not a real
+// stall curve. Per-fin leeway damping (fraction of sideways speed shed per
+// second), capped by FIN_MAX across all fins.
+const RUDDER_FULL = 2;
+const RUDDER_FLOOR = 0.78;
+const FIN_DAMP = 1.1;
+const FIN_MAX = 0.85;
 
 // Try to moor to the nearest dock. Succeeds only when a dock is within its
 // radius horizontally, close enough in altitude, and the ship is slow; then the
@@ -262,6 +272,14 @@ function hasMast(parts) {
   return parts.mast?.type === "mast" || moduleOf(parts, "sail") !== undefined;
 }
 
+// Number of fins fitted. None means fly skips leeway damping entirely, so a
+// hull without a fin behaves exactly as before.
+function finCount(parts) {
+  let n = 0;
+  for (const p of Object.values(parts)) if (p.type === "fin") n++;
+  return n;
+}
+
 // Installed lift pods as { type, health }, read from the ship's parts. An empty
 // list means no pods fitted, and fly keeps the original hover behaviour.
 function liftPods(parts) {
@@ -285,7 +303,14 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
   ship.spin += (4 + ship.drive * 24) * DT;
-  ship.turn += (-steer * handling.turn + handling.bias * ship.drive - ship.turn) * 3 * DT;
+  // Rudder authority scales with apparent airflow over the control surface: a
+  // ship moving fast (or in a strong breeze) answers the helm fully, a near-
+  // stationary one only weakly. At the flight trials' airspeeds airflow exceeds
+  // RUDDER_FULL, so authority is 1 and their steering is unchanged.
+  const airflow = apparentSpeed(apparentWind(ship.wind, { x: ship.vel.x, z: ship.vel.z }));
+  const authority = Math.max(RUDDER_FLOOR, Math.min(1, airflow / RUDDER_FULL));
+  ship.turn +=
+    (-steer * handling.turn * authority + handling.bias * ship.drive - ship.turn) * 3 * DT;
   ship.yaw += ship.turn * DT;
   const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
   ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * DT);
@@ -329,6 +354,17 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
       ship.vel.x += (ax / handling.mass) * DT;
       ship.vel.z += (az / handling.mass) * DT;
     }
+  }
+  // A fin bites the air and bleeds off sideways drift (leeway). With no fin
+  // fitted the velocity is untouched, so finless hulls fly exactly as before.
+  const fins = finCount(ship.parts);
+  if (fins > 0) {
+    const crossx = -forward.z; // starboard unit in the x-z plane
+    const crossz = forward.x;
+    const side = ship.vel.x * crossx + ship.vel.z * crossz;
+    const shed = Math.min(FIN_MAX, fins * FIN_DAMP) * DT;
+    ship.vel.x -= side * shed * crossx;
+    ship.vel.z -= side * shed * crossz;
   }
   const pods = liftPods(ship.parts);
   if (pods.length === 0) {
