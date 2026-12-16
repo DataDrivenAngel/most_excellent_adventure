@@ -16,7 +16,7 @@ These apply to every contributor, human or agent.
 - Do not use the names "Worlds Adrift", "Lost Skies", "Bossa", or their in-game terms for our content.
 - Genre conventions are free to use: floating islands, airships, sails, wind. The specific combination of shapes, palette, and motifs below is what makes the identity ours.
 - Reference-gathering is allowed for study only. Reference images are never stored in the repo or used as texture input.
-- Every external asset (font, texture, sound, model) needs a license entry in the asset provenance log (see section 9) before it is committed. Default to CC0 or self-made.
+- Every external asset (font, texture, sound, model) needs a license entry in `plans/asset-provenance.md` (see section 9) before it is committed. Default to CC0 or self-made.
 - If a design choice feels close to a competitor, change it and note the change in the provenance log.
 
 ## 3. Identity pillars
@@ -145,7 +145,7 @@ Implications for art:
 - Instancing must not change blueprints, collision, part IDs or simulation order. It is an engineering stream, not an art task.
 ## 9. Provenance and process
 
-- Keep an asset provenance log, owned by the CCO and not yet merged, listing every asset with source, license, author and date.
+- Keep `plans/asset-provenance.md` (owned by the CCO) listing every asset with source, license, author and date.
 - Palette and motif changes go through a short entry in the decisions log.
 - Review gate: anything that adds an external asset needs review by someone other than the contributor. Vendored fonts follow the existing `vendor/` pattern and need no separate security review (CEO ruling).
 
