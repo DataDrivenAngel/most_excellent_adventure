@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readCommands } from "../src/commands.js";
+import { lookout } from "../src/hull.js";
+import { attach, climbLadder, createState, install, step, toggleHelm } from "../src/sim.js";
+import { restore, snapshot } from "../src/snapshot.js";
+import { Vector3 } from "../vendor/three.core.min.js";
+
+const wire = (state) => JSON.stringify(snapshot(state));
+
+// The same session twice: once calling the offline wrappers between ticks, once
+// passing the equivalent commands to step(). Snapshots must match every tick.
+// `actions[t]` lists [wrapperCall, command] pairs for the step from tick t.
+function assertSameAsWrappers({ setup, actions, input, ticks }) {
+  const a = setup();
+  const b = setup();
+  for (let t = 0; t < ticks; t++) {
+    const pairs = actions[t] ?? [];
+    for (const [call] of pairs) call(a);
+    step(a, input(t));
+    step(
+      b,
+      input(t),
+      pairs.map(([, command]) => command),
+    );
+    assert.equal(wire(b), wire(a), `diverged at tick ${t + 1}`);
+  }
+}
+
+const release = (s) => {
+  s.player.rope = null;
+};
+
+test("helm commands match toggleHelm: pilot a turn, leave the helm and jump", () => {
+  assertSameAsWrappers({
+    setup: createState,
+    actions: { 0: [[toggleHelm, { type: "helm" }]], 90: [[toggleHelm, { type: "helm" }]] },
+    input: (t) => (t < 90 ? { thrust: 1, steer: 1, lift: 1 } : { jump: t === 120 }),
+    ticks: 400,
+  });
+});
+
+test("grapple and release commands match attach and rope release", () => {
+  assertSameAsWrappers({
+    setup: createState,
+    actions: {
+      30: [[attach, { type: "grapple", anchor: 0 }]],
+      80: [[(s) => attach(s, 1), { type: "grapple", anchor: 1 }]],
+      150: [[release, { type: "release" }]],
+    },
+    input: (t) => (t < 30 ? { z: 1 } : { x: t % 40 < 20 ? 1 : -1, reel: t < 120 ? -1 : 0 }),
+    ticks: 260,
+  });
+});
+
+test("fixed and part anchors decode to the same anchors attach receives", () => {
+  assertSameAsWrappers({
+    setup: () => {
+      const s = createState();
+      s.player.grounded = false;
+      s.player.pos.set(0, 0, -10);
+      return s;
+    },
+    actions: {
+      0: [
+        [
+          (s) => attach(s, { fixed: new Vector3(0, 10, -10) }),
+          { type: "grapple", anchor: { fixed: [0, 10, -10] } },
+        ],
+      ],
+      40: [
+        [
+          (s) => attach(s, { local: new Vector3(1, 3, 0), part: "mast" }),
+          { type: "grapple", anchor: { local: [1, 3, 0], part: "mast" } },
+        ],
+      ],
+    },
+    input: (t) => ({ x: t < 30 ? 1 : -1 }),
+    ticks: 120,
+  });
+});
+
+test("climb commands match climbLadder on a moving ship", () => {
+  assertSameAsWrappers({
+    setup: () => {
+      const s = createState();
+      install(s, lookout(), true);
+      s.player.pos.set(2, 0, 1);
+      s.ship.vel.x = 3;
+      s.ship.turn = 0.4;
+      return s;
+    },
+    actions: { 0: [[climbLadder, { type: "climb" }]], 67: [[climbLadder, { type: "climb" }]] },
+    input: () => ({}),
+    ticks: 150,
+  });
+});
+
+test("commands in one tick apply in order, once per type", () => {
+  const swap = createState();
+  step(swap, {}, [{ type: "grapple", anchor: 0 }]);
+  step(swap, {}, [{ type: "release" }, { type: "grapple", anchor: 1 }]);
+  assert.equal(swap.player.rope?.index, 1);
+
+  const drop = createState();
+  step(drop, {}, [{ type: "grapple", anchor: 0 }]);
+  step(drop, {}, [{ type: "grapple", anchor: 1 }, { type: "release" }]);
+  assert.equal(drop.player.rope, null);
+
+  const twice = createState();
+  step(twice, {}, [{ type: "helm" }, { type: "helm" }]);
+  assert.equal(twice.piloting, true);
+});
+
+test("an unusable grapple does not use up the tick's grapple slot", () => {
+  const s = createState();
+  step(s, {}, [
+    { type: "grapple", anchor: 9 },
+    { type: "grapple", anchor: 1 },
+  ]);
+  assert.equal(s.player.rope?.index, 1);
+});
+
+test("commands whose rules are not met do nothing", () => {
+  const reference = createState();
+  reference.player.grounded = false;
+  const s = createState();
+  s.player.grounded = false;
+  step(reference);
+  step(s, {}, [{ type: "helm" }, { type: "climb" }]);
+  assert.equal(wire(s), wire(reference)); // no helm while airborne, no ladder nearby
+  const far = createState();
+  step(far, {}, [{ type: "grapple", anchor: { fixed: [0, 0, 80] } }]);
+  assert.equal(far.player.rope, null); // beyond the 24 m line
+});
+
+test("malformed commands are ignored without throwing", () => {
+  const bad = [
+    null,
+    7,
+    "helm",
+    {},
+    { type: "constructor" },
+    { type: "__proto__" },
+    { type: "teleport", to: [0, 99, 0] },
+    { type: "grapple" },
+    { type: "grapple", anchor: 2 },
+    { type: "grapple", anchor: -1 },
+    { type: "grapple", anchor: 0.5 },
+    { type: "grapple", anchor: { fixed: { x: 1, y: 2, z: 3 } } },
+    { type: "grapple", anchor: { fixed: [Number.NaN, 2, 3] } },
+    { type: "grapple", anchor: { fixed: [1, 2] } },
+    { type: "grapple", anchor: { local: [0, 1, 0], part: "toString" } },
+    { type: "grapple", anchor: { local: [0, 1, 0], part: "nowhere" } },
+    { type: "grapple", anchor: { local: [0, Infinity, 0] } },
+  ];
+  assert.deepEqual(readCommands(bad, createState().ship.parts, 2), []);
+  const reference = createState();
+  const s = createState();
+  step(reference);
+  step(s, {}, bad);
+  assert.equal(wire(s), wire(reference));
+  for (const list of [undefined, null, {}, "helm"]) {
+    const t = createState();
+    step(t, {}, list);
+    assert.equal(t.tick, 1);
+  }
+});
+
+test("a snapshot at tick N replays with the commands stamped N and later", () => {
+  const stream = [
+    { tick: 10, type: "grapple", anchor: 0 },
+    { tick: 60, type: "release" },
+    { tick: 60, type: "grapple", anchor: 1 },
+    { tick: 140, type: "release" },
+  ];
+  const at = (tick) => stream.filter((c) => c.tick === tick);
+  const input = (tick) => ({ x: tick % 50 < 25 ? 1 : -1, reel: tick < 100 ? -1 : 0 });
+  const a = createState();
+  for (let t = 0; t < 45; t++) step(a, input(a.tick), at(a.tick));
+  const b = restore(JSON.parse(wire(a)));
+  assert.equal(b.tick, 45);
+  for (let t = 0; t < 150; t++) {
+    step(a, input(a.tick), at(a.tick));
+    step(b, input(b.tick), at(b.tick));
+    assert.equal(wire(b), wire(a));
+  }
+  assert.equal(a.player.rope, null);
+});

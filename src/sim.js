@@ -5,6 +5,7 @@ import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
+import { readCommands } from "./commands.js";
 import { collide } from "./contact.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
@@ -356,7 +357,21 @@ function sanitizeCommand(input) {
   };
 }
 
-export function step(state, input = {}) {
+// Apply this tick's validated commands before any movement, through the same
+// rules as the offline wrappers. A command whose rules are not met does nothing.
+function perform(state, commands) {
+  for (const { type, anchor } of readCommands(commands, state.ship.parts, hooks.length)) {
+    if (type === "helm") toggleHelm(state);
+    else if (type === "grapple") attach(state, anchor);
+    else if (type === "release") state.player.rope = null;
+    else if (type === "climb") climbLadder(state);
+  }
+}
+
+// Advance one fixed tick. `commands` holds the actions stamped with the current
+// `state.tick`; see src/commands.js for the format.
+export function step(state, input = {}, commands = []) {
+  perform(state, commands);
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
