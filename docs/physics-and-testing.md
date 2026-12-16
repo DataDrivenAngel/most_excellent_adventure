@@ -67,8 +67,9 @@ registry that returns 401 for these packages; the public registry installs them
 cleanly.
 
 `npm run check` runs Biome (`biome check src test`) and then the tests
-(`node --test`). Both must pass. The recorded baseline is 65 tests at `bbb80fc`
-and 67 tests at `267f6f6` after the material-model integration. Continuous
+(`node --test`). Both must pass. Recorded baselines are 65 tests at `bbb80fc`,
+67 tests at `267f6f6` after material integration, and 82 tests at `bdac83b`
+after cargo-mass and sail-aerodynamics integration. Continuous
 integration runs the same `npm run check` on every push and pull
 request (`.github/workflows/check.yml`) and also confirms the vendored Three.js
 files match the installed package.

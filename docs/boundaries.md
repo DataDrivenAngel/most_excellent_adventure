@@ -4,7 +4,7 @@
 
 This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
 
-The boundaries were audited on `bbb80fc` and revalidated on `267f6f6`, which includes the additive part-material model. The latter baseline is Biome clean with 67 passing tests.
+The boundaries were audited on `bbb80fc` and revalidated on `bdac83b`, which includes the additive material, cargo-mass and sail-aerodynamics modules. The latter baseline is Biome clean with 82 passing tests.
 
 ## Simulation contract
 
@@ -87,11 +87,15 @@ The QA determinism stream owns `src/trace.js` and `test/trace.test.js` until the
 
 The shipped trace proves render-rate independence for movement commands. It does not yet cover out-of-band actions, snapshots or restore.
 
-### Sail force: new `src/sail.js`
+### Sail aerodynamics: `src/aero.js`
 
-The sail stream develops a pure force model and tests only. It takes plain wind, ship velocity, sail orientation, area and reefing inputs and returns force and torque data. It does not edit `sim.js`, `flight.js`, `contact.js`, physics adapter files, `parts.js` or `wind.js` while physics is active.
+`src/aero.js` now owns the pure apparent-wind, angle-of-attack, lift and drag calculations with headless tests. It returns magnitudes from plain horizontal vectors and numbers; it does not apply forces to simulation state. Reefing, trim controls, fin resistance, force directions and torque at the sail mount remain open.
 
-After physics lands, a separate reviewed integration commit feeds the sail result into `flight.js` or the adapter.
+The sail stream may extend `src/aero.js` and `test/aero.test.js` without editing `sim.js`, `flight.js`, `contact.js`, physics adapter files, `parts.js` or `wind.js` while physics is active. After physics lands, a separate reviewed integration commit converts aerodynamic results into force and torque requests for `flight.js` or the adapter.
+
+### Cargo mass: `src/cargo.js`
+
+`src/cargo.js` owns pure crate and inventory mass calculations. Phase 2 may consume its totals when testing excess load, but it does not bypass `parts.js` as the assembled ship-mass source. Catalog, inventory and builder wiring remain separate work.
 
 ### Construction, persistence and rendering
 
@@ -108,8 +112,8 @@ After physics lands, a separate reviewed integration commit feeds the sail resul
 | Stream | Branch | Owned paths | Excluded paths during concurrency |
 | --- | --- | --- | --- |
 | QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures | `src/sim.js` |
-| Rapier physics | `hector/physics-*` | `src/sim.js`, new `src/flight.js`, `src/contact.js`, `src/lift.js`, new `src/physics*.js`, physics tests and pinned dependency files | Sail implementation files |
-| Sail thrust | `hector/sail-thrust` | New `src/sail.js`, `test/sail.test.js` | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
+| Rapier physics | `hector/physics-*` | `src/sim.js`, new `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | Sail implementation files |
+| Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
 If a stream needs a file owned by another active stream, stop and schedule a later integration commit. Conflict resolution is not an interface-design process.
@@ -151,7 +155,7 @@ Name the destination branch explicitly. Never push to `main` or directly to `hec
 2. Extract `fly` to `flight.js` and prove the full baseline remains unchanged.
 3. Integrate the Rapier compatibility spike without changing the playable ship.
 4. Migrate starter ship contact and dynamics behind the adapter.
-5. Reconcile the pure sail branch with the updated integration tip.
+5. Review the already integrated `src/aero.js` contract against the physics force interface and add any missing pure trim or direction tests on the sail branch.
 6. Add and separately review sail-to-physics integration.
 
 Every stream reports branch, base commit, head commit, changed files, test evidence and known gaps. A person who did not author the stream reviews the complete merge-base diff. The designated integrator fetches the live development tip and reruns checks before merging.

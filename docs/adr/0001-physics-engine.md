@@ -8,7 +8,7 @@
 
 ## Context
 
-The current analytic model already provides powered flight, hover, bank, part-derived handling, island contact and moving-deck traversal. `src/lift.js` now adds pure lift-capacity calculations. The next Phase 2 requirements add loose bodies under gravity, compound colliders, material-based mass and inertia, force-limited lift, ballast effects and later detached sections.
+The current analytic model already provides powered flight, hover, bank, part-derived handling, island contact and moving-deck traversal. `src/lift.js` provides pure lift-capacity calculations, `src/cargo.js` provides pure loaded-mass calculations, and `src/aero.js` provides pure apparent-wind and sail coefficient calculations. The next Phase 2 requirements add loose bodies under gravity, compound colliders, material-based mass and inertia, force-limited lift, ballast effects and later detached sections.
 
 Extending the present sphere-versus-triangle contact solver to meet those requirements would make the project responsible for a general rigid-body engine. A full migration of traversal and ship behavior at once would create too much regression risk.
 
@@ -52,7 +52,7 @@ Use these constraints:
 5. Create and remove physics objects in sorted stable-ID order.
 6. Preserve world pose and linear/angular velocity when rebuilding after a refit.
 7. Keep Rapier worlds and handles behind the adapter described in `docs/boundaries.md`.
-8. Keep force models pure. Powered thrust, `src/lift.js` and future `src/sail.js` return force and torque requests.
+8. Keep force models pure. Powered thrust, `src/lift.js` and `src/aero.js` return values that the flight layer converts into force and torque requests.
 9. Keep traversal analytic until a separate decision and acceptance test justify changing it.
 10. Retain the current contact path until Rapier passes the existing starter, skiff, raft, cliff, underside, damage and passenger scenarios.
 11. Use future server authority with prediction and reconciliation, not peer lockstep.
