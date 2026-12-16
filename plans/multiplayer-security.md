@@ -19,7 +19,8 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 | Probe | Result | Requirement |
 | --- | --- | --- |
 | Helm `thrust: 50` for 10 s | 548 m/s. An honest `thrust: 1` reaches 11 m/s. `fly()` does not clamp thrust, steer or lift. | A2 |
-| Helm `thrust: NaN` for one tick | Ship position becomes `NaN` and stays there. | A2 |
+| `NaN` or `±Infinity` in `x`, `z`, `thrust` or `steer`, or `NaN` in `lift` | Positions become `NaN`, then `step()` throws a `TypeError` in `terrain.js` within 1 to 3 ticks. Walking input fails on the first tick. | A2, M4 |
+| `reel: 50` on a rope | Line pays out 50 times faster, within the 1.2 to 24 m limits. `NaN` reel is ignored because `reel \|\| …` treats it as 0. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
 | `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | Each returns `NaN`. `materials[...]`, `LIFT[...]` and `ITEMS[...]` return inherited values. The limit checks fail closed, but `NaN` spreads into any sum. No client data reaches these tables today. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
@@ -54,7 +55,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 ### Authority and helm input
 
 - **A1** Clients send intents only: movement axes, jump, reel, helm axes, helm requests and a grapple target ID. The server ignores any client pose, velocity, health, damage, time or step size.
-- **A2** Reject non-finite values and clamp `x`, `z`, `thrust`, `steer`, `lift` and `reel` to [-1, 1] before calling `step()`. Today `step()` clamps only the `x`/`z` movement vector, and a `NaN` reel makes the rope length `NaN`. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
+- **A2** Reject non-finite values and clamp `x`, `z`, `thrust`, `steer`, `lift` and `reel` to [-1, 1] before calling `step()`. Today `step()` clamps only the length of the `x`/`z` vector, which does not stop `NaN`. Include `x` and `z` in the finite check, not only the helm and reel fields. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
 - **A3** One pilot per ship. The server holds the helm lease and accepts helm input only from its holder. Today `toggleHelm()` flips one shared `state.piloting`, so the sim needs per-crew state first.
 - **A4** Each input carries a sequence number that strictly increases per connection. Drop repeats and old numbers. Apply at most one input per player per tick, so flooding inputs cannot add extra steps. Hold at most 30 queued inputs (0.5 s).
 - **A5** The server steps the sim on its own clock, never on client timestamps.
@@ -150,7 +151,7 @@ Run each test with `node --test` and an in-process server on `127.0.0.1`, port 0
 
 1. Malformed JSON, a non-object, an unknown `type` and `type: "constructor"`.
 2. A 65 KiB message.
-3. Helm and reel input with `NaN`, `Infinity` and `1e9`.
+3. Movement, helm and reel input with `NaN`, `Infinity` and `1e9`.
 4. 1,000 inputs or helm toggles in one tick. The server applies one.
 5. Helm input from a crew member who is not the pilot.
 6. A grapple message carrying a world point.
