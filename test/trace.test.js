@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createState, step } from "../src/sim.js";
-import { flatten, replay, sampleTrace } from "../src/trace.js";
+import { createState, step, toggleHelm } from "../src/sim.js";
+import { flatten, replay, sampleTrace, shipMotionTrace } from "../src/trace.js";
 
 // The fixed-timestep loop advances the sim in whole DT ticks, so a recorded
 // input trace must end at the same pose no matter the render frame rate.
@@ -37,4 +37,60 @@ test("replay at 60 fps matches stepping the flattened trace directly", () => {
   const viaReplay = replay(trace, 60).state;
   assert.deepEqual(viaReplay.player.pos.toArray(), direct.player.pos.toArray());
   assert.deepEqual(viaReplay.player.vel.toArray(), direct.player.vel.toArray());
+});
+
+function shipSnapshot(state) {
+  const { ship } = state;
+  return {
+    position: ship.pos.toArray(),
+    velocity: ship.vel.toArray(),
+    yaw: ship.yaw,
+    turn: ship.turn,
+    bank: ship.bank,
+    rollRate: ship.rollRate,
+    drive: ship.drive,
+    altitude: ship.altitude,
+  };
+}
+
+function assertSnapshotClose(actual, expected, tolerance = 1e-9) {
+  for (const field of ["position", "velocity"]) {
+    for (const [index, value] of actual[field].entries())
+      assert.ok(Math.abs(value - expected[field][index]) < tolerance, `${field}[${index}] drifted`);
+  }
+  for (const field of ["yaw", "turn", "bank", "rollRate", "drive", "altitude"])
+    assert.ok(Math.abs(actual[field] - expected[field]) < tolerance, `${field} drifted`);
+}
+
+// Preserve the current analytic ship response while fly() moves behind a module
+// boundary. Helm entry is setup for now; it becomes a tick-zero command once the
+// command stream exists.
+test("a helm trace preserves ship motion at 30, 60 and 120 fps", () => {
+  const trace = shipMotionTrace();
+  const ticks = flatten(trace).length;
+  const expected = {
+    position: [16.573304897557083, 3.5934869401299343, 6.756791444200748],
+    velocity: [4.629405150773678, -1.036052598015143, 3.93100309696158],
+    yaw: -0.7432666465497446,
+    turn: 0.47215783120971955,
+    bank: -0.0744410250191377,
+    rollRate: -0.0554573912450725,
+    drive: 0.3679976695153645,
+    altitude: 3.1500000000000288,
+  };
+  const replays = [30, 60, 120].map((fps) => replay(trace, fps, toggleHelm));
+  const reference = shipSnapshot(replays[1].state);
+
+  for (const replayed of replays) {
+    assert.equal(replayed.tick, ticks);
+    assert.equal(replayed.state.piloting, true);
+    assert.equal(replayed.state.ship.impact, null);
+    assertSnapshotClose(shipSnapshot(replayed.state), reference);
+  }
+  assertSnapshotClose(reference, expected);
+
+  const direct = createState();
+  toggleHelm(direct);
+  for (const input of flatten(trace)) step(direct, input);
+  assertSnapshotClose(shipSnapshot(direct), reference);
 });
