@@ -206,7 +206,8 @@ Findings against the earlier ten tokens:
 6. **Ruin glow does not exist yet.** `ruins.js` has no emissive or cyan. It uses patina `#26736C` and gold `#FFB63E`. Adding a cyan inlay is a design proposal that needs sign-off, since it changes the ruins' look.
 7. **Stern lantern exists.** `ship.js` has a lamp (`#FFEB90`) and a point light (`#FFB05A`). The bow heading marker does not appear to exist.
 8. **UI chrome is a separate system.** `style.css` is Windows-95-style grey with navy `#08087E` and teal `#006961`. It is a deliberate look. The art brief does not restyle it in Milestone 1.
-9. **No shared palette module exists.** The Chief Architect confirms colors are embedded per file, with only `style.css` sharing UI tokens, and an interactable cyan also appears as `#56E7EB` in `airship.svg`. The tokens in this brief describe existing semantic families, not a canonical palette. A shared palette migration is separate work, after Milestone 1.`n10. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
+9. **No shared palette module exists.** The Chief Architect confirms colors are embedded per file, with only `style.css` sharing UI tokens, and an interactable cyan also appears as `#56E7EB` in `airship.svg`. The tokens in this brief describe existing semantic families, not a canonical palette. A shared palette migration is separate work, after Milestone 1.
+10. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
 
 No repo source files were changed.
 
