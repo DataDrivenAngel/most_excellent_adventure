@@ -15,7 +15,7 @@ import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide } from "./contact.js";
+import { collide, dockImpact } from "./contact.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -60,16 +60,30 @@ export function moor(state) {
   if (!dock) return false;
   const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
   if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > MOOR_MAX_RISE) return false;
-  if (ship.vel.length() > MOOR_MAX_SPEED) return false;
+  if (ship.vel.length() > MOOR_MAX_SPEED) {
+    // Came in too hot to berth: a dock impact (roadmap sec 5). Attribute the
+    // damage to the part nearest the dock, like an island strike, then refuse
+    // the moor so the pilot must slow down and try again.
+    const hit = dockImpact(ship, dock);
+    if (hit && hit.speed > 1) damage(ship.parts, hit);
+    return false;
+  }
+  // Trial timing (roadmap sec 4): record the speed this trial arrived at and
+  // stop the clock as the ship berths.
+  ship.dockingSpeed = ship.vel.length();
+  ship.trialRunning = false;
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
   ship.vel.setScalar(0);
   ship.turn = 0;
   return true;
 }
 
-// Release a moored ship so it answers wind, lift and the pilot again.
+// Release a moored ship so it answers wind, lift and the pilot again. Leaving a
+// dock starts (resets) the trial clock for the next run (roadmap sec 4).
 export function unmoor(state) {
   state.ship.moored = null;
+  state.ship.trialRunning = true;
+  state.ship.trialTime = 0;
 }
 
 export function createState() {
@@ -97,6 +111,9 @@ export function createState() {
       fuel: 0, // current fuel; a generator burns it to recharge the store
       maxFuel: 0,
       altitudeTarget: null, // when set, the ship trims toward this altitude within lift
+      trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
+      dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
+      trialRunning: false, // true between leaving a dock and the next mooring
     },
     piloting: false,
     player: {
@@ -557,6 +574,10 @@ export function step(state, input = {}) {
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
   state.time += DT;
+  // Advance the trial clock only while a run is under way (left a dock, not yet
+  // re-moored). A ship that never docks keeps trialRunning false, so this is
+  // inert and existing trials are unaffected.
+  if (ship.trialRunning && !ship.moored) ship.trialTime += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
@@ -568,6 +589,21 @@ export function step(state, input = {}) {
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   detachBroken(state);
+  // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
+  // breaks away while piloting, the pilot can no longer steer, so fall back to
+  // the nearest dock instead of being stranded on a helmless deck. Respawn there
+  // with a finite (zero) velocity and no rope/climb so nothing is left dangling.
+  if (piloting && custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
+    state.piloting = false;
+    p.run.setScalar(0);
+    p.rope = null;
+    p.climb = null;
+    p.vel.setScalar(0);
+    p.grounded = true;
+    const dock = nearestDock(ship.pos.x, ship.pos.z);
+    if (dock) p.pos.set(dock.x, dock.y, dock.z); // shortcut: snap to the dock point
+    return;
+  }
   if (p.climb) return climbStep(ship, p);
   if (piloting) {
     p.run.setScalar(0);
