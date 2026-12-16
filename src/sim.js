@@ -435,7 +435,17 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.z -= side * shed * crossz;
   }
   const pods = liftPods(ship.parts);
-  if (pods.length === 0) {
+  const overloaded =
+    pods.length > 0 && !withinLiftLimit(liftCapacity(pods), loadWeight(handling.mass));
+  if (ship.altitudeTarget != null && !(overloaded && ship.altitudeTarget > ship.altitude)) {
+    // Target-altitude trim (opt-in): seek the set altitude, rate-limited by the
+    // climb rate and clamped to the hover range. It is clamped within available
+    // lift too - an overloaded hull cannot be trimmed to climb and instead sinks
+    // under the deficit branch below. Default (no target) runs the code as before.
+    const target = Math.max(-12, Math.min(12, ship.altitudeTarget));
+    const rate = handling.climb * DT;
+    ship.altitude += Math.max(-rate, Math.min(rate, target - ship.altitude));
+  } else if (pods.length === 0) {
     // No lift pods fitted: original hover/altitude behaviour, unchanged.
     ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
   } else {
