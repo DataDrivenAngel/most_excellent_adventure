@@ -32,6 +32,10 @@ The boundaries were audited on `bbb80fc` and revalidated on `bdac83b`, which inc
 
 The live aggregate is not a network format. It contains Three.js `Vector3` values, and ladder state can reference a live part record. Multiplayer requires a plain-data snapshot/restore codec with stable ship, part and anchor IDs.
 
+The current aggregate also has one `player` and one global `piloting` boolean. That shape is an offline-client fixture, not an authoritative multiplayer session model. Before Phase 8, server state must separate shared ship simulation from a `crewId`-keyed player map and server-held seat leases.
+
+A helm lease contains at least `{ shipId, crewId, grantedTick, expiresTick }`. The server grants, renews, transfers and revokes it. A client never asserts that it is the pilot. Helm commands are accepted only from the authenticated connection mapped to the active lease holder, with sequence and tick validation. Disconnect, expiry or transfer stops the previous holder's input before another crew member gains authority. The offline client may adapt its single player to a local crew record, but shared simulation code must not depend on one global pilot flag.
+
 Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests.
 
 ### Command boundary
@@ -47,13 +51,17 @@ The authoritative boundary must reject non-finite numbers and clamp ranges befor
 
 `toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
 
+A network command envelope carries a server-associated crew identity, monotonic sequence and intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. The client may request a grapple using an object ID and aim data, but the server resolves the actual anchor against authoritative geometry and reach; it never passes client-created vectors or arbitrary `{ fixed }` anchors to `attach`.
+
+A submitted blueprint is design intent, not replacement runtime state. Server-side build validation must preserve health and other runtime fields by stable part ID, reject stale blueprint revisions and run outside the fixed-tick critical path with rate limits. Reassembling a client submission must not provide free repair.
+
 ## Phase boundaries
 
 ### Tick orchestration: `src/sim.js`
 
 `sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Only the physics stream edits this file during Wave 2.
 
-The physics stream's first commit should extract `fly` without behavior changes into `src/flight.js`. `sim.js` keeps tick ordering. `flight.js` initially owns force aggregation and the analytic integrator. Later commits replace the integrator behind the physics adapter.
+The physics stream's first commit should extract `fly` without behavior changes into `src/flight.js`. `sim.js` keeps tick ordering. `flight.js` initially owns force aggregation and the analytic integrator. Its input is the ship plus one already-authorized helm command; it does not inspect a global player or seat flag. The offline `sim.js` adapter may continue selecting that command from its single `piloting` flag until the crew model lands. Later commits replace the integrator behind the physics adapter.
 
 ### Rigid-body adapter: current `src/contact.js`, future `src/physics.js`
 
