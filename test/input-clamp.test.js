@@ -37,6 +37,20 @@ test("a non-finite walking input cannot brick the player position", () => {
   assert.ok(Number.isFinite(w.player.pos.x) && Number.isFinite(w.player.pos.z));
 });
 
+test("a null, missing or non-object command reads as neutral, never throws", () => {
+  const rest = createState();
+  // Baseline: one neutral tick from an explicit empty command.
+  step(rest, {});
+
+  for (const bad of [null, undefined, 5, "go", true]) {
+    const s = createState();
+    assert.doesNotThrow(() => step(s, bad), `step rejected ${String(bad)} by throwing`);
+    // A malformed command behaves exactly like a neutral one.
+    assert.deepEqual(s.player.pos.toArray(), rest.player.pos.toArray());
+    assert.ok(Number.isFinite(s.ship.pos.x));
+  }
+});
+
 test("honest in-range input is unchanged by the clamp", () => {
   const a = createState();
   const b = createState();

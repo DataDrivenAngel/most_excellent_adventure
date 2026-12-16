@@ -548,17 +548,19 @@ function passengerContact(ship, player, from, to, walking) {
 // safe default; helm and rope magnitudes are clamped to [-1, 1].
 const finite = (v) => (Number.isFinite(v) ? v : 0);
 const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
-// A null or non-object input (a parsed JSON null, a stray number) is neutral.
 function sanitizeCommand(input) {
-  const source = input && typeof input === "object" ? input : {};
+  // A command that is null or not an object (a dropped or malformed packet,
+  // `step(state, null)`) reads as empty, so every field takes its safe default
+  // instead of throwing on property access.
+  const c = input && typeof input === "object" ? input : {};
   return {
-    x: finite(source.x),
-    z: finite(source.z),
-    jump: source.jump === true,
-    thrust: unit(source.thrust),
-    steer: unit(source.steer),
-    lift: unit(source.lift),
-    reel: unit(source.reel),
+    x: finite(c.x),
+    z: finite(c.z),
+    jump: c.jump === true,
+    thrust: unit(c.thrust),
+    steer: unit(c.steer),
+    lift: unit(c.lift),
+    reel: unit(c.reel),
   };
 }
 
