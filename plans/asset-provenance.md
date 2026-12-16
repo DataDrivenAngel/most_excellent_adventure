@@ -14,26 +14,27 @@ row and the checksum whenever an asset file changes.
 
 | Field | Value |
 | --- | --- |
-| Files | `vendor/Outfit.ttf`, `vendor/Outfit-LICENSE.txt` |
+| Files | `vendor/Outfit.woff2`, `vendor/Outfit-LICENSE.txt` |
 | Typeface | Outfit (variable weight axis) |
-| Upstream | `fonts/variable/Outfit[wght].ttf` at commit `902773808eb372f70fb34e8946dd1ffe604efc79` (upstream `main`, now archived) |
-| License | SIL Open Font License 1.1 (`vendor/Outfit-LICENSE.txt`) |
-| SHA-256 `Outfit.ttf` | `FC7287273E66929776E2BA54F144FE699080BEC29F61BF649D70D871468AEADE` |
+| Upstream | `fonts/variable/Outfit[wght].woff2` at commit `902773808eb372f70fb34e8946dd1ffe604efc79` on `Outfitio/Outfit-Fonts` `main` (now archived) |
+| License | SIL Open Font License 1.1 (`vendor/Outfit-LICENSE.txt`), notice "Copyright 2021 The Outfit Project Authors" |
+| SHA-256 `Outfit.woff2` | `D7340C446921781ADFCF7C8FBFFAB32867904CAA14CF6170533F5A58E2051E1B` |
 | SHA-256 `Outfit-LICENSE.txt` | `C676351BF8576B9ABA743CD5EAA8C0E7EE0D51F805D720447B4DF4DDB6A2E416` |
 
 Notes:
-- The vendored TTF is reported byte-identical to the upstream variable TTF at the
-  commit above. This is not the Outfit 1.1 release, which ships a different,
-  smaller TTF and no variable WOFF2.
+- The vendored file is the ~59%-smaller variable WOFF2 (45,064 bytes, `wOF2`
+  magic), from the same upstream commit and directory as the TTF it replaced.
+  This is not the Outfit 1.1 release, which ships a different, smaller TTF and no
+  variable WOFF2. `.gitattributes` marks `*.woff2 binary`.
+- **Replaced file:** `vendor/Outfit.ttf` (110,884 bytes, SHA-256
+  `FC7287273E66929776E2BA54F144FE699080BEC29F61BF649D70D871468AEADE`), reported
+  byte-identical to the upstream variable TTF at the same commit. Removed from
+  the tree by the WOFF2 swap.
 - The font is vendored but **not yet referenced** by any `@font-face`, HTML or
-  CSS. Wiring it into the page is a separate change.
-- **Pending swap:** a feature branch replaces this TTF with a ~59%-smaller
-  variable `vendor/Outfit.woff2` (SHA-256
-  `D7340C446921781ADFCF7C8FBFFAB32867904CAA14CF6170533F5A58E2051E1B`) from the
-  same upstream commit and directory, and marks `*.woff2 binary` in
-  `.gitattributes`. When that lands, replace the TTF row with the WOFF2 file and
-  checksum.
-- Open: the exact upstream download URL and release tag are not yet recorded.
+  CSS. Wiring it into the page is a separate change, and that change (not this
+  swap) is what needs a browser/play check.
+- Open: the exact upstream download URL and release tag are not yet recorded;
+  upstream checksum cross-check still outstanding ("per the Creative Director").
 
 ## Libraries
 
@@ -74,6 +75,7 @@ replaced/removed. Unconfirmed third-party art must not ship publicly.
 
 1. Will confirms SVG authorship + license and adds a license file (or replace/remove).
 2. Record the exact Outfit upstream download URL and release tag.
-3. When the WOFF2 swap lands, update the Outfit row to the WOFF2 file + checksum.
-4. Cross-check the Outfit and three.js checksums against the upstream releases
+3. Cross-check the Outfit and three.js checksums against the upstream releases
    (currently computed only from the vendored files).
+
+Done: the TTF→WOFF2 swap landed; the Outfit row above now describes the WOFF2.
