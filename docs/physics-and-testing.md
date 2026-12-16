@@ -5,6 +5,44 @@
 The physics runs in `src/sim.js` and the modules it imports. It is deterministic
 so the same inputs always give the same result. Tests rely on that.
 
+## Physics models
+
+`sim.js` folds these models into each tick. Every model is additive and
+default-off, so a ship that fits none of the parts flies as it did before the
+model existed.
+
+- **Materials.** Each part is wood (the default) or metal. `hull.js` scales a
+  part's mass by its material factor, and `parts.js` scales impact damage by its
+  durability, so metal is heavier and tougher.
+- **Lift.** `lift.js` sums the fitted lift pods' capacity and compares it to the
+  loaded weight. Enough lift lets the pilot climb, hold or descend; an overloaded
+  hull sinks by the deficit and the pilot cannot arrest it. A hull with no pods
+  keeps the original hover behaviour.
+- **Sail aerodynamics.** With a set wind and a raised mast, `aero.js` computes the
+  apparent wind, angle of attack, lift and drag. `sim.js` splits the force into
+  drive along the heading and leeway across it; the keel resists most of the
+  leeway. Trim offsets the sail chord and reef scales its working area.
+- **Cargo mass.** `cargo.js` turns a crate's contents into kilograms, which
+  `parts.js` adds to the ship's mass. Heavier cargo climbs less.
+- **Fin and rudder.** A fin bleeds off sideways drift. Rudder authority scales
+  with the apparent airflow over the control surface, so a fast or windward ship
+  answers the helm fully and a near-stationary one only weakly.
+- **Energy.** With a power store fitted, engines draw charge and go dead when it
+  empties; a generator burns fuel to recharge the store. With no store, engines
+  are unlimited, exactly as before.
+- **Altitude trim.** When the pilot sets a hold altitude, the ship seeks it,
+  rate-limited by the climb rate and clamped to the flight band and the available
+  lift.
+- **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
+  off.
+- **Breakaway.** A part driven to zero health detaches as a free body that
+  inherits the hull's velocity at its location, and a rope anchored to it is
+  released.
+
+The pure maths for these models live in the helper modules listed in
+[Architecture](architecture.md), which is what lets each one be tested on its
+own.
+
 ## Determinism rules
 
 - **Fixed time step.** One tick is `DT = 1 / 60` seconds. The simulation never
@@ -66,13 +104,11 @@ The `--registry` flag is required. The machine's default npm points at an intern
 registry that returns 401 for these packages; the public registry installs them
 cleanly.
 
-`npm run check` runs Biome (`biome check src test`) and then the tests
-(`node --test`). Both must pass. Recorded baselines are 65 tests at `bbb80fc`,
-67 tests at `267f6f6` after material integration, 82 tests at `bdac83b`
-after cargo-mass and sail-aerodynamics integration, 86 tests at `678c404`
-after builder-input validation, 88 tests at `de0439e` after QA trace
-integration, and 101 tests at `91203a2` after analytic sail, lift, cargo and
-blueprint-material integration. Continuous
-integration runs the same `npm run check` on every push and pull
-request (`.github/workflows/check.yml`) and also confirms the vendored Three.js
-files match the installed package.
+`npm run check` runs Biome (`biome check src test bench`) and then the tests
+(`node --test`). Both must pass. The suite stands at 165 tests at head
+`f9410f4`, up from 101 at `91203a2` as rounds 2 to 9 added the material, lift,
+sail, cargo, fin, energy, altitude-trim, mooring and breakaway models and their
+tests. The count grows with each feature; treat the live `node --test` summary
+as the current figure. Continuous integration runs the same `npm run check` on
+every push and pull request (`.github/workflows/check.yml`) and also confirms the
+vendored Three.js files match the installed package.

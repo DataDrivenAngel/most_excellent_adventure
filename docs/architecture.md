@@ -21,52 +21,113 @@ no renderer, wall clock or browser input in the module.
 
 ## Module map
 
-Simulation side (headless, testable in Node):
+The simulation is a core module (`src/sim.js`) plus a ring of pure helper
+modules it imports. The helpers hold the physics and formatting maths with no
+DOM, renderer or wall clock, so `node --test` can cover each one on its own. The
+browser side reads the simulation state and draws it.
 
-- `src/sim.js` — the fixed-step world. `createState()` builds the state; `step(state, input)`
-  advances it one tick. Covers player movement, jumping, the grapple rope
-  (`attach`, `constrain`), ladder climbing, the helm, and passenger contact with
-  the moving deck.
-- `src/contact.js` — ship-against-island collision. Approximates ship parts as
+### Core simulation (headless)
+
+- `src/sim.js` — the fixed-step world. `createState()` builds the state;
+  `step(state, input)` advances it one tick. It covers player movement and
+  jumping, the grapple rope (`attach`, `constrain`), ladder climbing and
+  deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
+  mooring to a dock (`moor`, `unmoor`), and passenger contact with the moving
+  deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
+  altitude-trim autopilot, and sheds a broken part as free debris.
+- `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
   deepest overlap and returns the struck part and impact speed.
-- `src/terrain.js` — island geometry. Builds the four islands procedurally and
-  exposes `groundAt(x, z)`, a downward ray that returns the island top height.
-- `src/hull.js` — the part catalog, engine table, grid coordinates and socket
-  rules. Shared by the builder, physics and rendering.
+- `src/terrain.js` — island geometry and docks. It builds the four islands
+  procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
+  (underside height). It also holds the `docks` list and `nearestDock(x, z)`.
+- `src/hull.js` — the part catalog, engine table, materials, grid coordinates and
+  socket rules. It carries the wood and metal `materials` and the mass helpers
+  (`massOf`, `materialOf`). Shared by the builder, physics and rendering.
 - `src/parts.js` — mass and handling. `starter()`, `stats(parts)` (mass, thrust,
-  turn, drag, climb) and `damage()`.
-- `src/blueprint.js` — the saved design format and its validation rules.
-- `src/builder.js` — the build-grid editor logic (placement, connectivity, undo).
-- `src/designs.js` — named saved designs in browser storage.
+  turn, drag, climb, and loaded cargo mass) and `damage()`, which scales impact
+  loss by the struck part's material durability.
+- `src/blueprint.js` — the saved design format and its validation rules. It
+  carries each part's build material through a save and restore.
 
-Rendering and UI side (browser):
+### Pure physics helpers (headless)
 
-- `src/game.js` — the entry point. Sets up the WebGL renderer, camera, lights and
-  input, gathers input into a plain object, calls `step`, then reads the state and
-  updates meshes and camera.
-- `src/ship.js`, `src/blocks.js`, `src/hull.js` — ship and part meshes.
+- `src/lift.js` — lift-capacity maths. `liftCapacity`, `loadWeight`,
+  `remainingLift` and `withinLiftLimit` decide whether the fitted lift pods hold
+  the ship's weight.
+- `src/aero.js` — sail aerodynamics. The steady `WIND`, `apparentWind`,
+  `apparentSpeed`, `angleOfAttack`, `sailLift` and `sailDrag` in the horizontal
+  plane.
+- `src/cargo.js` — cargo-mass maths. `crateMass`, `totalCargoMass` and
+  `crateWithinCapacity` turn crate contents into kilograms.
+- `src/sail-trials.js` — sail-trial maths: `leeway`, `speedMadeGood` toward a
+  buoy, and `compareSailPlacements` to rank two sail placements in one wind.
+- `src/lift-readout.js` — the builder's remaining-lift summary (`liftStatus`),
+  bridging `lift.js`, `hull.js` and `parts.js`.
+- `src/gauges.js` — HUD gauge and altitude-trim maths (`gaugeFill`,
+  `clampAltitude`, `formatAltitudeTarget`).
+- `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
+  `formatVerticalSpeed`).
+- `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
+- `src/trace.js` — replays a recorded per-tick movement trace through the
+  fixed-step accumulator.
+- `src/ui-input.js` — numeric-boundary sanitisers for the builder
+  (`cleanMaterial`, `cleanQty`).
+- `src/targeting.js` — grapple-ring selection (`pickTarget`), kept pure so it is
+  testable.
+
+### Rendering and UI side (browser)
+
+- `src/game.js` — the entry point. It sets up the WebGL renderer, camera, lights
+  and input, gathers input into a plain object, calls `step`, then reads the
+  state and updates the meshes, camera, HUD, charge gauges, buoy and helm
+  readout.
+- `src/ship.js`, `src/blocks.js` — ship and part meshes (including metal, crate,
+  lift-pod and energy-part meshes).
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.
 - `src/refit.js` — the paused build and refit screen.
-- `src/touch.js` — touch controls. `src/wind.js` — wind sound and animation.
-- `src/shapes.js` — shared geometry helpers.
+- `src/builder.js` — the build-grid editor UI (material selector, crate loadout,
+  lift readout). It delegates its maths to `hull.js`, `lift-readout.js` and
+  `ui-input.js`.
+- `src/designs.js` — named saved designs in browser storage.
+- `src/wind.js` — wind sound, the mast pennant and the windsock mesh (posed by
+  `windsock.js`).
+- `src/touch.js` — touch controls. `src/shapes.js` — shared geometry helpers.
+- `src/diagnostics.js`, `src/playground.js` — the development-only playground.
 
 ## Data flow per frame
+
+Building a design flows one way: the builder edits a `parts` record, `hull.js`
+validates each placement, `parts.js` turns the record into mass and handling
+stats, and `sim.js` reads those stats to fly the ship. The renderer draws the
+same `parts` record as meshes.
 
 1. `game.js` reads keyboard, mouse or touch and builds a plain input object
    (`x`, `z`, `jump`, `thrust`, `steer`, `lift`, `reel`).
 2. It calls `step(state, input)` on a fixed 60 Hz clock, decoupled from the render
    rate. One render frame may advance several ticks or none.
 3. `step` advances the ship and player, runs `collide` against the islands, and
-   writes the new poses into `state`.
-4. `game.js` reads `state.ship` and `state.player` and updates the meshes and
-   camera, then renders.
+   writes the new poses and ship fields into `state`.
+4. `game.js` reads `state.ship` and `state.player` and updates the meshes,
+   camera, HUD and gauges, then renders.
 
-The simulation never imports `game.js` or the renderer. Input always flows in as
+Some pilot actions are out-of-band: the key handlers in `game.js` set
+`ship.sailTrim`, `ship.reef`, `ship.altitudeTarget` and the mooring state
+directly, rather than passing them through the `step` input object. The
+simulation never imports `game.js` or the renderer. Input always flows in as
 plain data, and state always flows out as plain data.
 
 ## Cross-cutting boundaries
 
-The island-underside traversal gap is fixed: `ceilingAt` now blocks a character climbing through an island from below. Current cross-cutting gaps include out-of-band actions that are absent from movement traces, unclamped helm and reel commands, lift capacity that is not wired into flight, and blueprint version 1 omitting the runtime `material` field. See [Development boundaries](boundaries.md) for ownership and integration order.
+The earlier cross-cutting gaps are now closed. The island-underside traversal
+gap is fixed (`ceilingAt` blocks a character climbing through an island from
+below). Helm and reel commands are clamped and sanitised in `sanitizeCommand`
+before anything consumes them. Lift capacity is wired into flight, and a part's
+build material is carried through stats, collision damage and saved blueprints.
+
+One gap remains: the movement trace in `src/trace.js` records per-tick movement
+but not out-of-band actions such as helm toggles, grapple attach or a refit, so
+that broader command contract is still planned. See
+[Development boundaries](boundaries.md) for ownership and integration order.
