@@ -291,12 +291,17 @@ function hasMast(parts) {
 // shortcut: the debris is a simple free body { type, pos, vel, t }, not a
 // re-simulated rigid section; nothing re-tests it against terrain or rebuilds
 // hull connectivity for the pieces it leaves behind.
-function detachBroken(ship, time) {
+function detachBroken(state) {
+  const { ship, player } = state;
   for (const [id, p] of Object.entries(ship.parts)) {
     if (p.x === undefined || p.health > 0) continue;
     const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));
-    ship.debris.push({ type: p.type, pos: world, vel: velocityAt(ship, world), t: time });
+    ship.debris.push({ type: p.type, pos: world, vel: velocityAt(ship, world), t: state.time });
     delete ship.parts[id];
+    // Release a rope anchored to the part that just broke, so the player is not
+    // tethered to a vanished point. Their current (finite) velocity is kept, so
+    // they simply fly free from where they were. shortcut: no snap impulse.
+    if (player.rope?.index?.part === id) player.rope = null;
   }
 }
 
@@ -555,7 +560,7 @@ export function step(state, input = {}) {
     ship.impact = { ...contact, until: state.time + 1.5 };
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
-  detachBroken(ship, state.time);
+  detachBroken(state);
   if (p.climb) return climbStep(ship, p);
   if (piloting) {
     p.run.setScalar(0);
