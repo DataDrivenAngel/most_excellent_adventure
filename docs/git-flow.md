@@ -14,19 +14,12 @@ Autonomous development happens on `hector/*` branches and never on `main`.
   `hector/collision-underside-fix`, `hector/grapple-targeting`,
   `hector/steering-docs`.
 
-## Worktrees and concurrency
+## Isolation and concurrency
 
-- At most four code-writing agents run at once. Each owns its own branch and its
-  own worktree, so no two writers share a working tree. Read-only research,
-  architecture and review can run wider.
-- Create a feature worktree from the integration branch:
-
-  ```
-  git worktree add -b hector/<topic> <path> hector/autonomous-development
-  ```
-
-- Work and commit in that worktree only. Stage the files you changed by name;
-  do not stage build output or unrelated files.
+- Each agent works in an independent clone and coordinates through remote feature branches. No two agents share a working directory or index.
+- At most four code-writing agents run at once. Read-only research, architecture and review can run wider.
+- Every stream creates `hector/<topic>` from the fetched remote integration tip. Nobody edits while checked out on `hector/autonomous-development`.
+- See [Development boundaries](boundaries.md) for the clone recipe, concurrent ownership matrix and fetch-before-push sequence.
 
 ## Review and merge
 
@@ -41,6 +34,7 @@ Autonomous development happens on `hector/*` branches and never on `main`.
 - Never push to `main`.
 - Never force-push any branch.
 - Never touch another person's branches, including Will's.
+- Fetch `origin/hector/autonomous-development` immediately before every authorized push.
 - Push only your own feature branch, by name:
 
   ```

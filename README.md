@@ -34,5 +34,7 @@ Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physi
 
 - [Vision](docs/vision.md) — what we are building and what done looks like.
 - [Architecture](docs/architecture.md) — the module map and the simulation/render split.
+- [Development boundaries](docs/boundaries.md) — data contracts, concurrent ownership and the independent-clone scheme.
 - [Physics and testing](docs/physics-and-testing.md) — determinism rules and how to run the checks.
+- [Physics ADR](docs/adr/0001-physics-engine.md) — the staged Rapier decision and migration plan.
 - [Git flow](docs/git-flow.md) — branches, worktrees, review and the rule that `main` is human-only.

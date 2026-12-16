@@ -1,5 +1,7 @@
 # Architecture
 
+[Development boundaries](boundaries.md) define the data contracts and concurrent file ownership for Phase 2 and Phase 4. [ADR 0001](adr/0001-physics-engine.md) records the proposed physics-engine decision.
+
 The game is static client-side files. There is no build step and no server yet.
 `index.html` loads `src/game.js`, which runs the browser and drives a headless
 simulation. The two halves are kept apart so the physics can run and be tested
@@ -65,10 +67,6 @@ Rendering and UI side (browser):
 The simulation never imports `game.js` or the renderer. Input always flows in as
 plain data, and state always flows out as plain data.
 
-## Known gap
+## Cross-cutting boundaries
 
-Island collision for the *ship* covers island tops, cliffs and undersides
-(`collide` in `src/contact.js`). Collision for the *walking character* uses only
-`groundAt`, a downward ray, so the character lands on island tops but passes
-through an island from below. Fixing this underside gap for the character is
-tracked work, not shipped behaviour.
+The island-underside traversal gap is fixed: `ceilingAt` now blocks a character climbing through an island from below. Current cross-cutting gaps include out-of-band actions that are absent from movement traces, unclamped helm and reel commands, lift capacity that is not wired into flight, and blueprint version 1 omitting the runtime `material` field. See [Development boundaries](boundaries.md) for ownership and integration order.

@@ -1,0 +1,215 @@
+# Development boundaries
+
+[Architecture](architecture.md) · [Physics and testing](physics-and-testing.md) · [Git flow](git-flow.md) · [Physics ADR](adr/0001-physics-engine.md)
+
+This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
+
+The boundaries were audited on `bbb80fc` and revalidated on `bdac83b`, which includes the additive material, cargo-mass and sail-aerodynamics modules. The latter baseline is Biome clean with 82 passing tests.
+
+## Simulation contract
+
+`createState()` creates the authoritative aggregate. `step(state, command)` mutates it once at `DT = 1 / 60` and returns no value.
+
+### Coordinate and ordering rules
+
+- Distances use metres, time uses seconds and mass uses kilograms.
+- World and ship-local coordinates use Y up. Ship-local +X points toward the bow and +Z points to starboard.
+- Angles use radians. `ship.yaw` rotates around world Y; `ship.bank` rotates around the forward X axis.
+- Rendering may call zero or more fixed ticks per frame, but it never changes tick order.
+- Authoritative code does not read the DOM, device input, renderer state, wall clock or unseeded randomness.
+- Physics objects are created and removed in stable, sorted part-ID order.
+
+### State boundary
+
+| State | Owner | Future replication class |
+| --- | --- | --- |
+| Ship pose and velocities | Simulation or physics adapter | Authoritative snapshot |
+| Drive, altitude demand and handling state | Flight model | Authoritative snapshot |
+| Installed parts and runtime health | Hull and parts domain | Authoritative configuration |
+| Impact part and normal speed | Contact adapter | Event and UI |
+| Player pose, velocity and traversal flags | Traversal | Authoritative player state |
+| Engine animation phase | Renderer-facing simulation value | Cosmetic |
+
+The live aggregate is not a network format. It contains Three.js `Vector3` values, and ladder state can reference a live part record. Multiplayer requires a plain-data snapshot/restore codec with stable ship, part and anchor IDs.
+
+The current aggregate also has one `player` and one global `piloting` boolean. That shape is an offline-client fixture, not an authoritative multiplayer session model. Before Phase 8, server state must separate shared ship simulation from a `crewId`-keyed player map and server-held seat leases.
+
+A helm lease contains at least `{ shipId, crewId, grantedTick, expiresTick }`. The server grants, renews, transfers and revokes it. A client never asserts that it is the pilot. Helm commands are accepted only from the authenticated connection mapped to the active lease holder, with sequence and tick validation. Disconnect, expiry or transfer stops the previous holder's input before another crew member gains authority. The offline client may adapt its single player to a local crew record, but shared simulation code must not depend on one global pilot flag.
+
+Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests.
+
+### Command boundary
+
+| Mode | Fields | Range |
+| --- | --- | --- |
+| Walking | `x`, `z` | Unit-length world-space direction |
+| Jumping | `jump` | Boolean edge for one tick |
+| Grappling | `reel` | `[-1, 1]` |
+| Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
+
+The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Walking direction is clamped indirectly today, but helm and reel values are not enforced inside the simulation.
+
+`toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
+
+A network command envelope carries a server-associated crew identity, monotonic sequence and intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. The client may request a grapple using an object ID and aim data, but the server resolves the actual anchor against authoritative geometry and reach; it never passes client-created vectors or arbitrary `{ fixed }` anchors to `attach`.
+
+A submitted blueprint is design intent, not replacement runtime state. Server-side build validation must preserve health and other runtime fields by stable part ID, reject stale blueprint revisions and run outside the fixed-tick critical path with rate limits. Reassembling a client submission must not provide free repair.
+
+## Phase boundaries
+
+### Tick orchestration: `src/sim.js`
+
+`sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Wave 2 Stream A is its sole editor until the foundation lands. Phase 2 rigid-body integration and Phase 4 simulation wiring do not branch until Stream A merges.
+
+Stream A lands these separate reviewable commits in order:
+
+1. Add an integer tick plus plain-data snapshot and restore without changing behavior.
+2. Queue tick-stamped actions; keep `toggleHelm`, grapple, ladder and install functions as offline wrappers.
+3. Reject non-finite command values and clamp helm and reel fields at the authoritative boundary.
+4. Split ship stepping from per-player stepping without changing tests or results.
+5. Extract `fly` into `src/flight.js` without changing behavior.
+
+All five commits are authorized now. The existing movement-only trace plus the complete test suite at the live development tip are the regression guard for extraction. Expanded action traces improve coverage after commit 2 but do not block Stream A.
+
+The `fly` extraction is approved as a prerequisite refactor. `sim.js` keeps world and player tick ordering. `flight.js` accepts the ship plus one already-authorized helm command and never inspects a global player or seat flag. The offline adapter may continue selecting that command from its single `piloting` flag until the crew model lands.
+
+`flight.js` also establishes the additive force seam. Powered thrust, lift and sail remain separate named terms with plain ship-local force and torque outputs; one pure aggregation step sums them before the active analytic or Rapier integrator applies them. A missing term contributes zero. `parts.stats()` remains derived mass and handling data and does not become a sail-state container. The initial extraction may adapt the existing analytic calculations behind this shape, but it must preserve every golden result. Rapier replaces only the integrator after the foundation merges.
+
+### Rigid-body adapter: current `src/contact.js`, future `src/physics.js`
+
+The adapter owns Rapier initialization, worlds, bodies, colliders, part-ID mapping, force application, stepping, pose extraction and contact events. Rapier handles do not enter state snapshots, part records, blueprints, rendering or messages.
+
+Every Phase 2 or Phase 4 feature branch starts from the current remote `hector/autonomous-development` tip after Stream A merges. None branches from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Milestone 1 powered flight and Milestone 2 sailing continue on the analytic integrator. A Rapier-specific branch remains held until the first general rigid-body item and Hector's dependency and handling decisions.
+
+Its responsibility boundary is:
+
+```js
+await createPhysicsWorld({ parts, terrain });
+physics.rebuildShip(parts, pose);
+physics.applyShipForces({ force, torque, lift });
+physics.step(DT);
+physics.readShipPose(targetShipState);
+physics.contacts();
+physics.dispose();
+```
+
+These names are illustrative, not approved signatures. The physics stream documents the final browser-and-Node interface.
+
+### Lift capacity: `src/lift.js`
+
+`src/lift.js` already owns rated upward force, load weight, remaining capacity and the lift-limit predicate as pure number calculations. Phase 2 reuses it rather than creating another rating table.
+
+The catalog and builder supply installed lift modules. `parts.js` supplies mass. `lift.js` computes capacity. `flight.js` or the physics adapter applies no more than that capacity.
+
+Callers must provide finite values. A non-finite health value currently propagates `NaN`, so the physics stream owns adding validation before network-derived or restored runtime records can reach this function.
+
+### Input traces: `src/trace.js`
+
+The QA determinism stream owns `src/trace.js` and `test/trace.test.js` until the Wave 2 harness gate is accepted. Other streams consume the trace contract but do not edit it concurrently.
+
+The shipped movement-only trace proves render-rate independence and, together with the full live-tip test suite, is sufficient to guard the behavior-preserving Stream A refactors, including `fly` extraction.
+
+QA extends the harness to tick-stamped helm, grapple and ladder actions after Stream A commit 2 defines and lands the action format. That extension runs alongside later foundation work and is not a prerequisite for extraction. The replay scheduler must preserve `game.js` behavior where `jump` is cleared after the first fixed sub-step of a render frame.
+
+### Sail aerodynamics: `src/aero.js`
+
+`src/aero.js` now owns the pure apparent-wind, angle-of-attack, lift and drag calculations with headless tests. It returns magnitudes from plain horizontal vectors and numbers; it does not apply forces to simulation state. Reefing, trim controls, fin resistance, force directions and torque at the sail mount remain open.
+
+The sail stream may extend `src/aero.js` and `test/aero.test.js` without editing `sim.js`, `flight.js`, `contact.js`, physics adapter files, `parts.js` or `wind.js` while physics is active. After physics lands, a separate reviewed integration commit converts aerodynamic results into force and torque requests for `flight.js` or the adapter.
+
+### Cargo mass: `src/cargo.js`
+
+`src/cargo.js` owns pure crate and inventory mass calculations. Phase 2 may consume its totals when testing excess load, but it does not bypass `parts.js` as the assembled ship-mass source. Catalog, inventory and builder wiring remain separate work.
+
+### Construction, persistence and rendering
+
+- `hull.js` owns catalog, materials, placement, connectivity and support rules.
+- `parts.js` owns mass, material effects, handling and damage.
+- `blueprint.js` owns versioned design validation and persistence data.
+- Builder and refit modules own drafts and UI. They never create live physics bodies.
+- `terrain.js` owns deterministic island geometry. The adapter may derive fixed colliders but does not make terrain depend on Rapier.
+- Traversal remains analytic in the first Rapier slice.
+
+**Rendering and art are read-only consumers of simulation state.** Render modules may interpolate or animate presentation objects, but they never mutate authoritative pose, velocity, force, health, contact, part layout or traversal state. Nothing derived from meshes, materials, lighting, particles, camera, visibility or frame rate feeds back into `src/sim.js`. Browser input enters only through the explicit command boundary; art code does not call simulation mutators. A gameplay effect that depends on light or visibility must first be modeled as explicit simulation data and tested headlessly.
+
+Current procedural `Model` meshes bake each static model into one vertex-colored draw call, and identical block types share geometry. `blocks.js` still clones one mesh and material per installed part, so draw submissions grow linearly with part count. Measured ship-only baselines are:
+
+| Craft | Parts | Triangles | Main-pass draws | Estimated draws with one directional shadow pass |
+| --- | ---: | ---: | ---: | ---: |
+| Starter | 4 | 7,048 | 9 | 17 |
+| Skiff | 23 | 5,449 | 25 | 50 |
+| Raft | 37 | 7,993 | 39 | 78 |
+| Lookout | 46 | 9,805 | 48 | 96 |
+
+Use these provisional ship budgets until renderer profiling supplies device-specific limits:
+
+- A normal craft up to 150 parts targets at most 30,000 triangles, 24 main-pass draws and 48 ship draws including the shadow pass.
+- The Phase 14 stress craft at 500 parts targets at most 100,000 triangles, 32 main-pass draws and 64 ship draws including the shadow pass.
+- Structural blocks target an average of at most 200 triangles. Existing blocks range from 24 triangles for a panel to 316 for stairs; helm and sail are hero exceptions.
+
+Meet the draw budget by batching installed blocks into `InstancedMesh` groups keyed by geometry, material family and render mode. Store stable part IDs beside instance indices, translate raycast `instanceId` back to the part ID, and use instance matrices and colors for transform, material choice and health tint. Keep preview ghosts and genuinely unique animated modules separate. Batch opaque and faded editor views separately rather than cloning a material per part. Instancing is a renderer optimization only and must not change part IDs, blueprints, collision shapes or simulation order.
+
+## Concurrent ownership matrix
+
+| Stream | Branch | Owned paths | Excluded paths during concurrency |
+| --- | --- | --- | --- |
+| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, related tests | All other streams must treat `src/sim.js` and `src/flight.js` as read-only until merge |
+| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures and tests | `src/sim.js`; tick-stamped action extension starts after foundation commit 2 |
+| Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
+| Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
+| DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
+
+Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files.
+
+Chief Architect independently reviews the Lead Engineer's foundation and sail streams. At review time, fetch the live development and feature tips, then run:
+
+```powershell
+git diff --name-only origin/hector/autonomous-development...HEAD
+```
+
+Block the review if any changed path falls outside that stream's ownership row. Review the full merge-base diff, run the complete live-tip check, and verify each commit's stated acceptance evidence. Do not review from a fixed historical base or another agent's workspace.
+
+If a stream needs a file owned by another active stream, stop and schedule a later integration commit. Conflict resolution is not an interface-design process.
+
+## Independent-clone scheme
+
+Each agent works in its own clone and coordinates through remote feature branches. No agent shares a working directory or index with another.
+
+Start from a clean clone:
+
+```powershell
+git clone -b hector/autonomous-development https://github.com/DataDrivenAngel/most_excellent_adventure.git
+cd most_excellent_adventure
+git config core.autocrlf false
+git add --renormalize .
+git checkout -- .
+npm ci --registry https://registry.npmjs.org/
+npm run check
+git fetch origin hector/autonomous-development
+git switch -c hector/<topic> origin/hector/autonomous-development
+```
+
+Record `git rev-parse --short HEAD` with the baseline result before editing. Do not edit while checked out on `hector/autonomous-development`.
+
+Immediately before every authorized push:
+
+```powershell
+git fetch origin hector/autonomous-development
+git status --short --branch
+npm run check
+git push origin HEAD:hector/<topic>
+```
+
+Name the destination branch explicitly. Never push to `main` or directly to `hector/autonomous-development`. Once feature commits may be remote, preserve their history; merge the updated integration branch instead of rebasing published commits.
+
+## Integration order
+
+1. Keep the existing movement-only trace green while QA prepares tick-stamped action coverage against foundation commit 2.
+2. Land all five Stream A commits in order: tick and snapshot/restore; tick-stamped actions; input clamping; ship/player split; `fly` extraction and the additive force seam. Each commit preserves existing results unless its stated acceptance test requires a new result.
+3. Extend QA traces to helm, grapple and ladder actions using the same command format after commit 2; do not hold later Stream A commits for the extension.
+4. Merge Stream A and branch Milestone 1 powered-flight and Milestone 2 sailing work from the then-current remote development tip.
+5. Review the integrated `src/aero.js` contract against the force-term interface, add missing pure trim or direction tests, and integrate sail forces with the analytic flight seam.
+6. Defer Rapier. At the first dropped-part or inherited-velocity breakage item, obtain Hector's packaging and handling decisions, then run the compatibility spike without changing the playable ship.
+7. Only after spike acceptance, migrate starter contact and dynamics behind the adapter.
+
+Every stream reports branch, base commit, head commit, changed files, test evidence and known gaps. A person who did not author the stream reviews the complete merge-base diff. The designated integrator fetches the live development tip and reruns checks before merging.
