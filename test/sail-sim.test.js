@@ -75,3 +75,43 @@ test("the sail force is deterministic for a fixed wind", () => {
     sailVelocity(-6 / Math.SQRT2, 6 / Math.SQRT2),
   );
 });
+
+// Round 6 Step 1: sail trim and reef. Trim offsets the sail chord from the
+// heading; reef scales the working sail area. Defaults (trim 0, reef 1) must
+// reproduce the plain sail result; zero wind still gives zero force.
+function sailWith(windX, windZ, opts = {}) {
+  const state = createState();
+  state.ship.wind.set(windX, 0, windZ);
+  if (opts.trim !== undefined) state.ship.sailTrim = opts.trim;
+  if (opts.reef !== undefined) state.ship.reef = opts.reef;
+  toggleHelm(state);
+  for (let i = 0; i < 240; i++) step(state, { thrust: 0 });
+  return { x: state.ship.vel.x, z: state.ship.vel.z };
+}
+
+test("sail defaults (trim 0, reef 1) reproduce the plain sail result", () => {
+  const plain = sailWith(-6 / Math.SQRT2, 6 / Math.SQRT2);
+  const explicit = sailWith(-6 / Math.SQRT2, 6 / Math.SQRT2, { trim: 0, reef: 1 });
+  assert.deepEqual(explicit, plain);
+});
+
+test("trimming the sail changes the resulting velocity", () => {
+  const base = sailWith(-6 / Math.SQRT2, 6 / Math.SQRT2);
+  const trimmed = sailWith(-6 / Math.SQRT2, 6 / Math.SQRT2, { trim: 0.5 });
+  // A different sheet angle gives a measurably different drive.
+  assert.ok(Math.abs(trimmed.x - base.x) > 0.05);
+});
+
+test("reefing reduces the drive without reversing it", () => {
+  const full = sailWith(6, 0, { reef: 1 }).x; // dead run, pure drive
+  const half = sailWith(6, 0, { reef: 0.5 }).x;
+  const storm = sailWith(6, 0, { reef: 0.2 }).x;
+  assert.ok(full > half && half > storm); // less sail -> less drive
+  assert.ok(storm > 0); // still some drive, not reversed
+});
+
+test("reefing to a sliver still leaves zero wind force-free", () => {
+  const v = sailWith(0, 0, { reef: 0.2, trim: 0.5 });
+  assert.equal(v.x, 0);
+  assert.equal(v.z, 0);
+});
