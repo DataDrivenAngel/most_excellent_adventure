@@ -18,17 +18,17 @@ Line endings: `.gitattributes` on the development branch forces LF. On Windows w
 reports every file. Set `core.autocrlf false` before the first checkout. If a tree is already
 CRLF, set the option and re-clone. Do not discard a tree that has uncommitted work.
 
-Play locally with `python3 -m http.server 4173` and open http://localhost:4173/. No build step.
+Play locally with `python3 -m http.server 4173 --bind 127.0.0.1` and open http://localhost:4173/. No build step.
 
 ## CI
 
 `.github/workflows/check.yml` runs on every push and pull request: `npm ci`, `npm run check`, then
 confirms `index.html` exists and that `vendor/three.*.min.js` match the files in the installed
-`three` package. A newer run on the same ref cancels the older one. The job times out at 10 minutes.
+`three` package. A newer run cancels the older one on pull requests only, so every push to a branch such as the dev branch or `main` finishes its check. The checkout does not persist credentials. The job times out at 10 minutes.
 
 Supply chain: `.npmrc` pins the registry to `https://registry.npmjs.org/`, so `npm install` on a
 machine with an internal registry configured cannot write private URLs into `package-lock.json`.
-CI fails if any `resolved` URL in the lockfile is not on registry.npmjs.org. The two GitHub Actions
+Before `npm ci`, CI fails if any `resolved` URL in the lockfile does not start with `https://registry.npmjs.org/`. The two GitHub Actions
 are pinned to commit SHAs (checkout v4.3.1, setup-node v4.4.0). To update one, look up the new tag's
 commit with `git ls-remote https://github.com/actions/<name> "refs/tags/<tag>"` and change the SHA
 and the version comment together. Run `npm install <pkg>` only after checking `git diff package-lock.json`.
@@ -46,7 +46,9 @@ Work happens on branches cut from `hector/autonomous-development`; nothing here 
 1. Identify the offending commit or merge: `git log --oneline main`.
 2. Revert it with a new commit. Use `git revert <sha>`, or `git revert -m 1 <sha>` for a merge commit.
    Never force-push `main`.
-3. Run `npm ci && npm run check` on the revert. Open and merge it like any other change.
+3. Run `npm ci && npm run check` on the revert branch and open a pull request. Agents prepare the
+   revert and open the pull request only. Hector or Will merges it into `main`, per `docs/git-flow.md`.
+   Reverting a merge commit means that branch cannot be merged again until someone reverts the revert.
 4. After Pages redeploys (usually within a few minutes), open
    https://datadrivenangel.github.io/most_excellent_adventure/ in a private window, hard reload,
    and smoke test: walk, jump, grapple, take the helm, open Shipyard, press R.
