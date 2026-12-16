@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { collide } from "../src/contact.js";
+import { bare, catalog, cell, massOf, materials, piece } from "../src/hull.js";
 import { damage, starter, stats } from "../src/parts.js";
 import { createState, step, toggleHelm } from "../src/sim.js";
 
@@ -57,4 +58,39 @@ test("gentle docking is safe and disabled engines provide no thrust", () => {
   assert.ok(stats(parts).drag > stats(starter()).drag);
   assert.ok(stats(parts).turn < stats(starter()).turn);
   assert.deepEqual(createState().ship.parts, starter());
+});
+
+test("a part's material scales its mass by the material factor, wood unchanged", () => {
+  const wood = piece("panel", 0, 1, 0, 1);
+  const metal = { ...wood, material: "metal" };
+  assert.equal(massOf(wood), catalog.panel.mass);
+  assert.equal(massOf(metal), catalog.panel.mass * materials.metal.factor);
+  assert.ok(massOf(metal) > massOf(wood));
+
+  // The same socket on a hull weighs more with a metal panel than a wood one.
+  const panelMass = (material) => {
+    const parts = bare();
+    const p = piece("panel", 0, 1, 0, 1);
+    if (material) p.material = material;
+    parts[cell(0, 1)] = p;
+    return stats(parts).mass;
+  };
+  assert.ok(panelMass("metal") > panelMass());
+  assert.equal(panelMass("metal") - panelMass(), catalog.panel.mass * (materials.metal.factor - 1));
+});
+
+test("a tougher material loses less health from the same impact, wood unchanged", () => {
+  const parts = {
+    wood: { type: "panel", health: 100 },
+    metal: { type: "panel", health: 100, material: "metal" },
+  };
+  damage(parts, { part: "wood", speed: 9 });
+  damage(parts, { part: "metal", speed: 9 });
+  // Wood keeps the original loss of round((9 - 3) * 12) = 72.
+  assert.equal(parts.wood.health, 28);
+  // Metal divides the loss by its durability: round(72 / 2.5) = 29.
+  assert.equal(parts.metal.health, 71);
+  assert.ok(parts.metal.health > parts.wood.health);
+  // The fixed starter is untouched by the material model.
+  assert.equal(stats(starter()).mass, 1000);
 });

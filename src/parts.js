@@ -1,4 +1,4 @@
-import { catalog, custom, engines, moduleOf, pieces } from "./hull.js";
+import { catalog, custom, engines, massOf, materialOf, moduleOf, pieces } from "./hull.js";
 export { engines };
 
 // Heights are relative to the main deck. Access pieces span both levels.
@@ -33,7 +33,7 @@ export function stats(parts) {
   let mass = 800 + pods;
   let moment = -0.32 * pods;
   for (const [, p] of pieces(parts)) {
-    const kg = catalog[p.type].mass;
+    const kg = massOf(p);
     mass += kg;
     moment += kg * massHeight(p);
   }
@@ -54,7 +54,8 @@ export function stats(parts) {
 export function damage(parts, { part, speed }) {
   const struck = parts[part];
   if (speed <= 3 || struck.type === "empty") return;
-  struck.health = Math.max(0, struck.health - Math.round((speed - 3) * 12));
+  const loss = Math.round(((speed - 3) * 12) / materialOf(struck).durability);
+  struck.health = Math.max(0, struck.health - loss);
 }
 
 // Use moments about the assembled center. A wide frame resists yaw.
@@ -66,7 +67,7 @@ function hullStats(parts) {
     moment = 0,
     wear = 0;
   for (const [, p] of blocks) {
-    const kg = catalog[p.type].mass;
+    const kg = massOf(p);
     mass += kg;
     moment += kg * massHeight(p);
     x += p.x * kg;
@@ -81,7 +82,7 @@ function hullStats(parts) {
   for (const [, p] of blocks) {
     const dx = p.x - x,
       dz = p.z - z;
-    inertia += catalog[p.type].mass * (dx * dx + dz * dz + 1 / 6);
+    inertia += massOf(p) * (dx * dx + dz * dz + 1 / 6);
     const thrust = ((engines[p.type]?.thrust ?? 0) * p.health) / 100;
     force += thrust;
     torque += thrust * dz;

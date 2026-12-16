@@ -29,6 +29,15 @@ for (const [type, engine] of Object.entries(engines)) {
       system: true,
     };
 }
+// Materials scale a part's catalog mass and how well it resists impact damage.
+// Wood is the default (factor and durability 1), so a part with no `material`
+// field weighs and wears exactly as before; metal is heavier and tougher.
+export const materials = {
+  wood: { name: "Wood", factor: 1, durability: 1 },
+  metal: { name: "Metal", factor: 2.5, durability: 2.5 },
+};
+export const materialOf = (p) => materials[p.material] ?? materials.wood;
+export const massOf = (p) => catalog[p.type].mass * materialOf(p).factor;
 export const directions = [
   [1, 0],
   [0, 1],
