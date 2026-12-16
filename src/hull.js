@@ -18,6 +18,10 @@ export const catalog = {
   ladder: { name: "Ladder", symbol: "H", mass: 12, upper: true, edge: true, access: true },
   hatch: { name: "Open hatch", symbol: "□", mass: 10, upper: true, edge: true },
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
+  // A placed crate may carry a `contents` array of { item, qty }; its catalog
+  // mass is the empty tare (cargo.ITEMS.crate_empty_tare) and parts.stats adds
+  // the contents mass on top. shortcut: not yet surfaced in the builder UI.
+  crate: { name: "Cargo crate", mass: 12, symbol: "▣", edge: true },
 };
 for (const [type, engine] of Object.entries(engines)) {
   if (type !== "empty")
