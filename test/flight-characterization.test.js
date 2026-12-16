@@ -128,6 +128,9 @@ test("a damaged port engine pulls the starter off course, then reverses", () => 
 });
 
 test("a finned raft in a quartering breeze turns with airflow-scaled rudder", () => {
+  // Detects changes to fin damping and to rudder authority. Note that with the
+  // current constants one fin already sheds 1.1/s, above the 0.85/s FIN_MAX cap,
+  // so damping is always FIN_MAX and FIN_DAMP has no effect at any fin count.
   const state = fly(
     (s) => {
       const parts = example(true);
