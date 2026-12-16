@@ -238,9 +238,13 @@ function passengerContact(ship, player, from, to, walking) {
 // Apply this tick's validated commands before any movement, through the same
 // rules as the offline wrappers. A command whose rules are not met does nothing.
 function perform(state, commands) {
-  for (const { type, anchor } of readCommands(commands, state.ship.parts, hooks.length)) {
-    if (type === "helm") toggleHelm(state);
-    else if (type === "grapple") attach(state, anchor);
+  for (const { type, anchor, active } of readCommands(commands, state.ship.parts, hooks.length)) {
+    if (type === "helm") {
+      if (active !== state.piloting) toggleHelm(state);
+    } else if (type === "moor") {
+      if (active && !state.ship.moored) moor(state);
+      else if (!active && state.ship.moored) unmoor(state);
+    } else if (type === "grapple") attach(state, anchor);
     else if (type === "release") state.player.rope = null;
     else if (type === "climb") climbLadder(state);
   }

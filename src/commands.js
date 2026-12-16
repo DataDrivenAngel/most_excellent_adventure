@@ -1,22 +1,33 @@
-// Tick-stamped action commands. A command is plain data, so a replay trace or a
-// server can supply it without importing browser code:
+// Tick-stamped action commands. A command is plain internal data, so a replay
+// trace or a server can supply it without importing browser code:
 //
-//   { type: "helm" }                 toggle the helm
-//   { type: "grapple", anchor }      attach or switch the line
+//   { type: "helm", active }         take (true) or leave (false) the helm
+//   { type: "moor", active }         moor at (true) or cast off from (false) a dock
+//   { type: "grapple", anchor }      attach the line, or switch it to a new anchor
 //   { type: "release" }              let go of the line
 //   { type: "climb" }                start climbing a nearby ladder
 //
-// `anchor` is a hook number, { fixed: [x, y, z] } or { local: [x, y, z], part },
-// the same encoding snapshots use. The step that advances `state.tick` from t to
-// t + 1 applies the commands stamped t, before any movement, in list order. At
-// most one command of each type is considered per tick: the first claims the
-// type's slot, even if it is unusable, and later ones are ignored.
-// Malformed or unknown commands are ignored rather than thrown, so bad data
-// cannot stop a tick loop. This module validates; `sim.js` applies.
+// helm and moor state the desired result rather than toggling, so delivering
+// the same command twice never inverts state. `anchor` is a resolved internal
+// anchor: a hook number, { fixed: [x, y, z] } or { local: [x, y, z], part }, the
+// same encoding snapshots use. These are not network messages: a future server
+// turns a client's target ID and aim into an anchor against its own geometry
+// before building a command, and never forwards a client-supplied point.
+//
+// The step that advances `state.tick` from t to t + 1 applies the commands
+// stamped t, before any movement, in list order. At most one command of each
+// type is considered per tick: the first claims the type's slot, even if it is
+// unusable, and later ones are ignored. grapple and release in the same tick
+// contradict each other, so both are dropped; grapple alone already switches a
+// held line. Malformed or unknown commands are ignored rather than thrown, so
+// bad data cannot stop a tick loop. This module validates; `sim.js` applies.
+// `install` is not a command yet: a part map carries runtime health, and its
+// replay-safe form belongs to the Phase 9 build-command design.
 
 import { Vector3 } from "../vendor/three.core.min.js";
 
-export const COMMAND_TYPES = ["helm", "grapple", "release", "climb"];
+export const COMMAND_TYPES = ["helm", "moor", "grapple", "release", "climb"];
+const DESIRED = new Set(["helm", "moor"]);
 
 const axis = (value) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
 
@@ -69,8 +80,9 @@ export function readAnchor(data, parts, hookCount) {
   return { local, part: data.part };
 }
 
-// Validate one tick's commands. Returns [{ type, anchor? }] in list order, with
-// only the first command of each type considered and unusable entries removed.
+// Validate one tick's commands. Returns [{ type, anchor?, active? }] in list
+// order, with only the first command of each type considered, unusable entries
+// removed and a contradictory grapple and release both dropped.
 export function readCommands(list, parts, hookCount) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -81,9 +93,14 @@ export function readCommands(list, parts, hookCount) {
     // The first command of a type claims that type's slot for the tick, even if
     // its fields turn out to be unusable.
     seen.add(type);
-    const anchor = type === "grapple" ? readAnchor(command.anchor, parts, hookCount) : undefined;
-    if (anchor === null) continue;
-    accepted.push(anchor === undefined ? { type } : { type, anchor });
+    if (DESIRED.has(type)) {
+      if (typeof command.active === "boolean") accepted.push({ type, active: command.active });
+    } else if (type === "grapple") {
+      const anchor = readAnchor(command.anchor, parts, hookCount);
+      if (anchor !== null) accepted.push({ type, anchor });
+    } else accepted.push({ type });
   }
+  if (seen.has("grapple") && seen.has("release"))
+    return accepted.filter(({ type }) => type !== "grapple" && type !== "release");
   return accepted;
 }

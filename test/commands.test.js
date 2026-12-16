@@ -2,8 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readCommands } from "../src/commands.js";
 import { lookout } from "../src/hull.js";
-import { attach, climbLadder, createState, install, step, toggleHelm } from "../src/sim.js";
+import {
+  attach,
+  climbLadder,
+  createState,
+  install,
+  moor,
+  step,
+  toggleHelm,
+  unmoor,
+} from "../src/sim.js";
 import { restore, snapshot } from "../src/snapshot.js";
+import { docks } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 const wire = (state) => JSON.stringify(snapshot(state));
@@ -34,7 +44,10 @@ const release = (s) => {
 test("helm commands match toggleHelm: pilot a turn, leave the helm and jump", () => {
   assertSameAsWrappers({
     setup: createState,
-    actions: { 0: [[toggleHelm, { type: "helm" }]], 90: [[toggleHelm, { type: "helm" }]] },
+    actions: {
+      0: [[toggleHelm, { type: "helm", active: true }]],
+      90: [[toggleHelm, { type: "helm", active: false }]],
+    },
     input: (t) => (t < 90 ? { thrust: 1, steer: 1, lift: 1 } : { jump: t === 120 }),
     ticks: 400,
   });
@@ -96,20 +109,85 @@ test("climb commands match climbLadder on a moving ship", () => {
   });
 });
 
-test("commands in one tick apply in order, once per type", () => {
-  const swap = createState();
-  step(swap, {}, [{ type: "grapple", anchor: 0 }]);
-  step(swap, {}, [{ type: "release" }, { type: "grapple", anchor: 1 }]);
-  assert.equal(swap.player.rope?.index, 1);
+test("commands in one tick apply in list order", () => {
+  // At a ladder on deck: climbing first leaves the deck, so the helm refuses;
+  // taking the helm first means no ladder is in reach.
+  const atLadder = () => {
+    const s = createState();
+    install(s, lookout(), true);
+    s.player.pos.set(2, 0, 1);
+    return s;
+  };
+  const climbFirst = atLadder();
+  step(climbFirst, {}, [{ type: "climb" }, { type: "helm", active: true }]);
+  assert.ok(climbFirst.player.climb && !climbFirst.piloting);
+  const helmFirst = atLadder();
+  step(helmFirst, {}, [{ type: "helm", active: true }, { type: "climb" }]);
+  assert.ok(helmFirst.piloting && !helmFirst.player.climb);
+});
 
-  const drop = createState();
-  step(drop, {}, [{ type: "grapple", anchor: 0 }]);
-  step(drop, {}, [{ type: "grapple", anchor: 1 }, { type: "release" }]);
-  assert.equal(drop.player.rope, null);
+test("helm commands are idempotent across duplicates and repeated ticks", () => {
+  const s = createState();
+  step(s, {}, [
+    { type: "helm", active: true },
+    { type: "helm", active: true },
+  ]);
+  assert.equal(s.piloting, true);
+  for (let i = 0; i < 5; i++) step(s, {}, [{ type: "helm", active: true }]);
+  assert.equal(s.piloting, true);
+  step(s, {}, [{ type: "helm", active: false }]);
+  step(s, {}, [{ type: "helm", active: false }]);
+  assert.equal(s.piloting, false);
+});
 
-  const twice = createState();
-  step(twice, {}, [{ type: "helm" }, { type: "helm" }]);
-  assert.equal(twice.piloting, true);
+test("grapple and release in one tick contradict, so both are dropped", () => {
+  for (const pair of [
+    [{ type: "release" }, { type: "grapple", anchor: 1 }],
+    [{ type: "grapple", anchor: 1 }, { type: "release" }],
+  ]) {
+    const reference = createState();
+    step(reference, {}, [{ type: "grapple", anchor: 0 }]);
+    step(reference);
+    const s = createState();
+    step(s, {}, [{ type: "grapple", anchor: 0 }]);
+    step(s, {}, pair);
+    assert.equal(s.player.rope?.index, 0);
+    assert.equal(wire(s), wire(reference));
+  }
+  const free = createState();
+  step(free, {}, [{ type: "release" }, { type: "grapple", anchor: 0 }]);
+  assert.equal(free.player.rope, null);
+});
+
+test("a grapple alone switches a held line", () => {
+  const s = createState();
+  step(s, {}, [{ type: "grapple", anchor: 0 }]);
+  step(s, {}, [{ type: "grapple", anchor: 1 }]);
+  assert.equal(s.player.rope?.index, 1);
+});
+
+test("moor commands match moor and unmoor at a dock and are idempotent", () => {
+  const atDock = () => {
+    const s = createState();
+    s.ship.pos.set(docks[0].x, docks[0].y, docks[0].z);
+    s.ship.wind.set(6, 0, 0);
+    return s;
+  };
+  assertSameAsWrappers({
+    setup: atDock,
+    actions: {
+      0: [[moor, { type: "moor", active: true }]],
+      1: [[() => {}, { type: "moor", active: true }]],
+      120: [[unmoor, { type: "moor", active: false }]],
+      121: [[() => {}, { type: "moor", active: false }]],
+    },
+    input: () => ({}),
+    ticks: 200,
+  });
+  const far = createState();
+  far.ship.pos.set(80, 0, 80);
+  step(far, {}, [{ type: "moor", active: true }]);
+  assert.equal(far.ship.moored, null); // too far from any dock
 });
 
 test("the first command of a type claims its slot even when it is unusable", () => {
@@ -136,7 +214,7 @@ test("commands whose rules are not met do nothing", () => {
   const s = createState();
   s.player.grounded = false;
   step(reference);
-  step(s, {}, [{ type: "helm" }, { type: "climb" }]);
+  step(s, {}, [{ type: "helm", active: true }, { type: "climb" }]);
   assert.equal(wire(s), wire(reference)); // no helm while airborne, no ladder nearby
   const far = createState();
   step(far, {}, [{ type: "grapple", anchor: { fixed: [0, 0, 80] } }]);
@@ -151,6 +229,9 @@ test("malformed commands are ignored without throwing", () => {
     {},
     { type: "constructor" },
     { type: "__proto__" },
+    { type: "helm" },
+    { type: "helm", active: "true" },
+    { type: "moor", active: 1 },
     { type: "teleport", to: [0, 99, 0] },
     { type: "grapple" },
     { type: "grapple", anchor: 2 },
@@ -186,8 +267,8 @@ test("commands are read-only: frozen lists replay the same and are never changed
   };
   const stream = [
     [{ type: "grapple", anchor: { fixed: [1, 4, 6] } }],
-    [{ type: "release" }, { type: "grapple", anchor: { local: [0, 3, 0], part: "mast" } }],
-    [{ type: "release" }, { type: "helm" }],
+    [{ type: "grapple", anchor: { local: [0, 3, 0], part: "mast" } }],
+    [{ type: "release" }, { type: "helm", active: true }],
   ];
   const frozen = deepFreeze(structuredClone(stream));
   const before = JSON.stringify(frozen);
@@ -205,7 +286,6 @@ test("commands are read-only: frozen lists replay the same and are never changed
 test("a snapshot at tick N replays with the commands stamped N and later", () => {
   const stream = [
     { tick: 10, type: "grapple", anchor: 0 },
-    { tick: 60, type: "release" },
     { tick: 60, type: "grapple", anchor: 1 },
     { tick: 140, type: "release" },
   ];
