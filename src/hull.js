@@ -18,6 +18,10 @@ export const catalog = {
   ladder: { name: "Ladder", symbol: "H", mass: 12, upper: true, edge: true, access: true },
   hatch: { name: "Open hatch", symbol: "□", mass: 10, upper: true, edge: true },
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
+  // A placed crate may carry a `contents` array of { item, qty }; its catalog
+  // mass is the empty tare (cargo.ITEMS.crate_empty_tare) and parts.stats adds
+  // the contents mass on top. shortcut: not yet surfaced in the builder UI.
+  crate: { name: "Cargo crate", mass: 12, symbol: "▣", edge: true },
 };
 for (const [type, engine] of Object.entries(engines)) {
   if (type !== "empty")
@@ -29,6 +33,12 @@ for (const [type, engine] of Object.entries(engines)) {
       system: true,
     };
 }
+// Lift pods give upward force (keys match lift.js LIFT); sim.fly compares the
+// installed capacity to the ship's weight to decide rise or descent. Placed on
+// the deck like an engine pod. shortcut: no builder UI or placement cap for them
+// yet (TRINITY's slice / a follow-up); multiple pods stack their capacity.
+catalog.lift = { name: "Lift pod", symbol: "⇑", mass: 120, edge: true };
+catalog.liftLight = { name: "Light lift pod", symbol: "⇞", mass: 70, edge: true };
 // Materials scale a part's catalog mass and how well it resists impact damage.
 // Wood is the default (factor and durability 1), so a part with no `material`
 // field weighs and wears exactly as before; metal is heavier and tougher.
