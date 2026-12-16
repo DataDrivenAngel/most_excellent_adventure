@@ -1,26 +1,19 @@
-import { angleOfAttack, apparentSpeed, apparentWind, sailDrag, sailLift } from "./aero.js";
 import { along, custom, deckHeight, incline, inSupport, moduleOf, supported } from "./hull.js";
-import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
-import { damage, starter, stats } from "./parts.js";
+import { damage, starter } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { readCommands, readInput } from "./commands.js";
 import { collide } from "./contact.js";
+import { DT, fly } from "./flight.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
-export const DT = 1 / 60;
+export { DT };
 const bow = new Vector3(1, 0, 0);
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
 const HEAD = 1.95;
-// Effective sail area in m^2 for the aero force model.
-const SAIL_AREA = 12;
-// Fraction of the cross-track (sideways) sail force that reaches the hull as
-// leeway; the keel resists the rest. shortcut: constant, not a function of hull
-// shape or speed - refine when the hull models lateral resistance.
-const SAIL_LEEWAY = 0.35;
 // Mooring limits: the ship must be this slow (m/s) and this close in altitude
 // (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
 const MOOR_MAX_SPEED = 2;
@@ -191,102 +184,6 @@ export function constrain(player, point, velocity) {
   player.pos.addScaledVector(axis, player.rope.length - length);
   const outward = player.vel.clone().sub(velocity).dot(axis);
   player.vel.addScaledVector(axis, -Math.max(0, outward));
-}
-
-// True when the ship carries a mast or sail to drive. The fixed starter rig is
-// the "mast" part; a custom hull raises a "sail" module.
-function hasMast(parts) {
-  return parts.mast?.type === "mast" || moduleOf(parts, "sail") !== undefined;
-}
-
-// Installed lift pods as { type, health }, read from the ship's parts. An empty
-// list means no pods fitted, and fly keeps the original hover behaviour.
-function liftPods(parts) {
-  const pods = [];
-  for (const p of Object.values(parts)) {
-    if (LIFT[p.type] !== undefined) pods.push({ type: p.type, health: p.health });
-  }
-  return pods;
-}
-
-function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
-  if (ship.moored) {
-    // Moored to a dock: hold the berth, cancelling wind and gravity drift.
-    // shortcut: a hard hold (snaps velocity to zero and re-seats the berth);
-    // a sprung mooring line that lets the hull swing is a follow-up.
-    ship.vel.setScalar(0);
-    ship.pos.set(ship.moored.x, ship.moored.y, ship.moored.z);
-    ship.turn = 0;
-    return;
-  }
-  const handling = stats(ship.parts);
-  ship.drive += (thrust - ship.drive) * DT * 2.8;
-  ship.spin += (4 + ship.drive * 24) * DT;
-  ship.turn += (-steer * handling.turn + handling.bias * ship.drive - ship.turn) * 3 * DT;
-  ship.yaw += ship.turn * DT;
-  const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
-  ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * DT);
-  const tilt = -ship.turn * (0.055 + Math.min(0.12, Math.abs(ship.vel.dot(forward)) * 0.018));
-  // High loads reduce the righting moment. Keep enough restoring force for
-  // even a fully covered upper deck to recover when the pilot lets go.
-  const stability = 1 - Math.min(0.44, Math.max(0, handling.height) * 0.52);
-  ship.rollRate += (16 * (tilt - stability * ship.bank) - 5.6 * stability * ship.rollRate) * DT;
-  ship.bank += ship.rollRate * DT;
-  ship.vel.x *= 1 - DT * handling.drag;
-  ship.vel.z *= 1 - DT * handling.drag;
-  // Sail force: a set wind and a raised mast drive the hull. Zero wind
-  // contributes nothing (early skip), so engine-only trials stay byte-for-byte
-  // unchanged. Drag drives a dead run (downwind), lift drives a reach; the
-  // along-heading part is forward drive and the cross part is leeway.
-  const wind = ship.wind;
-  if ((wind.x || wind.z) && hasMast(ship.parts)) {
-    const apparent = apparentWind(wind, { x: ship.vel.x, z: ship.vel.z });
-    const speed = apparentSpeed(apparent);
-    if (speed > 1e-9) {
-      // Trim offsets the sail's chord from the hull heading; reef scales the
-      // working area. Defaults (0, 1) leave the force exactly as before.
-      const trim = ship.sailTrim ?? 0;
-      const area = SAIL_AREA * (ship.reef ?? 1);
-      const aoa = angleOfAttack(apparent, -ship.yaw + trim);
-      const liftN = sailLift(speed, aoa, area);
-      const dragN = sailDrag(speed, aoa, area);
-      const dirx = apparent.x / speed;
-      const dirz = apparent.z / speed;
-      // Drag acts downwind; lift 90 degrees from it. Combine into one force.
-      const fx = dragN * dirx - liftN * dirz;
-      const fz = dragN * dirz + liftN * dirx;
-      // Split into drive (along the heading) and leeway (across it). Drive is
-      // applied in full; only SAIL_LEEWAY of the cross force reaches the hull.
-      const crossx = -forward.z; // starboard unit in the x-z plane
-      const crossz = forward.x;
-      const along = fx * forward.x + fz * forward.z;
-      const cross = fx * crossx + fz * crossz;
-      const ax = along * forward.x + SAIL_LEEWAY * cross * crossx;
-      const az = along * forward.z + SAIL_LEEWAY * cross * crossz;
-      ship.vel.x += (ax / handling.mass) * DT;
-      ship.vel.z += (az / handling.mass) * DT;
-    }
-  }
-  const pods = liftPods(ship.parts);
-  if (pods.length === 0) {
-    // No lift pods fitted: original hover/altitude behaviour, unchanged.
-    ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-  } else {
-    const capacity = liftCapacity(pods);
-    const weight = loadWeight(handling.mass);
-    if (withinLiftLimit(capacity, weight)) {
-      // Enough lift to answer the pilot: climb, hold or descend on command.
-      ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-    } else {
-      // Overloaded: the lift deficit forces a descent the pilot cannot arrest,
-      // and a bigger shortfall sinks faster. remainingLift is negative here.
-      const deficit = -remainingLift(capacity, weight) / weight; // fraction in (0, 1]
-      ship.altitude = Math.max(-12, ship.altitude - deficit * handling.climb * DT);
-    }
-  }
-  const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
-  ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
-  ship.pos.addScaledVector(ship.vel, DT);
 }
 
 function station(ship, helm) {
