@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "biome check src test && npm test"
+    "check": "biome check src test && npm test",
+    "bench": "node bench/sim-bench.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

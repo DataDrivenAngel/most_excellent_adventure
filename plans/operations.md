@@ -1,0 +1,67 @@
+# Operations: setup, CI, release, rollback, benchmarks
+
+## Reproducible setup
+
+Requirements: Git, Node 22 or newer (CI uses 22; 24 also works), npm 10 or newer.
+
+```bash
+git clone https://github.com/DataDrivenAngel/most_excellent_adventure.git
+cd most_excellent_adventure
+git checkout hector/autonomous-development   # development base; main is behind it
+git config core.autocrlf false                # required on Windows, see below
+npm ci
+npm run check                                 # Biome + node --test, expect all green
+```
+
+Line endings: `.gitattributes` on the development branch forces LF. On Windows with
+`core.autocrlf=true`, a checkout made before `.gitattributes` exists contains CRLF files and Biome
+reports every file. Set `core.autocrlf false` before the first checkout. If a tree is already
+CRLF, set the option and re-clone. Do not discard a tree that has uncommitted work.
+
+Play locally with `python3 -m http.server 4173` and open http://localhost:4173/. No build step.
+
+## CI
+
+`.github/workflows/check.yml` runs on every push and pull request: `npm ci`, `npm run check`, then
+confirms `index.html` exists and that `vendor/three.*.min.js` match the files in the installed
+`three` package. A newer run on the same ref cancels the older one. The job times out at 10 minutes.
+
+Not covered by CI: browser rendering, touch input, and the Pages deployment itself.
+
+## Release and Pages
+
+GitHub Pages publishes the root of `main` ("deploy from a branch"). There is no deploy workflow.
+Confirm the setting under Settings > Pages in the repository. Merging to `main` is the release.
+Work happens on branches cut from `hector/autonomous-development`; nothing here pushes to `main`.
+
+## Rollback
+
+1. Identify the offending commit or merge: `git log --oneline main`.
+2. Revert it with a new commit. Use `git revert <sha>`, or `git revert -m 1 <sha>` for a merge commit.
+   Never force-push `main`.
+3. Run `npm ci && npm run check` on the revert. Open and merge it like any other change.
+4. After Pages redeploys (usually within a few minutes), open
+   https://datadrivenangel.github.io/most_excellent_adventure/ in a private window, hard reload,
+   and smoke test: walk, jump, grapple, take the helm, open Shipyard, press R.
+5. Record the incident and the reverted sha in the status log.
+
+If Pages shows a stale build, check the repository's Actions tab for the `pages-build-deployment`
+run on `main` and re-run it.
+
+## Benchmarks
+
+`npm run bench` times `step()` from `src/sim.js` over 20,000 ticks in three scenarios (`idle`,
+`walk`, `fly`) and prints mean, p50, p95, p99 and max milliseconds per tick as JSON.
+Options: `--ticks N`, `--warmup N`, `--out FILE`.
+
+`bench/baseline-win32-x64-node24.json` is the baseline recorded on commit `88895b0` (Ryzen 5 PRO
+230, Node 24.16). Compare only against reports from the same machine and Node version.
+The `fly` scenario is faster than `idle` because piloting returns early and skips player physics.
+
+Baseline summary: mean about 0.004 to 0.008 ms per tick, p99 under 0.035 ms. The sim uses well
+under 1% of a 60 Hz frame. The benchmark measures the headless sim only. Rendering cost
+(draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
+
+Run the benchmark before and after any change to `src/sim.js`, `src/contact.js` or the physics
+backend (Phase 2). A mean more than 2x the baseline on the same machine warrants investigation.
+Run each comparison three times, since the first run after a build includes JIT noise.
