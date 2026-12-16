@@ -1,5 +1,14 @@
 import { angleOfAttack, apparentSpeed, apparentWind, sailDrag, sailLift } from "./aero.js";
-import { along, custom, deckHeight, incline, inSupport, moduleOf, supported } from "./hull.js";
+import {
+  along,
+  custom,
+  deckHeight,
+  directions,
+  incline,
+  inSupport,
+  moduleOf,
+  supported,
+} from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
@@ -24,6 +33,8 @@ const SAIL_LEEWAY = 0.35;
 // (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
 const MOOR_MAX_SPEED = 2;
 const MOOR_MAX_RISE = 4;
+// How far above the feet (m) a deck ledge may be and still be grabbed.
+const LEDGE_REACH = 1.7;
 
 // Try to moor to the nearest dock. Succeeds only when a dock is within its
 // radius horizontally, close enough in altitude, and the ship is slow; then the
@@ -133,7 +144,63 @@ export function climbLadder(state) {
   player.run.setScalar(0);
 }
 
+// A walkable deck ledge an airborne character can grab and pull up onto, or
+// undefined. Mirrors nearbyLadder but for an edge: the character must be off
+// the deck, with a supported surface just above the feet and within reach to
+// one side that they are not already standing over.
+// shortcut: probes the four cardinal directions at a few reaches, not a full
+// edge trace; enough for the hull grid.
+export function nearbyLedge(state) {
+  const { player, ship } = state;
+  if (player.grounded || player.onIsland || state.piloting || player.rope || player.climb) return;
+  const parts = ship.parts;
+  const feet = deckLocal(ship, player.pos);
+  for (const h of [2, 0]) {
+    const rise = h - feet.y;
+    if (rise < -0.05 || rise > LEDGE_REACH) continue; // surface must be above, within reach
+    if (supported(parts, feet.x, feet.z, h)) continue; // already over the deck here
+    for (const [dx, dz] of directions) {
+      for (const d of [0.6, 1.0, 1.4]) {
+        if (supported(parts, feet.x + dx * d, feet.z + dz * d, h))
+          return { landing: new Vector3(feet.x + dx * d, h, feet.z + dz * d), from: feet };
+      }
+    }
+  }
+}
+
+// Start a ledge climb when one is in reach. Opt-in, like climbLadder.
+export function grabLedge(state) {
+  const ledge = nearbyLedge(state);
+  if (!ledge) return;
+  state.player.climb = { ledge: true, ...ledge, progress: 0 };
+  state.player.grounded = false;
+  state.player.run.setScalar(0);
+}
+
+// Pull up over a deck ledge: rise to the surface height first (the grab), then
+// slide inboard onto the landing cell. Mirrors the ladder climb's feel.
+function ledgeStep(ship, player) {
+  const { landing, from } = player.climb;
+  const t = Math.min(1, player.climb.progress + DT / 0.7); // ~0.7 s pull-up
+  player.climb.progress = t;
+  const riseT = Math.min(1, t * 1.6); // vertical leads
+  const slideT = Math.max(0, (t - 0.35) / 0.65); // inboard slide lags
+  const point = new Vector3(
+    from.x + (landing.x - from.x) * slideT,
+    from.y + (landing.y - from.y) * riseT,
+    from.z + (landing.z - from.z) * slideT,
+  );
+  player.pos.copy(deckWorld(ship, point));
+  player.vel.copy(velocityAt(ship, player.pos));
+  if (t === 1) {
+    player.climb = null;
+    player.grounded = true;
+    player.airJump = true;
+  }
+}
+
 function climbStep(ship, player) {
+  if (player.climb.ledge) return ledgeStep(ship, player);
   const { p, high, from, down } = player.climb;
   const t = Math.min(1, player.climb.progress + DT / 1.05);
   player.climb.progress = t;

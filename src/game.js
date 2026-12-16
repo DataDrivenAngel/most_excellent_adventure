@@ -12,9 +12,11 @@ import {
   climbLadder,
   createState,
   DT,
+  grabLedge,
   hooks,
   moor,
   nearbyLadder,
+  nearbyLedge,
   step,
   toggleHelm,
   unmoor,
@@ -171,7 +173,12 @@ function press(code) {
     if (state.ship.moored) unmoor(state);
     else moor(state);
   }
-  if (code === "KeyC") return climbLadder(state);
+  if (code === "KeyC") {
+    // Climb a ladder if one is in reach; otherwise try to pull up over a deck ledge.
+    climbLadder(state);
+    if (!state.player.climb) grabLedge(state);
+    return;
+  }
   if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) {
     if (state.player.rope) {
@@ -291,17 +298,20 @@ function render() {
   );
 
   const ladder = nearbyLadder(state);
-  $("climbLadder").hidden = !ladder;
+  const ledge = ladder ? null : nearbyLedge(state);
+  $("climbLadder").hidden = !ladder && !ledge;
   const climbKey = touchScreen.matches ? "" : "C · ";
   const guide = ladder
     ? ladder.down
       ? `${climbKey}Climb down`
       : `${climbKey}Climb up`
-    : ship.impact
-      ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
-      : p.onIsland
-        ? inscriptionAt(p.pos)
-        : null;
+    : ledge
+      ? `${climbKey}Climb up`
+      : ship.impact
+        ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+        : p.onIsland
+          ? inscriptionAt(p.pos)
+          : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
   wind(state, paused);
