@@ -32,6 +32,7 @@ Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physi
 
 ## Project docs
 
+- [Playtest guide](PLAYTEST.md) — an ordered run through everything the ship can do.
 - [Vision](docs/vision.md) — what we are building and what done looks like.
 - [Architecture](docs/architecture.md) — the module map and the simulation/render split.
 - [Development boundaries](docs/boundaries.md) — data contracts, concurrent ownership and the independent-clone scheme.

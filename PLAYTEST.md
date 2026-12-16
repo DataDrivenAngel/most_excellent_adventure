@@ -1,0 +1,154 @@
+# Playtest guide
+
+A short, ordered run through everything the ship can now do. It is written for
+Hector to judge the feel by playing, not to prove the code compiles. Work down
+the list in order: each step builds on the one before.
+
+The controls below are the real keys from `src/game.js`. A feature is done when
+it is fun here, not when its tests pass.
+
+## Start
+
+Serve the repository root and open it in a WebGL 2 browser:
+
+```
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Open http://localhost:4173/. You begin standing on the deck of the starter ship.
+
+## Controls at a glance
+
+| Key | On foot | At the helm |
+|---|---|---|
+| W A S D | Move | Thrust forward/reverse, steer |
+| Space | Jump (press again in the air for one more) | Climb |
+| Q / E | Reel in / pay out the rope | Descend (Q) |
+| E | Take the helm (on deck, untethered) | Leave the helm |
+| F | Grapple, or release the rope | — |
+| C | Climb a ladder or pull up a deck ledge | — |
+| G | — | Moor / cast off at a dock |
+| `[` / `]` | — | Sail trim down / up |
+| T | — | Reef: full -> half -> storm -> full |
+| `-` / `=` | — | Hold altitude down / up 5 m |
+| V | Switch third / first person | — |
+| B | Open the Shipyard (build and refit) | Open the Shipyard |
+| R | Reset the scene | Reset the scene |
+| M | Mute / restore wind noise | Mute / restore wind noise |
+| Escape | Pause / release the cursor | Pause |
+
+Mouse: drag to orbit. Click the scene for free mouse look, then click again to
+toggle the grapple. On a touchscreen, use the left stick to move and the buttons
+on the right.
+
+## 1. Move and traverse
+
+- **W A S D** to walk the deck, **Space** to jump. Press **Space** again at the
+  top of a jump for a second jump. Look for: the double jump only fires once in
+  the air and resets when you land on the deck or an island.
+- Walk to the right rail and jump across to the small green-topped island. Look
+  for: landing restores the air jump.
+- **V** switches between third and first person. Look for: the camera pulls in
+  behind the character and does not clip through the hull.
+
+## 2. Grapple and swing
+
+- Aim at a ship spar or a green-topped island within 24 m. Press **F** when the
+  reticle turns ready. Look for: a cord springs taut and you swing from it.
+- **Q** reels in, **E** pays out. Steer across the rope with **W A S D** to pump
+  speed. Look for: the rope length changes and the swing builds.
+- Release with **Space** or **F**. Look for: you keep your momentum, and a
+  Space release leaves an air jump for the next press.
+
+## 3. Climb ladders and ledges
+
+- Board the two-level preset (open **B -> Presets -> Lookout** and apply, or
+  build a raised deck). Stand by a ladder and press **C**. Look for: the
+  character climbs up or down the rungs.
+- Jump up against the edge of a higher deck tile and press **C**. Look for: the
+  character grabs the lip and pulls up onto the tile (the ledge climb), distinct
+  from the ladder.
+
+## 4. Build: metal, lift pods and cargo
+
+Press **B** on deck to open the Shipyard, then the **Build** tab.
+
+- **Metal panel.** Set the material selector beside the piece picker to
+  **Metal**, choose **Sloped panel**, and tap a green **+** on the grid. Turn the
+  slope to face away from the supporting edge. Look for: the panel reads a higher
+  mass than wood, and it renders as shiny steel.
+- **Lift pods.** Choose **Lift pod** or **Light lift pod** and place it on a deck
+  edge. Look for: the remaining-lift readout changes. It reads
+  `Lift ... kN - Load ... kN - Spare ... kN`, and turns red as `Over by ... kN`
+  when the pods cannot hold the ship.
+- **Cargo crate.** Choose **Cargo crate**. A **Crate contents** panel appears;
+  set a quantity of Ore, Timber or Water, then place the crate. Look for: the
+  load in the lift readout rises as you add cargo, and a bad or blank quantity
+  snaps back to a whole number.
+
+Apply to keep the changes, Cancel to discard them.
+
+## 5. Fly: lift, descent and energy
+
+- Take the helm with **E** (stand untethered on deck first). **W / S** thrust,
+  **A / D** steer, **Space** climbs and **Q** descends. Look for: the ship answers
+  the helm; the HUD line shows speed, heading and vertical speed.
+- **Altitude trim:** press **=** to raise the hold altitude and **-** to lower it,
+  in 5 m steps. Look for: the HUD `hold` value changes and the ship settles
+  toward it hands-off.
+- **Energy:** fit a **Power store**, a **Fuel tank** and a **Generator** in the
+  Shipyard, then fly. Look for: the **Power** and **Fuel** gauges at the top left
+  appear, Power drops as you thrust, and the generator burns Fuel to recharge it.
+  With an empty store the engines go dead.
+- Overload the lift (heavy cargo, too few pods) and look for: the ship sinks and
+  the climb command cannot hold it.
+
+## 6. Sail: wind, trim, reef and leeway
+
+A steady breeze blows across the range, so the sail is live at the helm with the
+engines idle.
+
+- **Windsock:** watch the yellow sock on the mast. Look for: it points downwind
+  and stretches with the wind strength.
+- **Downwind run:** steer so the bow points the way the sock points, then ease
+  the sheet with **]**. Look for: the ship accelerates most when running dead
+  downwind.
+- **Trim and reef:** nudge the sail with **[** / **]** and cycle the reef with
+  **T** (full -> half -> storm -> full). Look for: the HUD `trim` and `reef`
+  values change and the drive responds.
+- **Leeway and the buoy:** turn across the wind onto a beam reach. Look for: the
+  HUD `leeway` shows a sideways drift angle, and `VMG` shows the speed made good
+  toward the red buoy (positive closes on it). Fit a **Fin** in the Shipyard and
+  look for: less leeway for the same reach.
+
+## 7. Dock and moor
+
+- Sail slowly up to a dock (one sits south of the practice island). Press **G**.
+  Look for: the status reads **Moored** and the ship holds its berth against the
+  wind.
+- **Build while moored:** with the ship moored, press **B**. Look for: the
+  Shipyard opens even though you are not standing on deck, because the mooring
+  holds the ship.
+- Press **G** again to cast off, then sail to the **destination dock** south of
+  the far island (around x 30, z 6) and moor there. Look for: a clean run across
+  open air using the buoy VMG readout to track your progress.
+
+## 8. Damage, repair and breakaway
+
+- Fly or sail the hull into a cliff above about 3 m/s. Look for: the struck part
+  takes damage. Hull damage adds drag, mast damage slows steering, engine damage
+  cuts thrust. The contact guide names the part and its health.
+- **Per-part health:** open **B -> Build** and hover the grid. Look for: each
+  placed part shows its own health percentage.
+- **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
+  press **R** to restore the starter ship. Look for: health returns to 100%.
+- **Breakaway:** keep ramming a placed part (not the fixed core) until its health
+  reaches zero. Look for: the section detaches and falls away as free debris, and
+  a rope anchored to that part releases so you fly free rather than staying tied
+  to a vanished point.
+
+## When something feels wrong
+
+Note the step, the keys you pressed and what you expected. Sailing feel (leeway
+on a reach, running dead downwind), lift and descent feel, and the in-browser
+builder rendering are the parts most worth a careful human judgement.

@@ -26,13 +26,25 @@ The full game is a multi-year roadmap (`plans/20261214.md`, milestones 0 to 14).
 This is not a single release. Progress ships in small, playable steps, and each
 milestone has its own acceptance test in the roadmap.
 
-The near-term slice proves the base:
+The base is now proven and playable:
 
 - A development-only playground to test traversal and physics in isolation.
 - Deterministic physics that a human can still judge by playing it.
 - A grapple that targets surfaces well, backed by tests.
 - The known island-underside collision bug fixed, with a regression test.
+- Traversal on foot, including a double jump, a grapple swing, and climbing
+  ladders and deck ledges.
+- A ship built from parts in wood or metal, with lift pods, cargo crates, fins
+  and energy parts, and a remaining-lift readout while building.
+- Flight with lift and descent, altitude-hold trim, and power and fuel limits.
+- Sailing on a steady ambient wind, with sail trim and reef, leeway, a downwind
+  run, a windsock and a speed-made-good readout toward a buoy.
+- Docking: mooring to an island dock, building while moored, and a destination
+  dock to sail toward.
+- Damage, per-part and whole-ship repair, and a section breaking away when it is
+  destroyed.
 
-Code passing its checks is necessary but not sufficient. A feature is done when it
-is tested, reported honestly, and judged fun by a human playtest, not when it
-merely compiles.
+The next steps follow the roadmap toward the wider world and multiplayer. Code
+passing its checks is necessary but not sufficient. A feature is done when it is
+tested, reported honestly, and judged fun by a human playtest, not when it
+merely compiles — which is what [PLAYTEST.md](../PLAYTEST.md) is for.
