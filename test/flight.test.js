@@ -73,3 +73,21 @@ test("the sail term is horizontal, ship-local and carries no torque yet", () => 
     assert.deepEqual(sail.torque, { x: 0, y: 0, z: 0 });
   }
 });
+
+test("an unreadable sail setting cannot make the sail force NaN", () => {
+  const sail = (reef, trim) => {
+    const { ship } = createState();
+    ship.wind.set(-4.2, 0, 4.2);
+    ship.reef = reef;
+    ship.sailTrim = trim;
+    return sailTerm(ship);
+  };
+  for (const bad of [Number.NaN, Infinity, -Infinity]) {
+    const furled = sail(bad, 0.3);
+    assert.deepEqual([furled.force.x, furled.force.z], [0, 0]); // unreadable reef furls the sail
+    const sheeted = sail(1, bad);
+    assert.deepEqual(sheeted.force, sail(1, 0).force); // unreadable trim sheets it to the hull
+  }
+  assert.deepEqual(sail(5, 0.3).force, sail(1, 0.3).force); // reef clamps to [0, 1]
+  assert.deepEqual(sail(1, 9).force, sail(1, Math.PI / 2).force); // trim clamps to ±π/2
+});

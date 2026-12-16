@@ -6,9 +6,12 @@
 //   { type: "grapple", anchor }      attach the line, or switch it to a new anchor
 //   { type: "release" }              let go of the line
 //   { type: "climb" }                climb a nearby ladder, or else pull up a ledge
+//   { type: "trim", value }          set the sail trim, radians, within ±TRIM_LIMIT
+//   { type: "reef", value }          set the working sail area fraction, within [0, 1]
 //
-// helm and moor state the desired result rather than toggling, so delivering
-// the same command twice never inverts state. `anchor` is a resolved internal
+// helm, moor, trim and reef state the desired result rather than toggling, so
+// delivering the same command twice never inverts state. A non-finite trim or
+// reef value makes the command unusable; a finite one is clamped to its range. `anchor` is a resolved internal
 // anchor: a hook number, { fixed: [x, y, z] } or { local: [x, y, z], part }, the
 // same encoding snapshots use. These are not network messages: a future server
 // turns a client's target ID and aim into an anchor against its own geometry
@@ -27,8 +30,11 @@
 
 import { Vector3 } from "../vendor/three.core.min.js";
 
-export const COMMAND_TYPES = ["helm", "moor", "grapple", "release", "climb"];
+export const COMMAND_TYPES = ["helm", "moor", "grapple", "release", "climb", "trim", "reef"];
 const DESIRED = new Set(["helm", "moor"]);
+// Sail settings: the trim offset from the bow, radians, and the area fraction.
+export const TRIM_LIMIT = Math.PI / 2;
+export const SETTINGS = { trim: [-TRIM_LIMIT, TRIM_LIMIT], reef: [0, 1] };
 
 const axis = (value) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
 
@@ -81,7 +87,7 @@ export function readAnchor(data, parts, hookCount) {
   return { local, part: data.part };
 }
 
-// Validate one tick's envelope. Returns [{ type, anchor?, active? }] in declared
+// Validate one tick's envelope. Returns [{ type, anchor?, active?, value? }] in declared
 // order with unusable entries removed, or [] when a known type is repeated.
 export function readCommands(list, parts, hookCount) {
   if (!Array.isArray(list)) return [];
@@ -95,6 +101,10 @@ export function readCommands(list, parts, hookCount) {
     seen.add(type);
     if (DESIRED.has(type)) {
       if (typeof command.active === "boolean") accepted.push({ type, active: command.active });
+    } else if (Object.hasOwn(SETTINGS, type)) {
+      const [low, high] = SETTINGS[type];
+      if (Number.isFinite(command.value))
+        accepted.push({ type, value: Math.max(low, Math.min(high, command.value)) });
     } else if (type === "grapple") {
       const anchor = readAnchor(command.anchor, parts, hookCount);
       if (anchor !== null) accepted.push({ type, anchor });

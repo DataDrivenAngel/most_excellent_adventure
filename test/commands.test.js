@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readCommands } from "../src/commands.js";
+import { readCommands, TRIM_LIMIT } from "../src/commands.js";
 import { lookout } from "../src/hull.js";
 import {
   attach,
@@ -237,6 +237,74 @@ test("a repeated action type rejects the whole envelope before any action runs",
   const s = createState();
   step(s, {}, [{ type: "teleport" }, { type: "teleport" }, { type: "helm", active: true }]);
   assert.equal(s.piloting, true);
+});
+
+test("trim and reef commands set the sail, clamped and idempotent", () => {
+  const s = createState();
+  step(s, {}, [
+    { type: "trim", value: 0.4 },
+    { type: "reef", value: 0.5 },
+  ]);
+  assert.deepEqual([s.ship.sailTrim, s.ship.reef], [0.4, 0.5]);
+  step(s, {}, [{ type: "trim", value: 0.4 }]);
+  assert.equal(s.ship.sailTrim, 0.4);
+  step(s, {}, [
+    { type: "trim", value: 1e9 },
+    { type: "reef", value: -3 },
+  ]);
+  assert.deepEqual([s.ship.sailTrim, s.ship.reef], [TRIM_LIMIT, 0]);
+  step(s, {}, [
+    { type: "trim", value: -1e9 },
+    { type: "reef", value: 7 },
+  ]);
+  assert.deepEqual([s.ship.sailTrim, s.ship.reef], [-TRIM_LIMIT, 1]);
+});
+
+test("unusable trim and reef values leave the sail unchanged", () => {
+  for (const value of [Number.NaN, Infinity, -Infinity, "0.5", null, undefined, {}]) {
+    const s = createState();
+    step(s, {}, [
+      { type: "trim", value: 0.3 },
+      { type: "reef", value: 0.6 },
+    ]);
+    step(s, {}, [
+      { type: "trim", value },
+      { type: "reef", value },
+    ]);
+    assert.deepEqual([s.ship.sailTrim, s.ship.reef], [0.3, 0.6], String(value));
+  }
+});
+
+test("a trim or reef command matches setting the sail directly", () => {
+  const sailing = () => {
+    const s = createState();
+    s.ship.wind.set(5, 0, -3);
+    toggleHelm(s);
+    return s;
+  };
+  assertSameAsWrappers({
+    setup: sailing,
+    actions: {
+      0: [
+        [
+          (s) => {
+            s.ship.sailTrim = 0.6;
+          },
+          { type: "trim", value: 0.6 },
+        ],
+      ],
+      40: [
+        [
+          (s) => {
+            s.ship.reef = 0.5;
+          },
+          { type: "reef", value: 0.5 },
+        ],
+      ],
+    },
+    input: (t) => ({ thrust: t < 30 ? 0.4 : 0, steer: 0.2 }),
+    ticks: 160,
+  });
 });
 
 test("commands whose rules are not met do nothing", () => {

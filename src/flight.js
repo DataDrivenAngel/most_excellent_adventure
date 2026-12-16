@@ -19,6 +19,7 @@
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { angleOfAttack, apparentSpeed, apparentWind, sailDrag, sailLift } from "./aero.js";
+import { SETTINGS } from "./commands.js";
 import { moduleOf } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
 import { stats } from "./parts.js";
@@ -34,6 +35,16 @@ const SAIL_LEEWAY = 0.35;
 export const TERMS = ["thrust", "lift", "sail"];
 
 const zero = () => ({ x: 0, y: 0, z: 0 });
+
+// A sail setting within its command range. `missing` applies when the field is
+// absent, as on states created before it existed; `unreadable` when it is not a
+// finite number.
+function setting(value, name, missing, unreadable) {
+  if (value === undefined || value === null) return missing;
+  if (!Number.isFinite(value)) return unreadable;
+  const [low, high] = SETTINGS[name];
+  return Math.max(low, Math.min(high, value));
+}
 
 // True when the ship carries a mast or sail to drive. The fixed starter rig is
 // the "mast" part; a custom hull raises a "sail" module.
@@ -69,9 +80,11 @@ export function sailTerm(ship) {
   const speed = apparentSpeed(apparent);
   if (speed <= 1e-9) return null;
   // Trim offsets the sail chord from the hull heading; reef scales the working
-  // area. Defaults (0, 1) leave the force exactly as before.
-  const area = SAIL_AREA * (ship.reef ?? 1);
-  const aoa = angleOfAttack(apparent, -yaw + (ship.sailTrim ?? 0));
+  // area. Defaults (0, 1) leave the force exactly as before. Out-of-range values
+  // are clamped, and an unreadable reef or trim cannot produce a NaN force: a
+  // non-finite reef furls the sail and a non-finite trim sheets it to the hull.
+  const area = SAIL_AREA * setting(ship.reef, "reef", 1, 0);
+  const aoa = angleOfAttack(apparent, -yaw + setting(ship.sailTrim, "trim", 0, 0));
   const liftN = sailLift(speed, aoa, area);
   const dragN = sailDrag(speed, aoa, area);
   const dirx = apparent.x / speed,
