@@ -1,0 +1,175 @@
+# ADR 0001: Stage Rapier behind a ship-physics adapter
+
+[Physics and testing](../physics-and-testing.md) · [Development boundaries](../boundaries.md) · [Roadmap Phase 2](../../plans/20261214.md#2-make-construction-affect-physics)
+
+- **Status:** Proposed
+- **Date:** 16 December 2026
+- **Owner:** Project lead
+
+## Context
+
+The current analytic model already provides powered flight, hover, bank, part-derived handling, island contact and moving-deck traversal. `src/lift.js` now adds pure lift-capacity calculations. The next Phase 2 requirements add loose bodies under gravity, compound colliders, material-based mass and inertia, force-limited lift, ballast effects and later detached sections.
+
+Extending the present sphere-versus-triangle contact solver to meet those requirements would make the project responsible for a general rigid-body engine. A full migration of traversal and ship behavior at once would create too much regression risk.
+
+The repository has no release build. Browser and Node execute source files directly.
+
+## Decision drivers
+
+1. Keep the starter craft playable after every small change.
+2. Meet Phase 2 without implementing general rigid-body machinery locally.
+3. Preserve the fixed 60 Hz simulation interface.
+4. Run identical engine bytes in browser and Node.
+5. Keep engine handles out of gameplay state, blueprints, rendering and transport.
+6. Reuse `src/lift.js` and the existing material/mass calculations.
+7. Preserve a rollback path until replacement scenarios pass.
+8. Measure payload and tick cost before setting part-count limits.
+
+## Options
+
+### Continue the analytic model
+
+This avoids a dependency, asynchronous startup and added payload. Existing handling stays stable. It also requires custom implementations for compound contact, angular response, sleeping, loose bodies and detached sections. This option fits only if those roadmap requirements are removed.
+
+### Replace ship and traversal physics together
+
+One engine could eventually cover ships, characters and ropes. The first migration would change powered handling, moving-deck carry, jumping, grappling and contact together. Failures would be difficult to isolate, and character-controller work is not needed for the Phase 2 acceptance test. This option is rejected.
+
+### Migrate ship rigid bodies through an adapter
+
+Rapier supplies compound bodies, contact events and inertia while the existing simulation keeps tick ordering, gameplay forces and traversal. The old contact path can remain until scenario parity is proven. Costs include asynchronous initialization, static payload, temporary comparison code and deliberate handling reconciliation.
+
+## Proposed decision
+
+Adopt Rapier for ship rigid-body dynamics and rigid contact through one adapter. Keep traversal, grapple constraints, construction validation and force-design formulas analytic in the first migration.
+
+Use these constraints:
+
+1. Evaluate pinned `@dimforge/rapier3d-compat` version `0.21.0`.
+2. Vendor the required module and license; do not execute physics code from a CDN.
+3. Import the same vendored bytes in browser and Node.
+4. Step Rapier exactly once per `DT` tick.
+5. Create and remove physics objects in sorted stable-ID order.
+6. Preserve world pose and linear/angular velocity when rebuilding after a refit.
+7. Keep Rapier worlds and handles behind the adapter described in `docs/boundaries.md`.
+8. Keep force models pure. Powered thrust, `src/lift.js` and future `src/sail.js` return force and torque requests.
+9. Keep traversal analytic until a separate decision and acceptance test justify changing it.
+10. Retain the current contact path until Rapier passes the existing starter, skiff, raft, cliff, underside, damage and passenger scenarios.
+11. Use future server authority with prediction and reconciliation, not peer lockstep.
+
+## Lift integration
+
+`src/lift.js` remains the only lift-rating table.
+
+1. The catalog and builder expose installed lift-module types.
+2. `parts.js` supplies material-adjusted mass.
+3. `lift.js` calculates capacity, weight and remaining force from finite plain values.
+4. `flight.js` or the physics adapter applies no more than the available upward force.
+5. The builder displays remaining capacity from the same functions.
+
+Do not duplicate `LIFT` values in Rapier metadata. Add finite-value validation because non-finite health currently propagates `NaN`.
+
+## Migration plan
+
+### Slice A: extract without behavior change
+
+Move `fly` from `sim.js` to `src/flight.js`. Keep tick ordering in `sim.js`. Existing test results and browser behavior must not change.
+
+### Slice B: compatibility spike
+
+- Initialize the vendored module in browser and Node.
+- Drop one deck-tile body onto a fixed dock collider at `DT`.
+- Run the ordered fixture twice and compare final pose and, where valid, a Rapier snapshot hash.
+- Record payload, initialization time and fixed-step cost.
+- Do not change the playable ship.
+
+### Slice C: starter ship adapter
+
+- Create one dynamic ship body with child colliders mapped to stable part IDs.
+- Convert existing thrust, hover and lift demand into force requests.
+- Convert contact events to `{ partId, normalSpeed }` for current damage logic.
+- Keep the analytic path available during comparison.
+
+The starter must fly, coast, bank, contact island tops, cliffs and undersides, reverse clear, carry a passenger and reset.
+
+### Slice D: custom hull mass properties
+
+- Build custom colliders in sorted part-ID order.
+- Apply `massOf(part)` so material choice affects mass consistently.
+- Preserve pose and velocities through refit rebuilds.
+- Verify mirrored engines, offset thrust and ballast placement.
+
+Starter, skiff and raft must pass handling and contact scenarios without shifting during rebuild.
+
+### Slice E: lift limit and loose parts
+
+- Add lift modules to catalog and builder.
+- Use `src/lift.js` for available force and capacity display.
+- Make excess mass descend under gravity.
+- Drop loose parts and later detach failed sections with inherited velocity.
+
+Phase 2 passes when the empty hull hovers, excess cargo descends and moving ballast changes balance.
+
+## Determinism requirements
+
+Rapier documents cross-platform determinism for matching versions, initial values, parameters and insertion order. It also warns that surrounding JavaScript transcendental calculations may differ across platforms.
+
+Therefore:
+
+- Pin version and integrity metadata.
+- Use identical vendored bytes in browser and Node.
+- Sort body, collider and joint operations by stable ID.
+- Record commands by integer tick.
+- Compare gameplay pose within documented tolerances.
+- Use snapshot hashes only for fixtures whose initialization avoids platform-varying operations.
+- Do not claim full bit equality while gameplay forces depend on JavaScript `Math.sin` or `Math.cos`.
+
+These constraints support repeatable tests. Multiplayer consistency still comes from an authoritative server.
+
+## Performance evidence
+
+The compatibility spike records:
+
+- Vendored and compressed bytes.
+- Browser and Node initialization time.
+- Median and 95th-percentile fixed-step cost for starter, skiff and raft.
+- Fixed-step cost for representative 50-, 150- and 500-part compound bodies.
+- Collider count and memory growth after repeated refits.
+- Contact-event count and allocation during sustained island contact.
+
+Prefer simple primitives and convex shapes. Do not create one dynamic triangle mesh per visual part. Collider merging may reduce count only if it preserves stable part attribution for damage.
+
+This ADR does not invent a performance threshold before measurements exist.
+
+## Consequences
+
+### Positive
+
+- Phase 2 gains a maintained rigid-body foundation.
+- Lift, sail and construction rules stay independently testable.
+- Browser, Node tests and a future server retain one fixed-tick interface.
+- Migration remains reversible until each scenario passes.
+
+### Negative
+
+- Static payload and startup time increase.
+- Startup becomes asynchronous.
+- A temporary analytic/Rapier comparison path adds code.
+- Handling values and golden traces may need explicit reviewed updates.
+- Merged colliders require careful part attribution.
+
+## Approval required
+
+The project lead must decide:
+
+1. Accept the measured compatibility-module payload to preserve a no-build release, or authorize a build pipeline with a separate WASM asset.
+2. Accept explicit, reviewed handling changes where Rapier cannot preserve the analytic model exactly.
+3. Confirm authoritative-server reconciliation rather than peer lockstep for multiplayer consistency.
+
+## Sources
+
+- [Rapier JavaScript determinism](https://rapier.rs/docs/user_guides/javascript/determinism/)
+- [Rapier JavaScript setup and compatibility packages](https://rapier.rs/docs/user_guides/javascript/getting_started_js/)
+- [npm registry metadata for `@dimforge/rapier3d-compat` 0.21.0](https://registry.npmjs.org/@dimforge%2frapier3d-compat/latest)
+
+External source content was rephrased for compliance with licensing restrictions.

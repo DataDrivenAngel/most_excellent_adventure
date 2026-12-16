@@ -1,0 +1,157 @@
+# Development boundaries
+
+[Architecture](architecture.md) · [Physics and testing](physics-and-testing.md) · [Git flow](git-flow.md) · [Physics ADR](adr/0001-physics-engine.md)
+
+This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
+
+The boundaries were audited on `bbb80fc` and revalidated on `267f6f6`, which includes the additive part-material model. The latter baseline is Biome clean with 67 passing tests.
+
+## Simulation contract
+
+`createState()` creates the authoritative aggregate. `step(state, command)` mutates it once at `DT = 1 / 60` and returns no value.
+
+### Coordinate and ordering rules
+
+- Distances use metres, time uses seconds and mass uses kilograms.
+- World and ship-local coordinates use Y up. Ship-local +X points toward the bow and +Z points to starboard.
+- Angles use radians. `ship.yaw` rotates around world Y; `ship.bank` rotates around the forward X axis.
+- Rendering may call zero or more fixed ticks per frame, but it never changes tick order.
+- Authoritative code does not read the DOM, device input, renderer state, wall clock or unseeded randomness.
+- Physics objects are created and removed in stable, sorted part-ID order.
+
+### State boundary
+
+| State | Owner | Future replication class |
+| --- | --- | --- |
+| Ship pose and velocities | Simulation or physics adapter | Authoritative snapshot |
+| Drive, altitude demand and handling state | Flight model | Authoritative snapshot |
+| Installed parts and runtime health | Hull and parts domain | Authoritative configuration |
+| Impact part and normal speed | Contact adapter | Event and UI |
+| Player pose, velocity and traversal flags | Traversal | Authoritative player state |
+| Engine animation phase | Renderer-facing simulation value | Cosmetic |
+
+The live aggregate is not a network format. It contains Three.js `Vector3` values, and ladder state can reference a live part record. Multiplayer requires a plain-data snapshot/restore codec with stable ship, part and anchor IDs.
+
+Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests.
+
+### Command boundary
+
+| Mode | Fields | Range |
+| --- | --- | --- |
+| Walking | `x`, `z` | Unit-length world-space direction |
+| Jumping | `jump` | Boolean edge for one tick |
+| Grappling | `reel` | `[-1, 1]` |
+| Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
+
+The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Walking direction is clamped indirectly today, but helm and reel values are not enforced inside the simulation.
+
+`toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
+
+## Phase boundaries
+
+### Tick orchestration: `src/sim.js`
+
+`sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Only the physics stream edits this file during Wave 2.
+
+The physics stream's first commit should extract `fly` without behavior changes into `src/flight.js`. `sim.js` keeps tick ordering. `flight.js` initially owns force aggregation and the analytic integrator. Later commits replace the integrator behind the physics adapter.
+
+### Rigid-body adapter: current `src/contact.js`, future `src/physics.js`
+
+The adapter owns Rapier initialization, worlds, bodies, colliders, part-ID mapping, force application, stepping, pose extraction and contact events. Rapier handles do not enter state snapshots, part records, blueprints, rendering or messages.
+
+Its responsibility boundary is:
+
+```js
+await createPhysicsWorld({ parts, terrain });
+physics.rebuildShip(parts, pose);
+physics.applyShipForces({ force, torque, lift });
+physics.step(DT);
+physics.readShipPose(targetShipState);
+physics.contacts();
+physics.dispose();
+```
+
+These names are illustrative, not approved signatures. The physics stream documents the final browser-and-Node interface.
+
+### Lift capacity: `src/lift.js`
+
+`src/lift.js` already owns rated upward force, load weight, remaining capacity and the lift-limit predicate as pure number calculations. Phase 2 reuses it rather than creating another rating table.
+
+The catalog and builder supply installed lift modules. `parts.js` supplies mass. `lift.js` computes capacity. `flight.js` or the physics adapter applies no more than that capacity.
+
+Callers must provide finite values. A non-finite health value currently propagates `NaN`, so the physics stream owns adding validation before network-derived or restored runtime records can reach this function.
+
+### Input traces: `src/trace.js`
+
+The QA determinism stream owns `src/trace.js` and `test/trace.test.js` until the Wave 2 harness gate is accepted. Other streams consume the trace contract but do not edit it concurrently.
+
+The shipped trace proves render-rate independence for movement commands. It does not yet cover out-of-band actions, snapshots or restore.
+
+### Sail force: new `src/sail.js`
+
+The sail stream develops a pure force model and tests only. It takes plain wind, ship velocity, sail orientation, area and reefing inputs and returns force and torque data. It does not edit `sim.js`, `flight.js`, `contact.js`, physics adapter files, `parts.js` or `wind.js` while physics is active.
+
+After physics lands, a separate reviewed integration commit feeds the sail result into `flight.js` or the adapter.
+
+### Construction, persistence and rendering
+
+- `hull.js` owns catalog, materials, placement, connectivity and support rules.
+- `parts.js` owns mass, material effects, handling and damage.
+- `blueprint.js` owns versioned design validation and persistence data.
+- Builder and refit modules own drafts and UI. They never create live physics bodies.
+- `terrain.js` owns deterministic island geometry. The adapter may derive fixed colliders but does not make terrain depend on Rapier.
+- Traversal remains analytic in the first Rapier slice.
+- Rendering reads state and never writes authoritative movement, force, health or contact.
+
+## Concurrent ownership matrix
+
+| Stream | Branch | Owned paths | Excluded paths during concurrency |
+| --- | --- | --- | --- |
+| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures | `src/sim.js` |
+| Rapier physics | `hector/physics-*` | `src/sim.js`, new `src/flight.js`, `src/contact.js`, `src/lift.js`, new `src/physics*.js`, physics tests and pinned dependency files | Sail implementation files |
+| Sail thrust | `hector/sail-thrust` | New `src/sail.js`, `test/sail.test.js` | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
+| DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
+
+If a stream needs a file owned by another active stream, stop and schedule a later integration commit. Conflict resolution is not an interface-design process.
+
+## Independent-clone scheme
+
+Each agent works in its own clone and coordinates through remote feature branches. No agent shares a working directory or index with another.
+
+Start from a clean clone:
+
+```powershell
+git clone -b hector/autonomous-development https://github.com/DataDrivenAngel/most_excellent_adventure.git
+cd most_excellent_adventure
+git config core.autocrlf false
+git add --renormalize .
+git checkout -- .
+npm ci --registry https://registry.npmjs.org/
+npm run check
+git fetch origin hector/autonomous-development
+git switch -c hector/<topic> origin/hector/autonomous-development
+```
+
+Record `git rev-parse --short HEAD` with the baseline result before editing. Do not edit while checked out on `hector/autonomous-development`.
+
+Immediately before every authorized push:
+
+```powershell
+git fetch origin hector/autonomous-development
+git status --short --branch
+npm run check
+git push origin HEAD:hector/<topic>
+```
+
+Name the destination branch explicitly. Never push to `main` or directly to `hector/autonomous-development`. Once feature commits may be remote, preserve their history; merge the updated integration branch instead of rebasing published commits.
+
+## Integration order
+
+1. Accept and merge the QA trace gate without gameplay behavior changes.
+2. Extract `fly` to `flight.js` and prove the full baseline remains unchanged.
+3. Integrate the Rapier compatibility spike without changing the playable ship.
+4. Migrate starter ship contact and dynamics behind the adapter.
+5. Reconcile the pure sail branch with the updated integration tip.
+6. Add and separately review sail-to-physics integration.
+
+Every stream reports branch, base commit, head commit, changed files, test evidence and known gaps. A person who did not author the stream reviews the complete merge-base diff. The designated integrator fetches the live development tip and reruns checks before merging.

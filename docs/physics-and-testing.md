@@ -1,5 +1,7 @@
 # Physics and testing
 
+[ADR 0001](adr/0001-physics-engine.md) evaluates staged Rapier adoption. [Development boundaries](boundaries.md) assigns the physics, lift, trace and sail seams.
+
 The physics runs in `src/sim.js` and the modules it imports. It is deterministic
 so the same inputs always give the same result. Tests rely on that.
 
@@ -18,10 +20,7 @@ so the same inputs always give the same result. Tests rely on that.
 The rendering rate is separate from the tick rate. The same input trace should end
 at the same pose whether the browser draws at 30, 60 or 120 frames per second.
 
-> Plan, not shipped: a saved input-trace harness that replays a run at 30 and 120
-> FPS and checks the end pose within tolerance is roadmap item 0 and is not yet
-> built. The rules above are what makes it possible; the harness itself is future
-> work. Do not describe it as existing.
+`src/trace.js` now replays a recorded per-tick movement trace through the same fixed-step accumulator. `test/trace.test.js` proves that it ends at the same pose at 30, 60 and 120 FPS. The harness does not yet record out-of-band actions such as helm toggles, grapple attach or refit; that broader command contract remains planned.
 
 ## Repeatable-input tests
 
@@ -68,7 +67,8 @@ registry that returns 401 for these packages; the public registry installs them
 cleanly.
 
 `npm run check` runs Biome (`biome check src test`) and then the tests
-(`node --test`). Both must pass. The current baseline is 46 tests passing, Biome
-clean. Continuous integration runs the same `npm run check` on every push and pull
+(`node --test`). Both must pass. The recorded baseline is 65 tests at `bbb80fc`
+and 67 tests at `267f6f6` after the material-model integration. Continuous
+integration runs the same `npm run check` on every push and pull
 request (`.github/workflows/check.yml`) and also confirms the vendored Three.js
 files match the installed package.
