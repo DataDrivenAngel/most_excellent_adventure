@@ -533,7 +533,10 @@ function passengerContact(ship, player, from, to, walking) {
 // safe default; helm and rope magnitudes are clamped to [-1, 1].
 const finite = (v) => (Number.isFinite(v) ? v : 0);
 const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
-function sanitizeCommand(input) {
+// Exported so the authoritative input boundary is directly testable and so a
+// future netcode layer can reuse the exact same validation it already relies
+// on at the `step` boundary.
+export function sanitizeCommand(input) {
   // A command that is null or not an object (a dropped or malformed packet,
   // `step(state, null)`) reads as empty, so every field takes its safe default
   // instead of throwing on property access.
