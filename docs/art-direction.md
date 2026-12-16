@@ -1,8 +1,8 @@
 # Art Direction Brief: Open-Sky Skyship Game
 
-Status: draft v0.2. Docs only, no assets produced. Owner: Creative Director.
+Status: draft v0.3. Docs only, no assets produced. Owner: Creative Director.
 
-Assumptions: This brief was first drafted from the CEO audit (vanilla JS + Three.js 0.180, no build step, GitHub Pages, modular hull and block shipbuilding, procedural terrain, ruins, sky and wind, grapple traversal). Colors were later checked against `src/` (section 12). Budgets, materials and shader support still need Chief Architect and Lead Engineer confirmation.
+Context: vanilla JS and Three.js 0.180, no build step, deployed on GitHub Pages. The game has modular hull and block shipbuilding, procedural terrain, ruins, sky, wind and grapple traversal. Colors are checked against `src/` in sections 12 and 12b. Budgets in section 8 are provisional.
 
 ## 1. Goal
 
@@ -16,7 +16,7 @@ These apply to every contributor, human or agent.
 - Do not use the names "Worlds Adrift", "Lost Skies", "Bossa", or their in-game terms for our content.
 - Genre conventions are free to use: floating islands, airships, sails, wind. The specific combination of shapes, palette, and motifs below is what makes the identity ours.
 - Reference-gathering is allowed for study only. Reference images are never stored in the repo or used as texture input.
-- Every external asset (font, texture, sound, model) needs a license entry in `plans/asset-provenance.md` (see section 9) before it is committed. Default to CC0 or self-made.
+- Every external asset (font, texture, sound, model) needs a license entry in the asset provenance log (see section 9) before it is committed. Default to CC0 or self-made.
 - If a design choice feels close to a competitor, change it and note the change in the provenance log.
 
 ## 3. Identity pillars
@@ -33,7 +33,7 @@ These apply to every contributor, human or agent.
 **Shape language**
 - Ships: wide, low hulls with a pronounced keel and upswept bow. Sail panels are simple quads or lateral-sail shapes that billow with wind. Hull blocks have beveled edges so the modular seams read as plank joints.
 - Terrain: terraced, stacked-slab floating rocks with hanging roots and moss. Avoid the teardrop floating-island silhouette. Prefer broad shelves and layered strata with rope and chain bridges.
-- Ruins: tall, thin spires and ring-shaped arches. These are the main landmarks and the grapple targets. Today they are warm sand stone with teal patina and gold trim. A cyan inlay glow is a **proposal**, not current art (see section 12).
+- Ruins: tall, thin spires and ring-shaped arches. These are the main landmarks and the grapple targets. Today they are warm sand stone with teal patina and gold trim. A cyan inlay glow is a **proposal**, not current art, and is not approved (see section 12b, finding 5).
 
 **Signature motif:** the **ring**. Ruin arches, ship compass rings, helm wheels, and the HUD wind dial all share a circular, notched ring shape. This is our recurring mark for UI, ruins, and the logo.
 
@@ -102,7 +102,7 @@ Warm sky over cool depth.
 | Stone | `#6E7380` |
 | Moss | `#5F7F4F` |
 
-The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0). The earlier `#7FE3D0` is dropped.
+The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0).
 ## 6. Ship and character readability
 
 - Every ship shows its direction at a distance with a bright bow marker and a stern lantern.
@@ -113,21 +113,17 @@ The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0). The 
 
 - HUD is minimal and diegetic where possible: wind dial on the helm, altitude and speed on a ring gauge.
 - Style: thin ring lines, warm off-white text, brass accents, flat fills.
-- Font: use **Outfit**, already vendored at `vendor/Outfit.ttf` with `vendor/Outfit-LICENSE.txt` (SIL OFL 1.1). No new font is added. Any future font follows the same vendoring pattern plus a provenance entry.
+- Font: use **Outfit**, already vendored at `vendor/Outfit.ttf` with `vendor/Outfit-LICENSE.txt` (SIL OFL 1.1). No new font is added. Fonts are vendored, never loaded from a CDN, for availability, privacy and supply-chain control. Any future font follows the same pattern plus a provenance entry with source, license and SHA-256.
 - Contrast must meet WCAG AA for text on both sky and fog backgrounds.
 
 ## 8. Performance and feasibility constraints
 
-To be confirmed with engineering:
-- Budget: target a stable frame rate on mid-range laptop integrated GPUs. Per-ship budgets are in the table below (Chief Architect, `docs/boundaries.md`).
-- No post-processing in v1 except cheap fog. Bloom for ruin glow is an optional later setting.
-- Sail billow and wind ribbons should be driven by sim data on the CPU or a small vertex shader, with no extra render targets.
-- Visual state must never feed back into the deterministic sim (`src/sim.js`). Rendering reads sim state only.
+- Target a stable frame rate on mid-range laptop integrated GPUs.
+- No post-processing in v1 except cheap fog. Bloom for any ruin glow is an optional later setting.
+- Drive sail billow and wind ribbons from sim data on the CPU or a small vertex shader, with no extra render targets.
+- Rendering reads sim state only. See section 14.
 
-Architect guidance (accepted):
-- Budgets below are **provisional** targets from the Architect's measured baseline. Art must fit inside them.
-
-Measured baseline (Chief Architect):
+Per-ship budgets are provisional targets from the Chief Architect's measured baseline (in the boundaries document, not yet merged). Art must fit inside them.
 
 | Craft | Parts | Triangles | Main draws | With shadow pass |
 |---|---:|---:|---:|---:|
@@ -141,77 +137,75 @@ Provisional targets:
 - Phase 14 stress craft, 500 parts: at most 100,000 triangles, 32 main draws, 64 including shadows.
 - Structural blocks average at most 200 triangles. Helm and sail may exceed this as hero modules.
 
-Implications for art: new block art is judged by triangle count first. Detail comes from vertex colors and silhouette, not extra geometry. Current ships already exceed the draw target for normal craft because each installed part clones its own mesh and material. The planned fix is `InstancedMesh` batching by geometry, material family and render mode, with instance matrices for transforms, instance colors for material and health tint, and `instanceId` mapped back to stable part IDs. Preview ghosts and unique animated modules stay separate. Instancing must not change blueprints, collision, part IDs or simulation order. That is an engineering stream, not an art task.
-- Instancing repeated hull-block geometry is acceptable, but per-block damage and state visualization must still work (for example per-instance color or attribute data) and must read from sim state only, never write to it.
-- Fonts are **vendored**, never loaded from a CDN, for availability, privacy and supply-chain control. This is the repo convention (CEO ruling). Provenance records source, license and SHA-256 checksum.
-- Color constants cannot be aligned with `src/` until the repo is available to this workspace.
-
+Implications for art:
+- New block art is judged by triangle count first. Detail comes from vertex colors and silhouette, not extra geometry.
+- Current ships already exceed the draw target for normal craft, because each installed part clones its own mesh and material.
+- The planned fix is `InstancedMesh` batching by geometry, material family and render mode. Instance matrices hold transforms, instance colors hold material and health tint, and `instanceId` maps back to stable part IDs. Preview ghosts and unique animated modules stay separate.
+- Per-block damage and state visualization must keep working under instancing and must read from sim state only.
+- Instancing must not change blueprints, collision, part IDs or simulation order. It is an engineering stream, not an art task.
 ## 9. Provenance and process
 
-- Keep `plans/asset-provenance.md` (owned by the CCO) listing every asset with source, license, author, and date.
+- Keep an asset provenance log, owned by the CCO and not yet merged, listing every asset with source, license, author and date.
 - Palette and motif changes go through a short entry in the decisions log.
 - Review gate: anything that adds an external asset needs review by someone other than the contributor. Vendored fonts follow the existing `vendor/` pattern and need no separate security review (CEO ruling).
 
 ## 10. Milestones for art
 
-| When | Deliverable |
-|---|---|
-| Now (docs) | This brief, palette tokens, ring-motif sketch spec |
-| With Phase 4 sail thrust | Sail billow and wind ribbon visuals, bow and stern markers |
-| With first 2-browser voyage | Ship tint set, player scarf, readable remote-player ships |
-| After the voyage milestone | Ruin glow pass, terrain strata pass, day/night study |
+Aligned with the approved ladder in `plans/backlog.md` (Head of Product, branch `hector/product-research-backlog`, not yet merged).
 
+| Milestone | Art deliverables |
+|---|---|
+| Now (docs) | This brief, palette tokens, ring-motif spec |
+| 1. Solo round trip under powered flight | Dock and meter-grid visuals, mooring cues, lift readout in the builder, bow heading marker (it does not exist yet and docking needs it). P1: heading and vertical-speed readouts. |
+| 2. Sailing, plus the Phase 8 transport spike | Windsock, apparent-wind display, sail billow, wind ribbons, trim and reef states |
+| 3. Two-browser voyage (Phase 9 core) | Ship tint set, readable remote-player ships |
+| After Milestone 3 | Ruin look pass (the cyan glow needs the section 2 check first), terrain strata pass, day cycle presets (Phase 12) |
 ## 11. Open questions
 
 1. ~~Working title?~~ Working wordmark is **Skylark**, provisional and pending Hector. Lockup is swappable (section 13).
 2. ~~Dusk as permanent look?~~ Resolved: neither is permanent. Time-of-day presets, Daylight for play, Dusk for marketing (section 5).
-3. ~~Align with in-repo colors?~~ Done in section 12 (read-only check).
+3. ~~Align with in-repo colors?~~ Done in sections 12 and 12b.
 4. ~~CDN or bundled font?~~ Resolved: vendored, Outfit (section 7).
 
-## 12. Alignment with existing code (read-only check against the Product clone at commit `cb34ea3`)
+## 12. Alignment with existing code
 
-Colors already in `src/blocks.js`, `src/game.js` and `src/hands.js`:
-- Wood: oak `0x814328`, `0x684135`, `0x663725`. Matches the "Hull timber" token (`#8A5A3B`) closely enough to keep.
-- Brass and gold: `0xffbd58`, `0xffcb54`, `0xe8a455`. Warmer and brighter than "Patch brass" (`#C9983F`). Adopt `#FFBD58` as the brass token.
-- Teal-blue panels and keel: `0x156677`, `0x276679`, `0x18465a`. Already a hull accent. Add it to the palette as "Hull teal" (`#156677`).
-- Sail reds and oranges: `0xd43525`, `0xf65329`, `0xffe9bb`. Add "Sail red" (`#D43525`) and "Sail orange" (`#F65329`) alongside canvas.
-- Lighting: sun `0xffe7bb`, hemisphere sky `0xd5edff` over ground `0xffdbc5`. The scene is currently bright and warm-daylit, not dusk. Daylight is the gameplay default and Dusk a marketing and Phase 12 preset (section 5).
+Checked read-only against the dev tip `bdac83b`. Color literals in `src/` and `style.css` are unchanged since `bbb80fc`. Files scanned: `src/sky.js`, `meadow.js`, `ruins.js`, `ship.js`, `hull.js`, `blocks.js`, `pilot.js`, `wind.js`, `hands.js`, `game.js`, `style.css` and the three SVGs. `terrain.js` and `parts.js` contain no color literals.
 
-Resolved conflict: the valid-placement preview uses `0x53ffd8` (teal-cyan), which is nearly the ruin-glow color I reserved for ancient and interactable things. Either move the placement preview to a different hue, or accept the shared cyan as "interactable" language. Decision: shared, and cyan means "interactive or valid" (see 5a).
+Token mapping:
+- Wood: oak `#814328` (`blocks.js`), `#753923` (`ship.js`). Token: Hull timber `#814328`.
+- Brass: `#FFBD58` (blocks), `#FFAD37` (ship), `#FFBC5F` (pilot), `#FFB63E` (ruins). One family. Token: `#FFBD58`.
+- Teal-blue panels and keel: `#156677`, `#276679`, `#18465a`. Token: Hull teal `#156677`.
+- Sails: `#D43525`, `#E63622`, `#F65329`, `#FFE9BB`. Tokens: Sail red, Sail orange, Sail canvas.
+- Lighting: sun `#FFE7BB`, hemisphere sky `#D5EDFF` over ground `#FFDBC5`. Bright warm daylight, which is the Daylight preset.
+- Cyan: placement preview `#53FFD8` (`blocks.js`), ready reticle `#66FFCE` (`style.css`), `#56E7EB` (`airship.svg`). Cyan means "interactive or valid" and is not decoration.
+- UI chrome: `style.css` defines `--ink #101828`, `--face #d0d2d2`, `--navy #08087e`, `--teal #006961`. The SVGs use greens, teals and oranges (for example `#13a56b`, `#08706d`, `#f38f1c`, `#ff7346`). UI and illustration colors are not reconciled with the in-world palette. That is a follow-up after Milestone 1.
 
-I did not edit any repo files. Name check: none of the names flagged in `sky-games-research.md` (Atlas, Sky Core, Shipmax, Founders, Haven) appear in this brief. Keep them out of UI text and future art docs.
+## 12b. Palette findings
 
-Other color sources already in the repo: `style.css` defines `--ink #101828`, `--face #d0d2d2`, `--navy #08087e` and `--teal #006961` for UI. `src/airship.svg`, `src/meadow.svg` and `src/sunleaf.svg` use greens, teals and oranges (for example `#13a56b`, `#08706d`, `#f38f1c`, `#ff7346`). UI and illustration colors are not yet reconciled with the in-world palette. That is a follow-up after Milestone 1.
+1. **Terrain.** The world uses plum-brown island rock, teal undersides, bright meadow greens and warm sand ruin stone. Section 5a carries these values. The grey stone and muted moss in the Dusk preset are placeholders, to be regraded when Phase 12 starts.
+2. **Red collision.** Sail red (`#E63622` in `ship.js` and `wind.js`, `#D43525` in `blocks.js`) is close to the danger colors (`#FF5641` invalid placement, `#CD471C` low health, `#A52B11` loose levels). Players could read a red sail as a warning. After Milestone 1, keep danger red for UI and damage only, and move player-tintable sails toward orange or canvas by default.
+3. **Two cyans.** The ready reticle (`#66FFCE`) and the placement preview (`#53FFD8`) are nearly the same. Consolidate on `#53FFD8` later.
+4. **Hull colors in `hull.js`.** Cruise `#12506A`, racing `#D84427`, light `#41B89A`. The light hull's mint-green is close to the cyan family and should stay darker and less saturated than interactive cyan. The racing red falls under finding 2.
+5. **Ruin glow does not exist.** `ruins.js` has no emissive or cyan. It uses patina `#26736C` and gold `#FFB63E`. A cyan inlay glow is **not approved**. Both Bossa games build their lore around a glowing ancient power, so it could drift toward a competitor's look. Before approval it must pass the section 2 check, and the outcome must be logged.
+6. **Lantern and bow marker.** `ship.js` has a stern lamp (`#FFEB90`) and a point light (`#FFB05A`). The bow heading marker does not exist yet.
+7. **UI chrome is a separate system.** `style.css` is a deliberate Windows-95-style grey. This brief does not restyle it in Milestone 1.
+8. **No shared palette module exists.** Colors are embedded per file. Only `style.css` shares UI tokens. The tokens in this brief describe existing color families, not a canonical palette. A shared palette migration is separate work, after Milestone 1.
+9. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). The Dusk preset must keep the lighting-invariant tokens readable against them.
 
 ## 13. Naming and wordmark
 
-Ruling (CEO): the working wordmark is **Skylark**, the name players see today ("Play Skylark" in the README and UI). "Most Excellent Adventure" is the repo and project codename. The final title is provisional and pending Hector. No other art is gated on it.
+The working wordmark is **Skylark**, the name players see today ("Play Skylark" in the README and UI). "Most Excellent Adventure" is the repo and project codename. The final title is provisional and pending Hector. No other art is gated on it. Before Skylark becomes final, someone should check for existing games or trademarks with that name.
 
-- The lockup is **swappable**. It is built from three independent parts: a wordmark (Outfit-based text), the ring mark, and an optional descriptor line. Replacing the wordmark text must not require redrawing the ring mark or the layout.
-- Wordmark text lives in one place (a single SVG text or token) so a new title is a one-line change.
+- The lockup is **swappable**. It has three independent parts: a wordmark (Outfit-based text), the ring mark, and an optional descriptor line. Replacing the wordmark text must not require redrawing the ring mark or the layout.
+- Wordmark text lives in one place (a single SVG text or token), so a new title is a one-line change.
 - Spacing, minimum size and clear space are defined relative to the ring mark's diameter, not to the letters.
-- Must work in one color on light and dark backgrounds.
-- Names flagged as to-avoid in `plans/sky-games-research.md` stay out of all UI text and art docs.
+- The lockup works in one color on light and dark backgrounds.
+- Names on the avoid list in the Head of Product research brief (not yet merged) stay out of all UI text and art docs.
+
 ## 14. Render-layer invariant
 
-Rendering and art are **read-only on simulation state**. Nothing in the render layer may write to or feed back into `src/sim.js`. Visual effects (damage color, billow, wind ribbons, time-of-day grading) read sim state and derive everything else locally. Per-block damage visualization with instancing must follow the same rule. The Chief Architect is recording this in `docs/boundaries.md`.
-## 12b. Palette reconciliation (full scan of `src/` and `style.css`, base `bbb80fc`)
+Rendering and art are **read-only on simulation state**. Meshes, materials, lighting, particles, camera state, visibility and frame rate cannot mutate or feed values back into `src/sim.js`. Visual effects (damage color, billow, wind ribbons, time-of-day grading) read sim state and derive everything else locally. Per-block damage visualization under instancing follows the same rule.
 
-Files scanned for hex literals: `src/sky.js`, `meadow.js`, `ruins.js`, `ship.js`, `hull.js`, `blocks.js`, `pilot.js`, `wind.js`, `hands.js`, `game.js`, `style.css` and the three SVGs. `terrain.js` and `parts.js` contain no color literals.
+Any gameplay effect that depends on light or visibility must first become explicit headless simulation data. Day-cycle lighting would need a sim-side representation before art can show it.
 
-Findings against the earlier ten tokens:
-
-1. **Stone and moss tokens were wrong.** The world uses plum-brown island rock, teal undersides, bright meadow greens and warm sand ruin stone, not cool grey stone and muted moss. Section 5a now carries the real values. The old `#6E7380` and `#5F7F4F` remain only in the dusk preset, to be regraded when Phase 12 starts.
-2. **Brass is not one color.** Code uses `#FFAD37` (ship), `#FFBD58` (blocks), `#FFBC5F` (pilot) and `#FFB63E` (ruins). All sit in one family. Keep `#FFBD58` as the token and treat the others as acceptable variants. No code change.
-3. **Red collision.** Sail red (`#E63622` in `ship.js` and `wind.js`, `#D43525` in `blocks.js`) is close to the danger color (`#FF5641` placement invalid, `#CD471C` low health, `#A52B11` loose levels). Players could read a red sail as a warning. Recommendation after Milestone 1: keep danger red for UI and damage only, and move player-tintable sails toward orange or canvas by default.
-4. **Cyan is already in the HUD.** The ready reticle uses `#66FFCE` (`style.css`) and the placement preview uses `#53FFD8` (`blocks.js`). They are nearly the same mint-cyan. Both fit the "interactive or valid" rule. Recommendation: consolidate on `#53FFD8` later.
-5. **Hull colors in `hull.js`:** cruise `#12506A`, racing `#D84427`, light `#41B89A`. The light hull's mint-green is close to the cyan family. It should stay distinguishable from interactive cyan, for example by keeping it darker and less saturated. Racing red also falls under finding 3.
-6. **Ruin glow does not exist yet.** `ruins.js` has no emissive or cyan. It uses patina `#26736C` and gold `#FFB63E`. Adding a cyan inlay is a design proposal that needs sign-off, since it changes the ruins' look.
-7. **Stern lantern exists.** `ship.js` has a lamp (`#FFEB90`) and a point light (`#FFB05A`). The bow heading marker does not appear to exist.
-8. **UI chrome is a separate system.** `style.css` is Windows-95-style grey with navy `#08087E` and teal `#006961`. It is a deliberate look. The art brief does not restyle it in Milestone 1.
-9. **No shared palette module exists.** The Chief Architect confirms colors are embedded per file, with only `style.css` sharing UI tokens, and an interactable cyan also appears as `#56E7EB` in `airship.svg`. The tokens in this brief describe existing semantic families, not a canonical palette. A shared palette migration is separate work, after Milestone 1.
-10. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
-
-No repo source files were changed.
-
-Per docs/boundaries.md (Chief Architect, 3ffb847): meshes, materials, lighting, particles, camera state, visibility and frame rate cannot mutate or feed values back into src/sim.js. Any gameplay effect that depends on light or visibility must first become explicit headless simulation data, so day-cycle lighting and stealth-style mechanics need a sim-side representation before art can show them.
+Source: Chief Architect boundaries document, not yet merged.
