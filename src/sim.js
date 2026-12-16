@@ -68,15 +68,22 @@ export function moor(state) {
     if (hit && hit.speed > 1) damage(ship.parts, hit);
     return false;
   }
+  // Trial timing (roadmap sec 4): record the speed this trial arrived at and
+  // stop the clock as the ship berths.
+  ship.dockingSpeed = ship.vel.length();
+  ship.trialRunning = false;
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
   ship.vel.setScalar(0);
   ship.turn = 0;
   return true;
 }
 
-// Release a moored ship so it answers wind, lift and the pilot again.
+// Release a moored ship so it answers wind, lift and the pilot again. Leaving a
+// dock starts (resets) the trial clock for the next run (roadmap sec 4).
 export function unmoor(state) {
   state.ship.moored = null;
+  state.ship.trialRunning = true;
+  state.ship.trialTime = 0;
 }
 
 export function createState() {
@@ -104,6 +111,9 @@ export function createState() {
       fuel: 0, // current fuel; a generator burns it to recharge the store
       maxFuel: 0,
       altitudeTarget: null, // when set, the ship trims toward this altitude within lift
+      trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
+      dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
+      trialRunning: false, // true between leaving a dock and the next mooring
     },
     piloting: false,
     player: {
@@ -557,6 +567,10 @@ export function step(state, input = {}) {
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
   state.time += DT;
+  // Advance the trial clock only while a run is under way (left a dock, not yet
+  // re-moored). A ship that never docks keeps trialRunning false, so this is
+  // inert and existing trials are unaffected.
+  if (ship.trialRunning && !ship.moored) ship.trialTime += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
