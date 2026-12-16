@@ -20,7 +20,7 @@
 
 ## Development
 
-Serve the root with `python3 -m http.server 4173` and open http://localhost:4173/. The static files are the release. No build or package install is needed to play.
+Serve the root with `python3 -m http.server 4173 --bind 127.0.0.1` and open http://localhost:4173/. The static files are the release. No build or package install is needed to play.
 
 Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physics tests. Smoke test jumping, catching a fall, releasing and resetting before pushing. GitHub Pages publishes the root of main. Verify the public URL after deployment. Revert the offending commit to roll back.
 

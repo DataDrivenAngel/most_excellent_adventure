@@ -1,0 +1,86 @@
+# Operations: setup, CI, release, rollback, benchmarks
+
+## Reproducible setup
+
+Requirements: Git, Node 22 or newer (CI uses 22; 24 also works), npm 10 or newer.
+
+```bash
+git clone https://github.com/DataDrivenAngel/most_excellent_adventure.git
+cd most_excellent_adventure
+git checkout hector/autonomous-development   # development base; main is behind it
+git config core.autocrlf false                # required on Windows, see below
+npm ci
+npm run check                                 # Biome + node --test, expect all green
+```
+
+Line endings: `.gitattributes` on the development branch forces LF. On Windows with
+`core.autocrlf=true`, a checkout made before `.gitattributes` exists contains CRLF files and Biome
+reports every file. Set `core.autocrlf false` before the first checkout. If a tree is already
+CRLF, set the option and re-clone. Do not discard a tree that has uncommitted work.
+
+Play locally with `python3 -m http.server 4173 --bind 127.0.0.1` and open http://localhost:4173/. No build step.
+
+## CI
+
+`.github/workflows/check.yml` runs on every push and pull request: `npm ci`, `npm run check`, then
+confirms `index.html` exists and that `vendor/three.*.min.js` match the files in the installed
+`three` package. A newer run cancels the older one on pull requests only, so every push to a branch such as the dev branch or `main` finishes its check. The checkout does not persist credentials. The job times out at 10 minutes.
+
+Supply chain: `.npmrc` pins the registry to `https://registry.npmjs.org/`, so `npm install` on a
+machine with an internal registry configured cannot write private URLs into `package-lock.json`.
+Before `npm ci`, CI fails if any `resolved` URL in the lockfile does not start with `https://registry.npmjs.org/`. The two GitHub Actions
+are pinned to commit SHAs (checkout v4.3.1, setup-node v4.4.0). To update one, look up the new tag's
+commit with `git ls-remote https://github.com/actions/<name> "refs/tags/<tag>"` and change the SHA
+and the version comment together. Run `npm install <pkg>` only after checking `git diff package-lock.json`.
+
+Not covered by CI: browser rendering, touch input, and the Pages deployment itself.
+
+## Release and Pages
+
+GitHub Pages publishes the root of `main` ("deploy from a branch"). There is no deploy workflow.
+Confirm the setting under Settings > Pages in the repository. Merging to `main` is the release.
+Work happens on branches cut from `hector/autonomous-development`; nothing here pushes to `main`.
+
+## Rollback
+
+1. Identify the offending commit or merge: `git log --oneline main`.
+2. Revert it with a new commit. Use `git revert <sha>`, or `git revert -m 1 <sha>` for a merge commit.
+   Never force-push `main`.
+3. Run `npm ci && npm run check` on the revert branch and open a pull request. Agents prepare the
+   revert and open the pull request only. Hector or Will merges it into `main`, per `docs/git-flow.md`.
+   Reverting a merge commit means that branch cannot be merged again until someone reverts the revert.
+4. After Pages redeploys (usually within a few minutes), open
+   https://datadrivenangel.github.io/most_excellent_adventure/ in a private window, hard reload,
+   and smoke test: walk, jump, grapple, take the helm, open Shipyard, press R.
+5. Record the incident and the reverted sha in the status log.
+
+If Pages shows a stale build, check the repository's Actions tab for the `pages-build-deployment`
+run on `main` and re-run it.
+
+## Benchmarks
+
+`npm run bench` times `step()` from `src/sim.js` over 20,000 ticks in three scenarios (`idle`,
+`walk`, `fly`) and prints mean, p50, p95, p99 and max milliseconds per tick as JSON.
+Options: `--ticks N`, `--warmup N`, `--out FILE`.
+
+`bench/baseline-win32-x64-node24.json` is the baseline recorded on tip `267f6f6` (Ryzen 5 PRO 230, Node 24.16). Compare only against reports from the same machine and Node version.
+
+Run-to-run noise (12 runs of 20,000 ticks on tip `267f6f6`, same machine, mean ms per tick):
+
+| Scenario | min | median | max | coefficient of variation |
+|---|---|---|---|---|
+| idle | 0.0077 | 0.0086 | 0.0182 | 32% |
+| walk | 0.0080 | 0.0088 | 0.0177 | 28% |
+| fly | 0.0043 | 0.0048 | 0.0142 | 47% |
+
+A single run can be 2x the median, so one run cannot show a regression. The apparent 40% slowdown
+between `88895b0` and `267f6f6` was noise: the minimums match. Use the median of at least 10 runs
+and the minimum as the reference, and call a change real only when the median moves by more than
+the spread above (roughly 2x). The `fly` scenario is the fastest because piloting returns early.
+The sim uses under 0.1% of a 60 Hz frame (16.67 ms) in every scenario. The saved JSON file is one
+representative run and carries the same noise. The p99 column ranges 0.008 to 0.094 ms across runs.
+The benchmark measures the headless sim only. Rendering cost
+(draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
+
+Run the benchmark before and after any change to `src/sim.js`, `src/contact.js` or the physics
+backend (Phase 2). Compare medians of at least 10 runs, as described above, not single runs.
