@@ -339,6 +339,21 @@ function liftPods(parts) {
   return pods;
 }
 
+// The sail controls as the force model uses them. A missing control keeps its
+// default (trim 0, full sail) and a finite one clamps to its range: reef to
+// [0, 1], trim to [-pi/2, pi/2]. If either is not a finite number the sail fails
+// closed for the tick, furled and sheeted to the hull, so a corrupt control can
+// neither throw nor produce force.
+function sailControls(ship) {
+  const trim = ship.sailTrim ?? 0;
+  const reef = ship.reef ?? 1;
+  if (!Number.isFinite(trim) || !Number.isFinite(reef)) return { trim: 0, reef: 0 };
+  return {
+    trim: Math.max(-Math.PI / 2, Math.min(Math.PI / 2, trim)),
+    reef: Math.max(0, Math.min(1, reef)),
+  };
+}
+
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   if (ship.moored) {
     // Moored to a dock: hold the berth, cancelling wind and gravity drift.
@@ -406,8 +421,8 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     if (speed > 1e-9) {
       // Trim offsets the sail's chord from the hull heading; reef scales the
       // working area. Defaults (0, 1) leave the force exactly as before.
-      const trim = ship.sailTrim ?? 0;
-      const area = SAIL_AREA * (ship.reef ?? 1);
+      const { trim, reef } = sailControls(ship);
+      const area = SAIL_AREA * reef;
       const aoa = angleOfAttack(apparent, -ship.yaw + trim);
       const liftN = sailLift(speed, aoa, area);
       const dragN = sailDrag(speed, aoa, area);
@@ -533,15 +548,17 @@ function passengerContact(ship, player, from, to, walking) {
 // safe default; helm and rope magnitudes are clamped to [-1, 1].
 const finite = (v) => (Number.isFinite(v) ? v : 0);
 const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+// A null or non-object input (a parsed JSON null, a stray number) is neutral.
 function sanitizeCommand(input) {
+  const source = input && typeof input === "object" ? input : {};
   return {
-    x: finite(input.x),
-    z: finite(input.z),
-    jump: input.jump === true,
-    thrust: unit(input.thrust),
-    steer: unit(input.steer),
-    lift: unit(input.lift),
-    reel: unit(input.reel),
+    x: finite(source.x),
+    z: finite(source.z),
+    jump: source.jump === true,
+    thrust: unit(source.thrust),
+    steer: unit(source.steer),
+    lift: unit(source.lift),
+    reel: unit(source.reel),
   };
 }
 
