@@ -54,11 +54,10 @@ run on `main` and re-run it.
 `walk`, `fly`) and prints mean, p50, p95, p99 and max milliseconds per tick as JSON.
 Options: `--ticks N`, `--warmup N`, `--out FILE`.
 
-`bench/baseline-win32-x64-node24.json` is the baseline recorded on commit `88895b0` (Ryzen 5 PRO
-230, Node 24.16). Compare only against reports from the same machine and Node version.
+`bench/baseline-win32-x64-node24.json` is the baseline recorded on tip `267f6f6` (Ryzen 5 PRO 230, Node 24.16). Compare only against reports from the same machine and Node version.
 The `fly` scenario is faster than `idle` because piloting returns early and skips player physics.
 
-Baseline summary: mean about 0.004 to 0.008 ms per tick, p99 under 0.035 ms. The sim uses well
+Baseline summary: mean about 0.011 ms per tick, p99 under 0.045 ms (about 40% slower than at 88895b0, which was 0.004 to 0.008 ms). The sim uses well
 under 1% of a 60 Hz frame. The benchmark measures the headless sim only. Rendering cost
 (draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
 
