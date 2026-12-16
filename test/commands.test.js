@@ -155,13 +155,8 @@ test("commands in one tick apply in list order", () => {
   assert.ok(helmFirst.piloting && !helmFirst.player.climb);
 });
 
-test("helm commands are idempotent across duplicates and repeated ticks", () => {
+test("helm commands are idempotent across repeated ticks", () => {
   const s = createState();
-  step(s, {}, [
-    { type: "helm", active: true },
-    { type: "helm", active: true },
-  ]);
-  assert.equal(s.piloting, true);
   for (let i = 0; i < 5; i++) step(s, {}, [{ type: "helm", active: true }]);
   assert.equal(s.piloting, true);
   step(s, {}, [{ type: "helm", active: false }]);
@@ -169,23 +164,15 @@ test("helm commands are idempotent across duplicates and repeated ticks", () => 
   assert.equal(s.piloting, false);
 });
 
-test("grapple and release in one tick contradict, so both are dropped", () => {
-  for (const pair of [
-    [{ type: "release" }, { type: "grapple", anchor: 1 }],
-    [{ type: "grapple", anchor: 1 }, { type: "release" }],
-  ]) {
-    const reference = createState();
-    step(reference, {}, [{ type: "grapple", anchor: 0 }]);
-    step(reference);
-    const s = createState();
-    step(s, {}, [{ type: "grapple", anchor: 0 }]);
-    step(s, {}, pair);
-    assert.equal(s.player.rope?.index, 0);
-    assert.equal(wire(s), wire(reference));
-  }
-  const free = createState();
-  step(free, {}, [{ type: "release" }, { type: "grapple", anchor: 0 }]);
-  assert.equal(free.player.rope, null);
+test("distinct line actions run in declared order", () => {
+  const swap = createState();
+  step(swap, {}, [{ type: "grapple", anchor: 0 }]);
+  step(swap, {}, [{ type: "release" }, { type: "grapple", anchor: 1 }]);
+  assert.equal(swap.player.rope?.index, 1);
+  const drop = createState();
+  step(drop, {}, [{ type: "grapple", anchor: 0 }]);
+  step(drop, {}, [{ type: "grapple", anchor: 1 }, { type: "release" }]);
+  assert.equal(drop.player.rope, null);
 });
 
 test("a grapple alone switches a held line", () => {
@@ -219,22 +206,37 @@ test("moor commands match moor and unmoor at a dock and are idempotent", () => {
   assert.equal(far.ship.moored, null); // too far from any dock
 });
 
-test("the first command of a type claims its slot even when it is unusable", () => {
-  const reference = createState();
-  step(reference);
+test("a repeated action type rejects the whole envelope before any action runs", () => {
+  for (const envelope of [
+    [
+      { type: "helm", active: true },
+      { type: "helm", active: true },
+    ],
+    [
+      { type: "grapple", anchor: 9 },
+      { type: "grapple", anchor: 1 },
+    ],
+    [
+      { type: "grapple", anchor: 0 },
+      { type: "grapple", anchor: 1 },
+    ],
+    [{ type: "climb" }, { type: "helm", active: true }, { type: "climb" }],
+    [{ type: "helm" }, { type: "moor", active: true }, { type: "helm", active: true }],
+  ]) {
+    const reference = createState();
+    install(reference, lookout(), true);
+    reference.player.pos.set(2, 0, 1);
+    step(reference);
+    const s = createState();
+    install(s, lookout(), true);
+    s.player.pos.set(2, 0, 1);
+    step(s, {}, envelope);
+    assert.equal(wire(s), wire(reference), JSON.stringify(envelope));
+  }
+  // Unknown types are ignored, not counted, so they never reject an envelope.
   const s = createState();
-  step(s, {}, [
-    { type: "grapple", anchor: 9 },
-    { type: "grapple", anchor: 1 },
-  ]);
-  assert.equal(s.player.rope, null);
-  assert.equal(wire(s), wire(reference));
-  const valid = createState();
-  step(valid, {}, [
-    { type: "grapple", anchor: 0 },
-    { type: "grapple", anchor: 1 },
-  ]);
-  assert.equal(valid.player.rope?.index, 0);
+  step(s, {}, [{ type: "teleport" }, { type: "teleport" }, { type: "helm", active: true }]);
+  assert.equal(s.piloting, true);
 });
 
 test("commands whose rules are not met do nothing", () => {

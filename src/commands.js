@@ -14,13 +14,14 @@
 // turns a client's target ID and aim into an anchor against its own geometry
 // before building a command, and never forwards a client-supplied point.
 //
-// The step that advances `state.tick` from t to t + 1 applies the commands
-// stamped t, before any movement, in list order. At most one command of each
-// type is considered per tick: the first claims the type's slot, even if it is
-// unusable, and later ones are ignored. grapple and release in the same tick
-// contradict each other, so both are dropped; grapple alone already switches a
-// held line. Malformed or unknown commands are ignored rather than thrown, so
-// bad data cannot stop a tick loop. This module validates; `sim.js` applies.
+// One tick's list is one envelope. The step that advances `state.tick` from t
+// to t + 1 applies the commands stamped t, before any movement, in declared
+// order, so distinct actions such as release then grapple run in that order.
+// An envelope may hold at most one action of each type: if any known type
+// appears twice, the whole envelope is rejected before any action runs, so a
+// failed grapple can never be followed by a second attempt. Malformed or
+// unknown commands are ignored rather than thrown, so bad data cannot stop a
+// tick loop. This module validates; `sim.js` applies.
 // `install` is not a command yet: a part map carries runtime health, and its
 // replay-safe form belongs to the Phase 9 build-command design.
 
@@ -80,18 +81,17 @@ export function readAnchor(data, parts, hookCount) {
   return { local, part: data.part };
 }
 
-// Validate one tick's commands. Returns [{ type, anchor?, active? }] in list
-// order, with only the first command of each type considered, unusable entries
-// removed and a contradictory grapple and release both dropped.
+// Validate one tick's envelope. Returns [{ type, anchor?, active? }] in declared
+// order with unusable entries removed, or [] when a known type is repeated.
 export function readCommands(list, parts, hookCount) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
   const accepted = [];
   for (const command of list) {
     const type = command?.type;
-    if (typeof type !== "string" || !COMMAND_TYPES.includes(type) || seen.has(type)) continue;
-    // The first command of a type claims that type's slot for the tick, even if
-    // its fields turn out to be unusable.
+    if (typeof type !== "string" || !COMMAND_TYPES.includes(type)) continue;
+    // A repeated type rejects the envelope, even if the first was unusable.
+    if (seen.has(type)) return [];
     seen.add(type);
     if (DESIRED.has(type)) {
       if (typeof command.active === "boolean") accepted.push({ type, active: command.active });
@@ -100,7 +100,5 @@ export function readCommands(list, parts, hookCount) {
       if (anchor !== null) accepted.push({ type, anchor });
     } else accepted.push({ type });
   }
-  if (seen.has("grapple") && seen.has("release"))
-    return accepted.filter(({ type }) => type !== "grapple" && type !== "release");
   return accepted;
 }
