@@ -16,6 +16,10 @@ export const chest = 0.85;
 const HEAD = 1.95;
 // Effective sail area in m^2 for the aero force model.
 const SAIL_AREA = 12;
+// Fraction of the cross-track (sideways) sail force that reaches the hull as
+// leeway; the keel resists the rest. shortcut: constant, not a function of hull
+// shape or speed - refine when the hull models lateral resistance.
+const SAIL_LEEWAY = 0.35;
 
 export function createState() {
   return {
@@ -189,11 +193,10 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   ship.bank += ship.rollRate * DT;
   ship.vel.x *= 1 - DT * handling.drag;
   ship.vel.z *= 1 - DT * handling.drag;
-  // Sail thrust: a set wind and a raised mast drive the hull forward. Zero wind
+  // Sail force: a set wind and a raised mast drive the hull. Zero wind
   // contributes nothing (early skip), so engine-only trials stay byte-for-byte
-  // unchanged. shortcut: simplified model - only the component of the sail force
-  // along the heading is applied (no leeway/side-slip); refine when the hull
-  // models side-slip.
+  // unchanged. Drag drives a dead run (downwind), lift drives a reach; the
+  // along-heading part is forward drive and the cross part is leeway.
   const wind = ship.wind;
   if ((wind.x || wind.z) && hasMast(ship.parts)) {
     const apparent = apparentWind(wind, { x: ship.vel.x, z: ship.vel.z });
@@ -204,13 +207,19 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
       const dragN = sailDrag(speed, aoa, SAIL_AREA);
       const dirx = apparent.x / speed;
       const dirz = apparent.z / speed;
-      // Drag acts downwind; lift 90 degrees from it. Combine the two, then keep
-      // the component along the heading as useful forward thrust.
+      // Drag acts downwind; lift 90 degrees from it. Combine into one force.
       const fx = dragN * dirx - liftN * dirz;
       const fz = dragN * dirz + liftN * dirx;
-      const along = (fx * forward.x + fz * forward.z) / handling.mass;
-      ship.vel.x += along * forward.x * DT;
-      ship.vel.z += along * forward.z * DT;
+      // Split into drive (along the heading) and leeway (across it). Drive is
+      // applied in full; only SAIL_LEEWAY of the cross force reaches the hull.
+      const crossx = -forward.z; // starboard unit in the x-z plane
+      const crossz = forward.x;
+      const along = fx * forward.x + fz * forward.z;
+      const cross = fx * crossx + fz * crossz;
+      const ax = along * forward.x + SAIL_LEEWAY * cross * crossx;
+      const az = along * forward.z + SAIL_LEEWAY * cross * crossz;
+      ship.vel.x += (ax / handling.mass) * DT;
+      ship.vel.z += (az / handling.mass) * DT;
     }
   }
   const pods = liftPods(ship.parts);

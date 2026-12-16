@@ -44,11 +44,13 @@ export function sailLift(apparentSpeedValue, aoaRadians, area, coeffMax = CL_MAX
   return q * coeffMax * Math.sin(2 * aoaRadians);
 }
 
-// Drag force magnitude. The coefficient follows sin^2(aoa) (equivalently
-// (1 - cos(2*aoa))/2): zero along the chord, rising monotonically with |aoa| to
-// coeffMax when the sail is square to the wind.
+// Drag force magnitude, acting downwind. A running sail is drag-driven, so the
+// coefficient follows (1 + cos aoa)/2: greatest dead-downwind (aoa 0, the sail
+// eased square to the breeze), falling to zero head-to-wind (aoa +/-PI, the sail
+// flagging). It is even in aoa, so the side the wind blows from does not change
+// the magnitude. This replaces the earlier sin^2(aoa) curve, which modelled a
+// fixed fore-and-aft sail and wrongly gave zero drag dead-downwind.
 export function sailDrag(apparentSpeedValue, aoaRadians, area, coeffMax = CD_MAX) {
   const q = 0.5 * RHO * area * apparentSpeedValue * apparentSpeedValue;
-  const s = Math.sin(aoaRadians);
-  return q * coeffMax * s * s;
+  return (q * coeffMax * (1 + Math.cos(aoaRadians))) / 2;
 }
