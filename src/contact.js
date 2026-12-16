@@ -2,6 +2,10 @@ import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core
 import { catalog, custom, directions, engines, pieces } from "./hull.js";
 import { islands } from "./terrain.js";
 
+// Contact radius (m) of a dock platform for impact attribution. shortcut: a
+// sphere at the dock point, not the real pier mesh.
+const DOCK_RADIUS = 1;
+
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
 const shapes = [];
 function ball(part, x, y, z, r) {
@@ -31,21 +35,12 @@ const solids = islands.map(({ wedges, cliffs }) => {
   return { bounds, faces };
 });
 
-export function collide(ship, onlyPart) {
-  const blocks = pieces(ship.parts);
-  const reach = blocks.reduce(
-    (r, [, p]) =>
-      Math.max(r, Math.hypot(p.x, p.y, p.z) + (p.type === "sail" ? 6 : p.type === "ramp" ? 2 : 1)),
-    8,
-  );
-  const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < reach);
-  if (!nearby.length) return null;
-  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
-  const center = new Vector3(),
-    nearest = new Vector3(),
-    normal = new Vector3();
+// The hull's collider spheres in ship-local space: the static hull/mast/engine
+// shapes (fixed starter) plus one set per placed piece. Shared by collide (vs
+// islands) and dockImpact (vs a dock) so both attribute a strike the same way.
+function buildColliders(ship) {
   const colliders = custom(ship.parts) ? [] : shapes.slice();
-  for (const [part, p] of blocks) {
+  for (const [part, p] of pieces(ship.parts)) {
     const add = (x, y, z, r) =>
       colliders.push({ part, local: new Vector3(p.x + x, p.y + y, p.z + z), r });
     if (engines[p.type]) {
@@ -88,6 +83,23 @@ export function collide(ship, onlyPart) {
       for (const dz of [-0.25, 0.25])
         colliders.push({ part, local: new Vector3(p.x + dx, p.y - 0.13, p.z + dz), r: 0.35 });
   }
+  return colliders;
+}
+
+export function collide(ship, onlyPart) {
+  const blocks = pieces(ship.parts);
+  const reach = blocks.reduce(
+    (r, [, p]) =>
+      Math.max(r, Math.hypot(p.x, p.y, p.z) + (p.type === "sail" ? 6 : p.type === "ramp" ? 2 : 1)),
+    8,
+  );
+  const nearby = solids.filter((s) => s.bounds.distanceToPoint(ship.pos) < reach);
+  if (!nearby.length) return null;
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const center = new Vector3(),
+    nearest = new Vector3(),
+    normal = new Vector3();
+  const colliders = buildColliders(ship);
   let impact = null;
   // At 60 Hz the fastest tip travels less than the smallest radius per step.
   // Correct the deepest overlap first, then check again at the corrected pose.
@@ -122,4 +134,31 @@ export function collide(ship, onlyPart) {
     if (normal.y < -0.55) ship.altitude = Math.min(ship.altitude, ship.pos.y + 0.5);
   }
   return impact;
+}
+
+// Attribute a dock strike to the hull part nearest the dock, mirroring the
+// island attribution above: the struck part is the closest collider sphere and
+// the speed is the closing speed toward the dock point. Returns { part, speed }
+// or null. The caller (sim.moor, on a too-fast berth attempt) passes the dock
+// and calls parts.damage() with the result. shortcut: nearest sphere to the dock
+// point, no pushout - a dock impact is a hard arrival, not a bounce.
+export function dockImpact(ship, dock) {
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const dockCenter = new Vector3(dock.x, dock.y, dock.z);
+  const center = new Vector3();
+  const normal = new Vector3();
+  let best = null;
+  for (const shape of buildColliders(ship)) {
+    if (ship.parts[shape.part].type === "empty") continue;
+    center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
+    const distance = center.distanceTo(dockCenter);
+    if (distance >= shape.r + DOCK_RADIUS) continue; // not touching the platform
+    normal.subVectors(center, dockCenter);
+    if (normal.lengthSq() > 0) normal.normalize();
+    else normal.set(0, 1, 0);
+    // The struck part is the contacting sphere driven hardest into the dock.
+    const speed = Math.max(0, -normal.dot(ship.vel));
+    if (!best || speed > best.speed) best = { part: shape.part, speed };
+  }
+  return best;
 }
