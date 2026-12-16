@@ -48,6 +48,9 @@ export function unmoor(state) {
 
 export function createState() {
   return {
+    // Whole fixed ticks since creation. `time` stays a running sum of DT so
+    // existing results are unchanged; use `tick` to order and stamp events.
+    tick: 0,
     time: 0,
     ship: {
       pos: new Vector3(),
@@ -357,6 +360,7 @@ export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
+  state.tick += 1;
   state.time += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
