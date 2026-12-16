@@ -66,6 +66,13 @@ export function damage(parts, { part, speed }) {
   struck.health = Math.max(0, struck.health - loss);
 }
 
+// Restore one part to full health, leaving every other part untouched. Dock
+// repairs are free while supplies and crafting are parked, mirroring Repair all
+// for a single part. Mutates in place like damage(); an unknown id is a no-op.
+export function repairPart(parts, id) {
+  if (parts[id]) parts[id].health = 100;
+}
+
 // Use moments about the assembled center. A wide frame resists yaw.
 function hullStats(parts) {
   const blocks = pieces(parts);
