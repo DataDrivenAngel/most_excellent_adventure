@@ -1,6 +1,7 @@
 import { angleOfAttack, apparentSpeed, apparentWind, sailDrag, sailLift } from "./aero.js";
 import {
   along,
+  catalog,
   custom,
   deckHeight,
   directions,
@@ -45,6 +46,10 @@ const RUDDER_FULL = 2;
 const RUDDER_FLOOR = 0.78;
 const FIN_DAMP = 1.1;
 const FIN_MAX = 0.85;
+// Power drawn per second at full drive, and power restored per unit of fuel a
+// generator burns. shortcut: flat rates, not modelled per engine or throttle.
+const ENGINE_DRAW = 300;
+const CHARGE_PER_FUEL = 1;
 
 // Try to moor to the nearest dock. Succeeds only when a dock is within its
 // radius horizontally, close enough in altitude, and the ship is slow; then the
@@ -87,6 +92,11 @@ export function createState() {
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
       debris: [], // free bodies shed from broken sections, see detachBroken
+      power: 0, // current charge; maxPower 0 means no store fitted (engines unlimited)
+      maxPower: 0,
+      fuel: 0, // current fuel; a generator burns it to recharge the store
+      maxFuel: 0,
+      altitudeTarget: null, // when set, the ship trims toward this altitude within lift
     },
     piloting: false,
     player: {
@@ -290,6 +300,22 @@ function detachBroken(ship, time) {
   }
 }
 
+// Summed energy capacity of the fitted parts: power-store capacity, fuel-tank
+// capacity, and generator recharge rate. maxPower 0 means no store is fitted.
+function energyCapacity(parts) {
+  let maxPower = 0;
+  let maxFuel = 0;
+  let recharge = 0;
+  for (const p of Object.values(parts)) {
+    const c = catalog[p.type];
+    if (!c) continue;
+    maxPower += c.store ?? 0;
+    maxFuel += c.tank ?? 0;
+    recharge += c.recharge ?? 0;
+  }
+  return { maxPower, maxFuel, recharge };
+}
+
 // Number of fins fitted. None means fly skips leeway damping entirely, so a
 // hull without a fin behaves exactly as before.
 function finCount(parts) {
@@ -321,6 +347,30 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
   ship.spin += (4 + ship.drive * 24) * DT;
+  // Energy: with a power store fitted, engines draw charge to make thrust and go
+  // dead when it empties; a generator burns fuel to recharge it. No store
+  // (maxPower 0) -> engines are unlimited and powerFactor stays 1, exactly as
+  // today. UI gauges read ship.power/maxPower/fuel/maxFuel.
+  const energy = energyCapacity(ship.parts);
+  ship.maxPower = energy.maxPower;
+  ship.maxFuel = energy.maxFuel;
+  let powerFactor = 1;
+  if (energy.maxPower > 0) {
+    ship.power = Math.max(0, Math.min(energy.maxPower, ship.power));
+    ship.fuel = Math.max(0, Math.min(energy.maxFuel, ship.fuel));
+    if (energy.recharge > 0 && ship.fuel > 0 && ship.power < energy.maxPower) {
+      const add = Math.min(
+        energy.recharge * DT,
+        energy.maxPower - ship.power,
+        ship.fuel * CHARGE_PER_FUEL,
+      );
+      ship.power += add;
+      ship.fuel -= add / CHARGE_PER_FUEL;
+    }
+    if (ship.power > 0)
+      ship.power = Math.max(0, ship.power - ENGINE_DRAW * Math.abs(ship.drive) * DT);
+    else powerFactor = 0; // empty store -> dead engines
+  }
   // Rudder authority scales with apparent airflow over the control surface: a
   // ship moving fast (or in a strong breeze) answers the helm fully, a near-
   // stationary one only weakly. At the flight trials' airspeeds airflow exceeds
@@ -331,7 +381,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     (-steer * handling.turn * authority + handling.bias * ship.drive - ship.turn) * 3 * DT;
   ship.yaw += ship.turn * DT;
   const forward = new Vector3(Math.cos(ship.yaw), 0, -Math.sin(ship.yaw));
-  ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * DT);
+  ship.vel.addScaledVector(forward, ship.drive * handling.acceleration * powerFactor * DT);
   const tilt = -ship.turn * (0.055 + Math.min(0.12, Math.abs(ship.vel.dot(forward)) * 0.018));
   // High loads reduce the righting moment. Keep enough restoring force for
   // even a fully covered upper deck to recover when the pilot lets go.
@@ -418,6 +468,12 @@ export function install(state, parts, replace) {
   ship.impact = null;
   player.rope = null;
   player.climb = null;
+  // A refit leaves the ship fully charged and fuelled (0/0 when no energy parts).
+  const energy = energyCapacity(parts);
+  ship.maxPower = energy.maxPower;
+  ship.maxFuel = energy.maxFuel;
+  ship.power = energy.maxPower;
+  ship.fuel = energy.maxFuel;
   if (replace || state.piloting) {
     player.pos.copy(deckWorld(ship, station(ship, state.piloting)));
     player.run.setScalar(0);
