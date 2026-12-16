@@ -40,3 +40,11 @@ test("withinLiftLimit is true when capacity meets or exceeds weight, false other
   assert.equal(withinLiftLimit(9000, 9000), true); // exactly equal still lifts
   assert.equal(withinLiftLimit(8000, 9000), false);
 });
+
+test("unreadable health or type contributes nothing instead of poisoning the total", () => {
+  const intact = { type: "lift", health: 100 };
+  for (const health of [Number.NaN, Infinity, -Infinity, undefined, null, "50"])
+    assert.equal(liftCapacity([{ type: "lift", health }, intact]), LIFT.lift);
+  for (const type of ["toString", "constructor", "__proto__", undefined])
+    assert.equal(liftCapacity([{ type, health: 100 }, intact]), LIFT.lift);
+});
