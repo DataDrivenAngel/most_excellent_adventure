@@ -4,7 +4,7 @@
 
 This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
 
-The boundaries were audited on `bbb80fc` and revalidated on `678c404`, which includes the additive material, cargo-mass, sail-aerodynamics and builder-input modules. The latter baseline is Biome clean with 86 passing tests.
+The boundaries were audited on `bbb80fc` and revalidated on `de0439e`, which includes the additive material, cargo-mass, sail-aerodynamics, builder-input and QA trace modules. The latter baseline is Biome clean with 88 passing tests.
 
 ## Simulation contract
 
