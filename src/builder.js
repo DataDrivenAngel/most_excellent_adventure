@@ -8,12 +8,15 @@ import {
   disconnected,
   example,
   lookout,
+  massOf,
+  materials,
   piece,
   placementError,
   rampOver,
   snapAccess,
 } from "./hull.js";
 import { starter } from "./parts.js";
+import { cleanMaterial } from "./ui-input.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -56,6 +59,14 @@ export function builder(change, refresh) {
   byId("upper").onclick = () => chooseLevel(true);
   const cells = [];
   for (const [type, info] of Object.entries(catalog)) tool.add(new Option(info.name, type));
+  // Let the player build a part in Wood (default) or Metal. Created here so
+  // index.html stays unchanged; it sits beside the piece picker in #tools.
+  const material = document.createElement("select");
+  material.id = "material";
+  material.setAttribute("aria-label", "Build material");
+  for (const [key, info] of Object.entries(materials)) material.add(new Option(info.name, key));
+  byId("tools").insertBefore(material, byId("rotate"));
+  material.onchange = refresh;
   const openLibrary = designs(
     () => parts,
     (plan) => {
@@ -108,17 +119,20 @@ export function builder(change, refresh) {
     refresh();
   };
 
-  const candidate = (x, z) =>
-    snapAccess(
-      parts,
-      piece(
-        tool.value,
-        x,
-        z,
-        tool.value === "pillar" ? 1 : upper ? 2 : 0,
-        catalog[tool.value].system ? 0 : rotation,
-      ),
+  const candidate = (x, z) => {
+    const p = piece(
+      tool.value,
+      x,
+      z,
+      tool.value === "pillar" ? 1 : upper ? 2 : 0,
+      catalog[tool.value].system ? 0 : rotation,
     );
+    // Only stamp a non-default material, so a wood part stays byte-identical to
+    // what older designs and saves already hold (hull.js treats absent as wood).
+    const chosen = cleanMaterial(material.value);
+    if (chosen !== "wood") p.material = chosen;
+    return snapAccess(parts, p);
+  };
   function fixed(x, z) {
     return !upper && ((!custom(parts) && core(x, z)) || (!x && !z));
   }
@@ -141,7 +155,7 @@ export function builder(change, refresh) {
           ? "Fixed core"
           : installed
             ? `Remove ${catalog[installed.type].name} · ${installed.health}% health`
-            : issue || `Add ${catalog[p.type].name} · ${catalog[p.type].mass} kg`;
+            : issue || `Add ${catalog[p.type].name} · ${Math.round(massOf(p))} kg`;
       };
       button.onpointerenter = preview;
       button.onfocus = preview;
