@@ -534,14 +534,18 @@ function passengerContact(ship, player, from, to, walking) {
 const finite = (v) => (Number.isFinite(v) ? v : 0);
 const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
 function sanitizeCommand(input) {
+  // A command that is null or not an object (a dropped or malformed packet,
+  // `step(state, null)`) reads as empty, so every field takes its safe default
+  // instead of throwing on property access.
+  const c = input && typeof input === "object" ? input : {};
   return {
-    x: finite(input.x),
-    z: finite(input.z),
-    jump: input.jump === true,
-    thrust: unit(input.thrust),
-    steer: unit(input.steer),
-    lift: unit(input.lift),
-    reel: unit(input.reel),
+    x: finite(c.x),
+    z: finite(c.z),
+    jump: c.jump === true,
+    thrust: unit(c.thrust),
+    steer: unit(c.steer),
+    lift: unit(c.lift),
+    reel: unit(c.reel),
   };
 }
 
