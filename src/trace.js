@@ -1,0 +1,58 @@
+// A deterministic input-trace harness. No renderer, wall clock or browser input here.
+// The sim advances in whole DT ticks, so a recorded trace ends at the same pose no
+// matter the render frame rate. This module replays a trace through the same
+// fixed-timestep accumulator the game loop uses and lets a test prove that.
+
+import { createState, DT, step } from "./sim.js";
+
+// A trace is a list of segments; each applies one input for `ticks` sim steps.
+// Flattened, it is the exact sequence of inputs the sim consumes, one per DT.
+export function flatten(trace) {
+  const inputs = [];
+  for (const segment of trace) {
+    const ticks = segment.ticks ?? 1;
+    for (let i = 0; i < ticks; i++) inputs.push(segment.input ?? {});
+  }
+  return inputs;
+}
+
+// Replay a trace as if rendered at `fps` frames per second. Each frame adds its
+// slice of wall time to the accumulator (clamped like the game loop), then the
+// sim drains whole DT ticks from it. The pose at the end does not depend on fps.
+// Returns the final state and the number of ticks actually run.
+export function replay(trace, fps) {
+  const inputs = flatten(trace);
+  const state = createState();
+  const frameDt = 1 / fps;
+  const duration = inputs.length * DT;
+  let accumulator = 0;
+  let elapsed = 0;
+  let tick = 0;
+  const drain = () => {
+    // The tolerance absorbs floating-point drift in the accumulated frame times
+    // so the same tick lands on every frame rate.
+    while (accumulator >= DT - 1e-9 && tick < inputs.length) {
+      step(state, inputs[tick]);
+      tick++;
+      accumulator -= DT;
+    }
+  };
+  while (elapsed < duration - 1e-9) {
+    accumulator += Math.min(frameDt, 0.1);
+    elapsed += frameDt;
+    drain();
+  }
+  return { state, tick };
+}
+
+// A short representative trace: run across the deck, jump off, then steer in the
+// air. Enough motion to catch any frame-rate dependence, and it ends airborne and
+// well away from the spawn (short enough not to fall far enough to respawn).
+export function sampleTrace() {
+  return [
+    { ticks: 25, input: { z: 1 } },
+    { ticks: 1, input: { z: 1, jump: true } },
+    { ticks: 60, input: { x: 1 } },
+    { ticks: 30, input: { x: -1, z: -1 } },
+  ];
+}
