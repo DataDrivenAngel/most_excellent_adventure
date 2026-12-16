@@ -145,6 +145,12 @@ export function blocks(boat) {
         mesh.material.vertexColors = false;
         mesh.material.color.set(p.invalid ? 0xff5641 : 0x53ffd8);
         mesh.position.y += 0.025;
+      } else if (p.material === "metal") {
+        // Metal parts read as cool, shiny steel and still darken as they take damage.
+        const wear = 0.55 + p.health * 0.0045;
+        mesh.material.color.setRGB(wear * 0.8, wear * 0.86, wear);
+        mesh.material.metalness = 0.9;
+        mesh.material.roughness = 0.35;
       } else mesh.material.color.setRGB(1, 0.4 + p.health * 0.006, 0.4 + p.health * 0.006);
     }
   };
