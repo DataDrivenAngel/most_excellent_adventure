@@ -1,3 +1,4 @@
+import { ITEMS } from "./cargo.js";
 import { designs } from "./designs.js";
 import {
   bare,
@@ -15,8 +16,9 @@ import {
   rampOver,
   snapAccess,
 } from "./hull.js";
+import { liftStatus } from "./lift-readout.js";
 import { starter } from "./parts.js";
-import { cleanMaterial } from "./ui-input.js";
+import { cleanMaterial, cleanQty } from "./ui-input.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -67,6 +69,50 @@ export function builder(change, refresh) {
   for (const [key, info] of Object.entries(materials)) material.add(new Option(info.name, key));
   byId("tools").insertBefore(material, byId("rotate"));
   material.onchange = refresh;
+  // Crate loadout: the quantities stamped onto a crate as its `contents` when it
+  // is placed. Every entry passes through cleanQty, so a blank, negative or
+  // non-numeric field becomes 0 before it can reach the model (the numeric UI
+  // boundary flagged in review). shortcut: one shared loadout for new crates; to
+  // re-load a placed crate, remove it and drop a fresh one.
+  const cargoItems = Object.keys(ITEMS).filter((item) => item !== "crate_empty_tare");
+  const loadout = {};
+  const crateEditor = document.createElement("fieldset");
+  crateEditor.id = "crateLoadout";
+  crateEditor.hidden = true;
+  const legend = document.createElement("legend");
+  legend.textContent = "Crate contents";
+  crateEditor.append(legend);
+  for (const item of cargoItems) {
+    loadout[item] = 0;
+    const field = document.createElement("label");
+    field.textContent = `${item[0].toUpperCase()}${item.slice(1)} · ${ITEMS[item]} kg `;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.step = "1";
+    input.inputMode = "numeric";
+    input.value = "0";
+    input.setAttribute("aria-label", `${item} quantity per crate`);
+    input.onchange = () => {
+      const qty = cleanQty(input.value);
+      loadout[item] = qty;
+      input.value = String(qty); // reflect the sanitized value back into the field
+    };
+    field.append(input);
+    crateEditor.append(field);
+  }
+  byId("hint").insertAdjacentElement("afterend", crateEditor);
+  // Installed lift capacity against the loaded weight, so a player can see whether
+  // the pods hold the ship. Numbers come from the pure lift-readout helper.
+  const liftOut = document.createElement("div");
+  liftOut.id = "liftReadout";
+  liftOut.setAttribute("role", "status");
+  liftOut.setAttribute("aria-live", "polite");
+  crateEditor.insertAdjacentElement("afterend", liftOut);
+  const crateContents = () =>
+    cargoItems
+      .map((item) => ({ item, qty: cleanQty(loadout[item]) }))
+      .filter((entry) => entry.qty > 0);
   const openLibrary = designs(
     () => parts,
     (plan) => {
@@ -131,6 +177,12 @@ export function builder(change, refresh) {
     // what older designs and saves already hold (hull.js treats absent as wood).
     const chosen = cleanMaterial(material.value);
     if (chosen !== "wood") p.material = chosen;
+    // A crate carries the current loadout; omit the field when empty so a bare
+    // crate stays byte-identical to other parts.
+    if (tool.value === "crate") {
+      const contents = crateContents();
+      if (contents.length) p.contents = contents;
+    }
     return snapAccess(parts, p);
   };
   function fixed(x, z) {
@@ -274,6 +326,13 @@ export function builder(change, refresh) {
         button.setAttribute("aria-label", `${label} at ${x}, ${z}`);
       }
       hint.textContent = help();
+      crateEditor.hidden = tool.value !== "crate";
+      const lift = liftStatus(parts);
+      const kN = (n) => (n / 1000).toFixed(1);
+      liftOut.textContent = lift.within
+        ? `Lift ${kN(lift.capacity)} kN · Load ${kN(lift.weight)} kN · Spare ${kN(lift.remaining)} kN`
+        : `Lift ${kN(lift.capacity)} kN · Load ${kN(lift.weight)} kN · Over by ${kN(-lift.remaining)} kN`;
+      liftOut.classList.toggle("over", !lift.within);
       if (!loose.length) return "";
       const where = high === loose.length ? "Upper" : high ? "both levels" : "Main";
       return `Loose pieces on ${where}. Reconnect or Undo.`;
