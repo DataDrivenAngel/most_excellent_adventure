@@ -15,7 +15,7 @@ import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide } from "./contact.js";
+import { collide, dockImpact } from "./contact.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -60,7 +60,14 @@ export function moor(state) {
   if (!dock) return false;
   const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
   if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > MOOR_MAX_RISE) return false;
-  if (ship.vel.length() > MOOR_MAX_SPEED) return false;
+  if (ship.vel.length() > MOOR_MAX_SPEED) {
+    // Came in too hot to berth: a dock impact (roadmap sec 5). Attribute the
+    // damage to the part nearest the dock, like an island strike, then refuse
+    // the moor so the pilot must slow down and try again.
+    const hit = dockImpact(ship, dock);
+    if (hit && hit.speed > 1) damage(ship.parts, hit);
+    return false;
+  }
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
   ship.vel.setScalar(0);
   ship.turn = 0;
