@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
+import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -175,6 +176,45 @@ $("takeHelm").onclick = () => {
 $("closeYard").onclick = () => yard.dialog.close();
 $("resume").onclick = () => pause(false);
 
+// Power and fuel charge gauges, overlaid on the HUD. Native <meter> elements are
+// accessible and render a bar without extra CSS. Each row hides when its store is
+// absent; values are read defensively in render() so this works before and after
+// the energy sim slice lands.
+function makeGauge(label) {
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;align-items:center;gap:6px";
+  const name = document.createElement("span");
+  name.textContent = label;
+  const meter = document.createElement("meter");
+  meter.min = 0;
+  meter.max = 1;
+  meter.low = 0.15;
+  meter.setAttribute("aria-label", `${label} charge`);
+  const value = document.createElement("output");
+  row.append(name, meter, value);
+  return { row, meter, value };
+}
+const gaugeBox = document.createElement("div");
+gaugeBox.id = "gauges";
+gaugeBox.style.cssText =
+  "position:fixed;left:14px;top:112px;display:flex;flex-direction:column;gap:4px;font:12px system-ui;color:#fff;text-shadow:0 1px 2px #000;z-index:4;pointer-events:none";
+const powerGauge = makeGauge("Power");
+const fuelGauge = makeGauge("Fuel");
+gaugeBox.append(powerGauge.row, fuelGauge.row);
+document.body.append(gaugeBox);
+function setGauge(g, value, max) {
+  g.row.hidden = !(Number(max) > 0);
+  const frac = gaugeFill(value, max);
+  g.meter.value = frac;
+  g.value.textContent = `${Math.round(frac * 100)}%`;
+}
+// Discoverable hint for the altitude-trim keys, in the flight controls footer.
+const altHint = document.createElement("span");
+const altKbd = document.createElement("kbd");
+altKbd.textContent = "- / =";
+altHint.append(altKbd, " Altitude");
+$("flight").append(altHint);
+
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 function showTime() {
   $("clock").textContent = clock.format(new Date());
@@ -196,6 +236,12 @@ function press(code) {
   if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
   if (code === "KeyT")
     state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
+  // Altitude trim (- / =): lower or raise the hold altitude the sim seeks. Seed
+  // from the current height when unset, then step by 5 m within the flight band.
+  if (code === "Minus" || code === "Equal") {
+    const current = state.ship.altitudeTarget ?? state.ship.pos.y;
+    state.ship.altitudeTarget = clampAltitude(current + (code === "Equal" ? 5 : -5));
+  }
   // Moor (G) holds the ship at a nearby dock when slow enough; press again to cast off.
   if (code === "KeyG") {
     if (state.ship.moored) unmoor(state);
@@ -476,10 +522,17 @@ function render() {
     const bmag = Math.hypot(bx, bz);
     const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
     const heading = headingToCompass(ship.yaw);
+    const hold = formatAltitudeTarget(ship.altitudeTarget ?? ship.pos.y);
     $("length").textContent =
-      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
+      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
   if (ship.moored) $("status").textContent = "Moored";
+  // Charge gauges read the energy store defensively; the box hides with no store.
+  const maxPower = ship.maxPower ?? 0;
+  const maxFuel = ship.maxFuel ?? 0;
+  setGauge(powerGauge, ship.power ?? 0, maxPower);
+  setGauge(fuelGauge, ship.fuel ?? 0, maxFuel);
+  gaugeBox.hidden = !(maxPower > 0) && !(maxFuel > 0);
   renderer.render(scene, camera);
 }
 let last = performance.now(),
