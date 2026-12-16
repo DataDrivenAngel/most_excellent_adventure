@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `bdac83b`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `de0439e`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -100,7 +100,7 @@ Log every tick longer than 16.7 ms with its cause.
 - **B3** A 355-part design takes 50.8 ms to validate. Before Phase 9, either validate outside the tick loop in a worker thread or make `assemble()` faster, and keep the submission limit above. Measure again on the server host.
 - **B4** Build commands carry the server's blueprint revision. The server assigns revisions. A stale revision gets a fresh blueprint.
 - **B5** Edit permission is server state: one crew member, while moored. Reject and count other edits.
-- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. When `material`, lift modules or cargo join the saved or shared format, the validator must reject unknown keys and non-finite numbers.
+- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. The builder already passes its material choice through `cleanMaterial()` in `src/ui-input.js`, which uses `Object.hasOwn`, but `materialOf()` itself is still unguarded. When `material`, lift modules or cargo join the saved or shared format, the validator must reject unknown keys and non-finite numbers.
 
 ## Phase 11 gate: persistence
 
