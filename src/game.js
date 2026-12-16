@@ -17,6 +17,7 @@ import {
   toggleHelm,
 } from "./sim.js";
 import { sky } from "./sky.js";
+import { pickTarget } from "./targeting.js";
 import { setupTouch } from "./touch.js";
 import { makeWind } from "./wind.js";
 
@@ -327,26 +328,44 @@ function render() {
     }
     line.instanceMatrix.needsUpdate = true;
   }
-  // Prefer a ring when aiming directly at it.
+  // Prefer a ring when aiming directly at it. Score every visible ring on camera
+  // aim, input direction and distance, and keep the held ring unless another clearly
+  // beats it, so near-equal rings do not flicker (see src/targeting.js).
   const direction = camera.getWorldDirection(new T.Vector3());
+  const held = typeof selected === "number" ? selected : null;
+  // Movement input in world space, matching update()'s stick-to-world mapping.
+  const ix = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
+  const iz = T.MathUtils.clamp(keys.has("KeyS") - keys.has("KeyW") + touch.axes.z, -1, 1);
+  const inputX = ix * Math.cos(yaw) + iz * Math.sin(yaw);
+  const inputZ = iz * Math.cos(yaw) - ix * Math.sin(yaw);
+  const inputLen = Math.hypot(inputX, inputZ);
+  const eye = p.pos.clone().addScaledVector(up, 0.85);
+  const candidates = [];
   let best = -Infinity;
   for (let i = 0; i < hooks.length; i++) {
     const marker = markers[i];
     const world = anchor(ship, i);
-    const dot = world.clone().sub(camera.position).normalize().dot(direction);
-    if (dot > best) {
-      best = dot;
-      selected = i;
-    }
+    const align = world.clone().sub(camera.position).normalize().dot(direction);
+    if (align > best) best = align;
     const projected = world.project(camera);
-    marker.hidden =
-      state.piloting ||
-      Math.abs(projected.z) > 1 ||
-      Math.abs(projected.x) > 1 ||
-      Math.abs(projected.y) > 1;
+    const visible =
+      !state.piloting &&
+      Math.abs(projected.z) <= 1 &&
+      Math.abs(projected.x) <= 1 &&
+      Math.abs(projected.y) <= 1;
+    marker.hidden = !visible;
     marker.style.left = `${(projected.x + 1) * 50}%`;
     marker.style.top = `${(1 - projected.y) * 50}%`;
+    // How well the stick points at the ring, flat on the ground plane.
+    const flat = Math.hypot(world.x - eye.x, world.z - eye.z);
+    const inputDir =
+      inputLen > 0 && flat > 0
+        ? ((world.x - eye.x) * inputX + (world.z - eye.z) * inputZ) / (flat * inputLen)
+        : 0;
+    candidates.push({ id: i, align, inputDir, distance: world.distanceTo(eye), visible });
   }
+  const ring = pickTarget(candidates, held);
+  if (ring !== null) selected = ring;
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
   if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {
