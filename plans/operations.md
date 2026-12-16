@@ -64,8 +64,21 @@ Options: `--ticks N`, `--warmup N`, `--out FILE`.
 `bench/baseline-win32-x64-node24.json` is the baseline recorded on tip `267f6f6` (Ryzen 5 PRO 230, Node 24.16). Compare only against reports from the same machine and Node version.
 The `fly` scenario is faster than `idle` because piloting returns early and skips player physics.
 
-Baseline summary: mean about 0.011 ms per tick, p99 under 0.045 ms (about 40% slower than at 88895b0, which was 0.004 to 0.008 ms). The sim uses well
-under 1% of a 60 Hz frame. The benchmark measures the headless sim only. Rendering cost
+Run-to-run noise (12 runs of 20,000 ticks on tip `267f6f6`, same machine, mean ms per tick):
+
+| Scenario | min | median | max | coefficient of variation |
+|---|---|---|---|---|
+| idle | 0.0077 | 0.0086 | 0.0182 | 32% |
+| walk | 0.0080 | 0.0088 | 0.0177 | 28% |
+| fly | 0.0043 | 0.0048 | 0.0142 | 47% |
+
+A single run can be 2x the median, so one run cannot show a regression. The apparent 40% slowdown
+between `88895b0` and `267f6f6` was noise: the minimums match. Use the median of at least 10 runs
+and the minimum as the reference, and call a change real only when the median moves by more than
+the spread above (roughly 2x). The `fly` scenario is the fastest because piloting returns early.
+The sim uses under 0.1% of a 60 Hz frame (16.67 ms) in every scenario. The saved JSON file is one
+representative run and carries the same noise. The p99 column ranges 0.008 to 0.094 ms across runs.
+The benchmark measures the headless sim only. Rendering cost
 (draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
 
 Run the benchmark before and after any change to `src/sim.js`, `src/contact.js` or the physics
