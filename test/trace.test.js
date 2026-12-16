@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createState, step, toggleHelm } from "../src/sim.js";
-import { flatten, replay, sampleTrace, shipMotionTrace } from "../src/trace.js";
+import { flatten, replay, sampleTrace, shipMotionTrace, shipWindTrace } from "../src/trace.js";
 
 // The fixed-timestep loop advances the sim in whole DT ticks, so a recorded
 // input trace must end at the same pose no matter the render frame rate.
@@ -94,6 +94,46 @@ test("a helm trace preserves ship motion at 30, 60 and 120 fps", () => {
 
   const direct = createState();
   toggleHelm(direct);
+  for (const input of flatten(trace)) step(direct, input);
+  assertSnapshotClose(shipSnapshot(direct), reference);
+});
+
+// Keep wind-driven motion characterized before the flight-force seam moves sail
+// evaluation. Helm entry and the constant wind are setup until commands can set both.
+test("a fixed wind trace preserves sail motion at 30, 60 and 120 fps", () => {
+  const trace = shipWindTrace();
+  const wind = [6, 0, 2];
+  const setup = (state) => {
+    state.ship.wind.set(...wind);
+    toggleHelm(state);
+  };
+  const expected = {
+    position: [-0.12922547327289607, -0.08419623970064519, 0],
+    velocity: [-0.05648232490565777, -0.34428274458612707, 0],
+    yaw: 0,
+    turn: 0,
+    bank: 0,
+    rollRate: 0,
+    drive: 0,
+    altitude: 0,
+  };
+  const replays = [30, 60, 120].map((fps) => replay(trace, fps, setup));
+  const reference = shipSnapshot(replays[1].state);
+
+  for (const replayed of replays) {
+    assert.equal(replayed.tick, flatten(trace).length);
+    assert.equal(replayed.state.piloting, true);
+    assert.equal(replayed.state.ship.impact, null);
+    assert.deepEqual(replayed.state.ship.wind.toArray(), wind);
+    assertSnapshotClose(shipSnapshot(replayed.state), reference);
+  }
+  assertSnapshotClose(reference, expected);
+
+  const stillAir = replay(trace, 60, toggleHelm).state;
+  assert.ok(reference.position[0] < stillAir.ship.pos.x - 0.1);
+
+  const direct = createState();
+  setup(direct);
   for (const input of flatten(trace)) step(direct, input);
   assertSnapshotClose(shipSnapshot(direct), reference);
 });

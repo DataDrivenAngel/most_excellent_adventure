@@ -68,3 +68,9 @@ export function shipMotionTrace() {
     { ticks: 45, input: { thrust: 0, steer: 0, lift: 0 } },
   ];
 }
+
+// A wind-only sail trace. The starter rig is at the helm with a fixed breeze;
+// zero helm inputs isolate the sail contribution from engine thrust and turning.
+export function shipWindTrace() {
+  return [{ ticks: 200, input: { thrust: 0, steer: 0, lift: 0 } }];
+}
