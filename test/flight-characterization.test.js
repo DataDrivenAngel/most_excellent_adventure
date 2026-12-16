@@ -91,13 +91,16 @@ test("a skiff with spare lift climbs and descends through powered turns", () => 
     (t) => ({ thrust: 1, steer: t < 80 ? -0.7 : 0.5, lift: t % 60 < 30 ? 1 : -0.5 }),
     200,
   );
+  // Updated when PR #19 (35b6c7c) made rudder authority scale with airflow: the
+  // skiff starts from rest in still air, so its first turns answer the helm more
+  // weakly. Recorded from dev 84ab514; the foundation reproduces it exactly.
   assertShip(state, {
-    position: [12.993205531376274, 2.7872966273185615, -8.150044199001375],
-    velocity: [6.678175516902195, 0.2262465771630147, -3.6757901333229186],
-    yaw: 0.15444769273376047,
-    turn: -0.5156318149849596,
-    bank: 0.0953127697172244,
-    rollRate: -0.0008473525881469536,
+    position: [13.710990186215875, 2.7872966273185615, -7.057864995246725],
+    velocity: [7.010535037063153, 0.2262465771630147, -3.007551678215153],
+    yaw: 0.05236045754762313,
+    turn: -0.515664775046044,
+    bank: 0.09532158392194127,
+    rollRate: -0.0009159323039502914,
     drive: 0.999929375451912,
     altitude: 3.508771929824573,
   });

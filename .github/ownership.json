@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "source": "docs/boundaries.md#concurrent-ownership-matrix",
+  "mode": "report-only",
+  "unmatchedPaths": "warn",
+  "exception": {
+    "trailer": "Ownership-exception",
+    "requiresReviewerAcknowledgement": true
+  },
+  "streams": [
+    {
+      "name": "simulation-foundation",
+      "branchPrefixes": ["hector/sim-foundation-"],
+      "paths": [
+        "src/sim.js",
+        "src/contact.js",
+        "src/flight.js",
+        "src/snapshot.js",
+        "src/commands.js",
+        "test/snapshot.test.js",
+        "test/commands.test.js",
+        "test/input*.test.js",
+        "test/flight-*.test.js"
+      ]
+    },
+    {
+      "name": "qa-determinism",
+      "branchPrefixes": ["hector/qa-"],
+      "paths": [
+        "src/trace.js",
+        "test/trace.test.js",
+        "test/trace-*.test.js",
+        "test/fixtures/trace/**"
+      ]
+    },
+    {
+      "name": "builder-ui",
+      "branchPrefixes": ["hector/builder-"],
+      "paths": [
+        "src/builder.js",
+        "src/blocks.js",
+        "src/ui-input.js",
+        "test/ui-input.test.js"
+      ]
+    },
+    {
+      "name": "analytic-feature-modules",
+      "branchPrefixes": ["hector/round4-"],
+      "paths": [
+        "src/aero.js",
+        "src/cargo.js",
+        "src/lift.js",
+        "src/hull.js",
+        "src/parts.js",
+        "test/aero.test.js",
+        "test/cargo*.test.js",
+        "test/lift*.test.js",
+        "test/sail*.test.js"
+      ]
+    },
+    {
+      "name": "rapier-phase-2",
+      "branchPrefixes": ["hector/physics-"],
+      "status": "held",
+      "paths": [
+        "src/flight.js",
+        "src/contact.js",
+        "src/lift.js",
+        "src/cargo.js",
+        "src/physics*.js",
+        "test/physics*.test.js",
+        "test/inertia.test.js",
+        "package.json",
+        "package-lock.json",
+        "vendor/rapier*"
+      ]
+    },
+    {
+      "name": "sail-thrust",
+      "branchPrefixes": ["hector/sail-"],
+      "paths": [
+        "src/aero.js",
+        "test/aero.test.js"
+      ]
+    },
+    {
+      "name": "devops-baseline",
+      "branchPrefixes": ["hector/devops-"],
+      "paths": [
+        ".github/**",
+        ".npmrc",
+        "bench/**",
+        "plans/operations.md",
+        "package.json",
+        "package-lock.json",
+        "test/line-endings.test.js"
+      ]
+    }
+  ]
+}

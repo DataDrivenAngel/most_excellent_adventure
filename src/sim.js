@@ -73,6 +73,7 @@ export function createState() {
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
+      debris: [], // free bodies shed from broken sections, see detachBroken
     },
     piloting: false,
     player: {
@@ -253,6 +254,23 @@ export function constrain(player, point, velocity) {
   player.vel.addScaledVector(axis, -Math.max(0, outward));
 }
 
+// Detach any placed piece that has broken (health <= 0): it leaves the hull as a
+// free body that inherits the hull's velocity at its own location, drops out of
+// stats and collision (it is deleted from ship.parts), and is recorded on
+// ship.debris. The starter's fixed hull/mast/engine mounts have no grid position
+// and never detach here, so a ship with nothing broken is unchanged.
+// shortcut: the debris is a simple free body { type, pos, vel, t }, not a
+// re-simulated rigid section; nothing re-tests it against terrain or rebuilds
+// hull connectivity for the pieces it leaves behind.
+function detachBroken(ship, time) {
+  for (const [id, p] of Object.entries(ship.parts)) {
+    if (p.x === undefined || p.health > 0) continue;
+    const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));
+    ship.debris.push({ type: p.type, pos: world, vel: velocityAt(ship, world), t: time });
+    delete ship.parts[id];
+  }
+}
+
 function station(ship, helm) {
   const tile = custom(ship.parts) && moduleOf(ship.parts, "helm");
   if (tile) return new Vector3(tile.x - 0.16, tile.y, tile.z);
@@ -359,6 +377,7 @@ export function stepShip(ship, time, helm) {
     ship.impact = { ...contact, until: time + 1.5 };
   }
   if (ship.impact && time >= ship.impact.until) ship.impact = null;
+  detachBroken(ship, time);
 }
 
 // Move one passenger for a tick against the ship's new pose. `origin` is that

@@ -65,6 +65,12 @@ export function snapshot(state) {
       sailTrim: ship.sailTrim,
       reef: ship.reef,
       moored: ship.moored && { ...ship.moored },
+      debris: ship.debris.map(({ type, pos, vel, t }) => ({
+        type,
+        pos: vec(pos),
+        vel: vec(vel),
+        t,
+      })),
       impact: ship.impact && { ...ship.impact },
       parts,
     },
@@ -124,6 +130,12 @@ export function restore(data) {
       sailTrim: ship.sailTrim,
       reef: ship.reef,
       moored: ship.moored && { ...ship.moored },
+      debris: (ship.debris ?? []).map(({ type, pos, vel, t }) => ({
+        type,
+        pos: vector(pos),
+        vel: vector(vel),
+        t,
+      })),
     },
     player: {
       pos: vector(player.pos),

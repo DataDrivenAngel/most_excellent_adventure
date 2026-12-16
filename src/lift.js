@@ -14,14 +14,16 @@ export const LIFT = {
 
 // Total upward force a set of lift modules can produce, in newtons.
 // `modules` is an array of { type, health }; health is a percentage in [0, 100].
-// A module at half health lifts half its rated force. Unknown types and damaged
-// health are handled without throwing: an unrecognised type contributes nothing,
-// and health is clamped to [0, 100] so a bad record cannot inflate capacity.
+// A module at half health lifts half its rated force. Bad records are handled
+// without throwing: an unrecognised type, or health that is not a finite number,
+// contributes nothing. Finite health is clamped to [0, 100], so a bad record can
+// neither inflate capacity nor turn the total into NaN. `Object.hasOwn` keeps
+// inherited keys like "toString" or "constructor" from matching a rated type.
 export function liftCapacity(modules) {
   let total = 0;
   for (const m of modules) {
+    if (!Object.hasOwn(LIFT, m.type) || !Number.isFinite(m.health)) continue;
     const rated = LIFT[m.type];
-    if (rated === undefined) continue; // not a lift module
     const health = Math.max(0, Math.min(100, m.health));
     total += (rated * health) / 100;
   }

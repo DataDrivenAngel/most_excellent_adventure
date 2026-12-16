@@ -9,7 +9,8 @@
 //   1. preDragForce   powered thrust
 //   2. yaw and bank   the handling controllers
 //   3. drag           horizontal hull drag
-//   4. postDragForce  sail, using the post-drag velocity for apparent wind
+//   4. postDragForce  sail, using the post-drag velocity for apparent wind, then
+//                     fin damping of sideways drift
 //   5. liftControl    lift pods steer the hover target; a controller, not a force
 //   6. hover and position integration
 // Moving sail force before drag, to reach the single summed seam, is a separate
@@ -32,6 +33,16 @@ const SAIL_AREA = 12;
 // leeway; the keel resists the rest. shortcut: constant, not a function of hull
 // shape or speed - refine when the hull models lateral resistance.
 const SAIL_LEEWAY = 0.35;
+// Rudder authority rises with apparent airflow and saturates at RUDDER_FULL
+// (m/s); RUDDER_FLOOR keeps a minimum bite so a near-stationary ship can still
+// be nudged. RUDDER_FULL sits below the flight trials' airspeeds so their full-
+// authority steering is unchanged. shortcut: a single speed scale, not a real
+// stall curve. Per-fin leeway damping (fraction of sideways speed shed per
+// second), capped by FIN_MAX across all fins.
+const RUDDER_FULL = 2;
+const RUDDER_FLOOR = 0.78;
+const FIN_DAMP = 1.1;
+const FIN_MAX = 0.85;
 export const TERMS = ["thrust", "lift", "sail"];
 
 const zero = () => ({ x: 0, y: 0, z: 0 });
@@ -50,6 +61,14 @@ function setting(value, name, missing, unreadable) {
 // the "mast" part; a custom hull raises a "sail" module.
 function hasMast(parts) {
   return parts.mast?.type === "mast" || moduleOf(parts, "sail") !== undefined;
+}
+
+// Number of fins fitted. None means fly skips leeway damping entirely, so a
+// hull without a fin behaves exactly as before.
+function finCount(parts) {
+  let n = 0;
+  for (const p of Object.values(parts)) if (p.type === "fin") n++;
+  return n;
 }
 
 // Installed lift pods as { type, health }, read from the ship's parts. An empty
@@ -158,7 +177,14 @@ export function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
   ship.spin += (4 + ship.drive * 24) * DT;
-  ship.turn += (-steer * handling.turn + handling.bias * ship.drive - ship.turn) * 3 * DT;
+  // Rudder authority scales with apparent airflow over the control surface: a
+  // ship moving fast (or in a strong breeze) answers the helm fully, a near-
+  // stationary one only weakly. At the flight trials' airspeeds airflow exceeds
+  // RUDDER_FULL, so authority is 1 and their steering is unchanged.
+  const airflow = apparentSpeed(apparentWind(ship.wind, { x: ship.vel.x, z: ship.vel.z }));
+  const authority = Math.max(RUDDER_FLOOR, Math.min(1, airflow / RUDDER_FULL));
+  ship.turn +=
+    (-steer * handling.turn * authority + handling.bias * ship.drive - ship.turn) * 3 * DT;
   ship.yaw += ship.turn * DT;
   // 1. Forces applied before drag.
   const preDragForce = sumTerms({ thrust: thrustTerm(ship, handling) });
@@ -178,6 +204,17 @@ export function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const postDragForce = sumTerms({ sail: sailTerm(ship) });
   applyForce(ship, postDragForce.force, handling.mass);
   // Each sum also carries torque, which stays unapplied until hulls have inertia.
+  // A fin bites the air and bleeds off sideways drift (leeway). With no fin
+  // fitted the velocity is untouched, so finless hulls fly exactly as before.
+  const fins = finCount(ship.parts);
+  if (fins > 0) {
+    const crossx = -forward.z; // starboard unit in the x-z plane
+    const crossz = forward.x;
+    const side = ship.vel.x * crossx + ship.vel.z * crossz;
+    const shed = Math.min(FIN_MAX, fins * FIN_DAMP) * DT;
+    ship.vel.x -= side * shed * crossx;
+    ship.vel.z -= side * shed * crossz;
+  }
   // 5. Lift control, then 6. hover and position integration.
   liftControl(ship, handling, lift);
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);

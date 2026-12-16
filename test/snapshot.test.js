@@ -215,6 +215,34 @@ test("a copy taken mid ledge climb replays identically", () => {
   });
 });
 
+test("a copy taken after a section breaks away replays its debris identically", () => {
+  assertReplays({
+    setup: () => {
+      const s = createState();
+      install(s, example(false), true);
+      const [id] = pieces(s.ship.parts).find(([, p]) => p.type === "tile");
+      s.ship.parts[id].health = 0;
+      toggleHelm(s);
+      return s;
+    },
+    script: () => ({ thrust: 0.8, steer: 0.3 }),
+    split: 30,
+    after: 90,
+    expect: (s) => s.ship.debris.length === 1,
+  });
+  const s = createState();
+  s.ship.debris.push({
+    type: "tile",
+    pos: new Vector3(1, 2, 3),
+    vel: new Vector3(0, -1, 0),
+    t: 0.5,
+  });
+  const data = snapshot(s);
+  s.ship.debris[0].pos.x = 9;
+  assert.deepEqual(data.ship.debris[0].pos, [1, 2, 3]);
+  assert.equal(restore(data).ship.debris[0].pos.x, 1);
+});
+
 test("crate contents in a snapshot are copies, not the live arrays", () => {
   const s = createState();
   const crate = piece("crate", 0, 2);

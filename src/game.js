@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { makeHands } from "./hands.js";
+import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
@@ -157,6 +158,20 @@ function openYard() {
   yard.show(state);
 }
 $("parts").onclick = openYard;
+// Take the helm straight from the builder: apply the design (refit owns the
+// install and dialog close) then reuse the sim's helm-enter path, as pressing E
+// on deck does. The builder enables the button only when the design has a helm.
+$("takeHelm").onclick = () => {
+  if ($("takeHelm").disabled || $("apply").disabled) return;
+  $("apply").click();
+  if (!state.piloting) {
+    toggleHelm(state);
+    if (state.piloting) {
+      yaw = state.ship.yaw + forward;
+      pitch = -0.07;
+    }
+  }
+};
 $("closeYard").onclick = () => yard.dialog.close();
 $("resume").onclick = () => pause(false);
 
@@ -460,8 +475,9 @@ function render() {
     const bz = BUOY.z - ship.pos.z;
     const bmag = Math.hypot(bx, bz);
     const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
+    const heading = headingToCompass(ship.yaw);
     $("length").textContent =
-      ` · ${sp.toFixed(1)} m/s · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
+      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
   if (ship.moored) $("status").textContent = "Moored";
   renderer.render(scene, camera);

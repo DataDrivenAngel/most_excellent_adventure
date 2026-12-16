@@ -109,6 +109,14 @@ export function builder(change, refresh) {
   liftOut.setAttribute("role", "status");
   liftOut.setAttribute("aria-live", "polite");
   crateEditor.insertAdjacentElement("afterend", liftOut);
+  // A shortcut from the yard straight to the wheel: apply the design and take the
+  // helm without leaving the dialog first. game.js wires the click to the sim's
+  // helm-enter path; here we only enable it when the design actually has a helm.
+  const takeHelm = document.createElement("button");
+  takeHelm.id = "takeHelm";
+  takeHelm.type = "button";
+  takeHelm.textContent = "Take the helm";
+  byId("apply").insertAdjacentElement("afterend", takeHelm);
   const crateContents = () =>
     cargoItems
       .map((item) => ({ item, qty: cleanQty(loadout[item]) }))
@@ -333,6 +341,8 @@ export function builder(change, refresh) {
         ? `Lift ${kN(lift.capacity)} kN · Load ${kN(lift.weight)} kN · Spare ${kN(lift.remaining)} kN`
         : `Lift ${kN(lift.capacity)} kN · Load ${kN(lift.weight)} kN · Over by ${kN(-lift.remaining)} kN`;
       liftOut.classList.toggle("over", !lift.within);
+      // The starter hull always carries its wheel; a custom hull needs a helm part.
+      takeHelm.disabled = custom(parts) && !Object.values(parts).some((p) => p.type === "helm");
       if (!loose.length) return "";
       const where = high === loose.length ? "Upper" : high ? "both levels" : "Main";
       return `Loose pieces on ${where}. Reconnect or Undo.`;
