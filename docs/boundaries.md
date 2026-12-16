@@ -77,7 +77,7 @@ The `fly` extraction is approved as a prerequisite refactor. `sim.js` keeps worl
 
 The adapter owns Rapier initialization, worlds, bodies, colliders, part-ID mapping, force application, stepping, pose extraction and contact events. Rapier handles do not enter state snapshots, part records, blueprints, rendering or messages.
 
-Phase 2 branches from the current remote `hector/autonomous-development` tip after Stream A merges. It does not branch from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Phase 4 simulation integration follows the same rule, while pure sail work may proceed within its isolated files.
+Every Phase 2 or Phase 4 feature branch starts from the current remote `hector/autonomous-development` tip after Stream A merges. None branches from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Milestone 1 powered flight and Milestone 2 sailing continue on the analytic integrator. A Rapier-specific branch remains held until the first general rigid-body item and Hector's dependency and handling decisions.
 
 Its responsibility boundary is:
 
@@ -155,6 +155,8 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 | Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
+Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files.
+
 If a stream needs a file owned by another active stream, stop and schedule a later integration commit. Conflict resolution is not an interface-design process.
 
 ## Independent-clone scheme
@@ -193,9 +195,9 @@ Name the destination branch explicitly. Never push to `main` or directly to `hec
 1. Accept and merge the QA movement-only trace gate without gameplay behavior changes.
 2. Land Stream A commits in order: tick and snapshot/restore; tick-stamped actions; input clamping; ship/player split; `fly` extraction and the additive force seam. Each commit preserves existing results unless its stated acceptance test requires a new result.
 3. After foundation commit 2, extend QA traces to helm, grapple and ladder actions using the same command format.
-4. Merge all Stream A commits and branch Phase 2 and Phase 4 from the then-current remote development tip.
-5. Integrate the Rapier compatibility spike without changing the playable ship, then migrate starter contact and dynamics behind the adapter.
-6. Review the integrated `src/aero.js` contract against the force-term interface and add missing pure trim or direction tests on the sail branch.
-7. Add and separately review sail-to-flight integration.
+4. Merge Stream A and branch Milestone 1 powered-flight and Milestone 2 sailing work from the then-current remote development tip.
+5. Review the integrated `src/aero.js` contract against the force-term interface, add missing pure trim or direction tests, and integrate sail forces with the analytic flight seam.
+6. Defer Rapier. At the first dropped-part or inherited-velocity breakage item, obtain Hector's packaging and handling decisions, then run the compatibility spike without changing the playable ship.
+7. Only after spike acceptance, migrate starter contact and dynamics behind the adapter.
 
 Every stream reports branch, base commit, head commit, changed files, test evidence and known gaps. A person who did not author the stream reviews the complete merge-base diff. The designated integrator fetches the live development tip and reruns checks before merging.

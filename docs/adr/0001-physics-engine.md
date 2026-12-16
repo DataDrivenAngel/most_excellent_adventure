@@ -2,9 +2,10 @@
 
 [Physics and testing](../physics-and-testing.md) · [Development boundaries](../boundaries.md) · [Roadmap Phase 2](../../plans/20261214.md#2-make-construction-affect-physics)
 
-- **Status:** Proposed
+- **Status:** Accepted as the recommended rigid-body path; adoption deferred
 - **Date:** 16 December 2026
-- **Owner:** Project lead
+- **Direction owner:** Hector
+- **Technical ruling:** Authoritative server accepted; Rapier packaging and handling changes deferred
 
 ## Context
 
@@ -39,11 +40,13 @@ One engine could eventually cover ships, characters and ropes. The first migrati
 
 Rapier supplies compound bodies, contact events and inertia while the existing simulation keeps tick ordering, gameplay forces and traversal. The old contact path can remain until scenario parity is proven. Costs include asynchronous initialization, static payload, temporary comparison code and deliberate handling reconciliation.
 
-## Proposed decision
+## Decision of record
 
-Adopt Rapier for ship rigid-body dynamics and rigid contact through one adapter. Keep traversal, grapple constraints, construction validation and force-design formulas analytic in the first migration.
+Continue the analytic model through Milestone 1 powered flight and Milestone 2 sailing. Neither milestone vendors or initializes Rapier.
 
-Use these constraints:
+When work reaches the first general rigid-body feature, such as dropping parts under gravity or detached breakage with inherited velocity, staged Rapier adoption behind one ship-physics adapter is the recommended path of record. That trigger requires Hector to approve packaging and handling-parity trade-offs before dependency work begins. Traversal, grapple constraints, construction validation and force-design formulas remain analytic in the first migration.
+
+If the trigger is approved, use these constraints:
 
 1. Evaluate pinned `@dimforge/rapier3d-compat` version `0.21.0`.
 2. Vendor the required module and license; do not execute physics code from a CDN.
@@ -73,9 +76,9 @@ Do not duplicate `LIFT` values in Rapier metadata. Add finite-value validation b
 
 ### Prerequisite: simulation foundation
 
-Before the Rapier feature branch starts, Stream A adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction establishes separate powered-thrust, lift and sail terms summed behind one integrator seam. Existing test results and browser behavior must not change except for explicit new validation tests.
+Stream A proceeds now because it benefits the analytic milestones and future networking independently of Rapier. It adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction establishes separate powered-thrust, lift and sail terms summed behind one integrator seam. Existing test results and browser behavior must not change except for explicit new validation tests.
 
-Phase 2 then branches from the current remote development tip. It does not branch from the historical lift-capacity branch because `src/lift.js` is already integrated.
+A Rapier feature branch starts only after the rigid-body trigger and Hector's packaging and handling decisions. It branches from the then-current remote development tip, not from the historical lift-capacity branch because `src/lift.js` is already integrated.
 
 ### Slice A: compatibility spike
 
@@ -160,13 +163,11 @@ This ADR does not invent a performance threshold before measurements exist.
 - Handling values and golden traces may need explicit reviewed updates.
 - Merged colliders require careful part attribution.
 
-## Approval required
+## Decision record
 
-The project lead must decide:
-
-1. Accept the measured compatibility-module payload to preserve a no-build release, or authorize a build pipeline with a separate WASM asset.
-2. Accept explicit, reviewed handling changes where Rapier cannot preserve the analytic model exactly.
-3. Confirm authoritative-server reconciliation rather than peer lockstep for multiplayer consistency.
+1. **Packaging:** deferred to Hector at the rigid-body trigger. No Rapier package or vendored WASM enters the repository before approval. The technical recommendation is the measured compatibility module if preserving the no-build release remains the priority.
+2. **Handling parity:** deferred to Hector at the trigger. The analytic model remains authoritative until a reviewed replacement passes scenario and feel-parity tests. Any accepted difference must be explicit and recorded.
+3. **Multiplayer consistency:** decided. Use an authoritative server with client prediction and reconciliation, not peer lockstep.
 
 ## Sources
 
