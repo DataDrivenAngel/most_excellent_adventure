@@ -153,7 +153,8 @@ export function start(canvas, overlay) {
     const fresh = createState();
     state.player = fresh.player;
     state.ship = fresh.ship;
-    state.time = 0;
+    state.tick = fresh.tick;
+    state.time = fresh.time;
     state.piloting = false;
     state.player.pos.set(1, 0, 12);
     state.player.onIsland = true;
