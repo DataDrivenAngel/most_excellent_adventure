@@ -163,7 +163,7 @@ Implications for art: new block art is judged by triangle count first. Detail co
 
 ## 11. Open questions
 
-1. ~~Working title?~~ The game is **Most Excellent Adventure**. **Skylark** is the single-player test range and starter ship, used as a sub-brand. Final branding is Hector's call, so the logo lockup stays flexible (see section 13).
+1. ~~Working title?~~ Working wordmark is **Skylark**, provisional and pending Hector. Lockup is swappable (section 13).
 2. ~~Dusk as permanent look?~~ Resolved: neither is permanent. Time-of-day presets, Daylight for play, Dusk for marketing (section 5).
 3. ~~Align with in-repo colors?~~ Done in section 12 (read-only check).
 4. ~~CDN or bundled font?~~ Resolved: vendored, Outfit (section 7).
@@ -185,11 +185,13 @@ Other color sources already in the repo: `style.css` defines `--ink #101828`, `-
 
 ## 13. Naming and wordmark
 
-- Game title: **Most Excellent Adventure**. Wordmark is set in Outfit, using the ring motif as a replacement for or accent on one letterform.
-- **Skylark** is a sub-brand for the single-player test range and the starter ship. It appears as a smaller secondary lockup, never as the game title.
-- Final branding belongs to Hector. Keep the lockup modular: wordmark, ring mark and sub-brand line must work separately and together, in one color on light and dark backgrounds.
-- Names flagged as to-avoid in `plans/sky-games-research.md` stay out of all UI text and art docs.
+Ruling (CEO): the working wordmark is **Skylark**, the name players see today ("Play Skylark" in the README and UI). "Most Excellent Adventure" is the repo and project codename. The final title is provisional and pending Hector. No other art is gated on it.
 
+- The lockup is **swappable**. It is built from three independent parts: a wordmark (Outfit-based text), the ring mark, and an optional descriptor line. Replacing the wordmark text must not require redrawing the ring mark or the layout.
+- Wordmark text lives in one place (a single SVG text or token) so a new title is a one-line change.
+- Spacing, minimum size and clear space are defined relative to the ring mark's diameter, not to the letters.
+- Must work in one color on light and dark backgrounds.
+- Names flagged as to-avoid in `plans/sky-games-research.md` stay out of all UI text and art docs.
 ## 14. Render-layer invariant
 
 Rendering and art are **read-only on simulation state**. Nothing in the render layer may write to or feed back into `src/sim.js`. Visual effects (damage color, billow, wind ribbons, time-of-day grading) read sim state and derive everything else locally. Per-block damage visualization with instancing must follow the same rule. The Chief Architect is recording this in `docs/boundaries.md`.
