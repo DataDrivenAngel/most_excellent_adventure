@@ -69,6 +69,8 @@ Stream A lands these separate reviewable commits in order:
 4. Split ship stepping from per-player stepping without changing tests or results.
 5. Extract `fly` into `src/flight.js` without changing behavior.
 
+Steps 1 through 4 may proceed under their own acceptance tests. Step 5 is blocked until the golden ship-motion trace is merged into the current development branch.
+
 The `fly` extraction is approved as a prerequisite refactor. `sim.js` keeps world and player tick ordering. `flight.js` accepts the ship plus one already-authorized helm command and never inspects a global player or seat flag. The offline adapter may continue selecting that command from its single `piloting` flag until the crew model lands.
 
 `flight.js` also establishes the additive force seam. Powered thrust, lift and sail remain separate named terms with plain ship-local force and torque outputs; one pure aggregation step sums them before the active analytic or Rapier integrator applies them. A missing term contributes zero. `parts.stats()` remains derived mass and handling data and does not become a sail-state container. The initial extraction may adapt the existing analytic calculations behind this shape, but it must preserve every golden result. Rapier replaces only the integrator after the foundation merges.
@@ -105,7 +107,11 @@ Callers must provide finite values. A non-finite health value currently propagat
 
 The QA determinism stream owns `src/trace.js` and `test/trace.test.js` until the Wave 2 harness gate is accepted. Other streams consume the trace contract but do not edit it concurrently.
 
-The shipped movement-only trace proves render-rate independence now. QA extends it to helm, grapple and ladder actions only after Stream A commit 2 defines and lands the tick-stamped command format. The replay scheduler must preserve `game.js` behavior where `jump` is cleared after the first fixed sub-step of a render frame.
+The shipped movement-only trace proves render-rate independence now. It is not sufficient to approve the `fly` extraction because it does not exercise piloted ship motion.
+
+Before Stream A extracts `fly`, QA must merge a golden ship-motion trace that applies fixed per-tick `thrust`, `steer` and `lift` commands followed by coasting. It replays through 30- and 120-FPS render schedules and compares the same tick count, ship position, velocity, yaw, turn rate, bank, roll rate, drive and altitude within documented tolerances. The fixture starts from an explicit helm state and current development tip, and its expected values change only in a separately reviewed behavior-change commit.
+
+QA extends the harness to helm-toggle, grapple and ladder actions only after Stream A commit 2 defines and lands the tick-stamped action format. The replay scheduler must preserve `game.js` behavior where `jump` is cleared after the first fixed sub-step of a render frame.
 
 ### Sail aerodynamics: `src/aero.js`
 
@@ -150,7 +156,7 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 | Stream | Branch | Owned paths | Excluded paths during concurrency |
 | --- | --- | --- | --- |
 | Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, related tests | All other streams must treat `src/sim.js` and `src/flight.js` as read-only until merge |
-| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures | `src/sim.js`; action-trace extension waits for foundation commit 2 |
+| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, ship-motion fixture and trace tests | `src/sim.js`; golden ship trace precedes foundation commit 5, action-trace extension waits for foundation commit 2 |
 | Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
 | Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
@@ -192,8 +198,8 @@ Name the destination branch explicitly. Never push to `main` or directly to `hec
 
 ## Integration order
 
-1. Accept and merge the QA movement-only trace gate without gameplay behavior changes.
-2. Land Stream A commits in order: tick and snapshot/restore; tick-stamped actions; input clamping; ship/player split; `fly` extraction and the additive force seam. Each commit preserves existing results unless its stated acceptance test requires a new result.
+1. Merge the QA golden ship-motion trace on top of the existing movement-only trace without changing gameplay behavior.
+2. Land Stream A commits in order: tick and snapshot/restore; tick-stamped actions; input clamping; ship/player split; then the trace-gated `fly` extraction and additive force seam. Each commit preserves existing results unless its stated acceptance test requires a new result.
 3. After foundation commit 2, extend QA traces to helm, grapple and ladder actions using the same command format.
 4. Merge Stream A and branch Milestone 1 powered-flight and Milestone 2 sailing work from the then-current remote development tip.
 5. Review the integrated `src/aero.js` contract against the force-term interface, add missing pure trim or direction tests, and integrate sail forces with the analytic flight seam.
