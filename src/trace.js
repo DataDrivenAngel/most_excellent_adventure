@@ -19,10 +19,12 @@ export function flatten(trace) {
 // Replay a trace as if rendered at `fps` frames per second. Each frame adds its
 // slice of wall time to the accumulator (clamped like the game loop), then the
 // sim drains whole DT ticks from it. The pose at the end does not depend on fps.
-// Returns the final state and the number of ticks actually run.
-export function replay(trace, fps) {
+// `setup` initializes state before tick zero, for traces that begin in a mode such
+// as helm control. Returns the final state and the number of ticks actually run.
+export function replay(trace, fps, setup) {
   const inputs = flatten(trace);
   const state = createState();
+  setup?.(state);
   const frameDt = 1 / fps;
   const duration = inputs.length * DT;
   let accumulator = 0;
@@ -54,5 +56,14 @@ export function sampleTrace() {
     { ticks: 1, input: { z: 1, jump: true } },
     { ticks: 60, input: { x: 1 } },
     { ticks: 30, input: { x: -1, z: -1 } },
+  ];
+}
+// A ship-motion characterization trace. It begins after helm entry and exercises
+// thrust, turning, banking, altitude response, and coasting without terrain contact.
+export function shipMotionTrace() {
+  return [
+    { ticks: 45, input: { thrust: 1, lift: 0.5 } },
+    { ticks: 90, input: { thrust: 1, steer: 0.65, lift: 0.4 } },
+    { ticks: 75, input: { thrust: 0.35, steer: -0.4, lift: -0.15 } },
   ];
 }
