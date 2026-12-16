@@ -16,7 +16,7 @@ These apply to every contributor, human or agent.
 - Do not use the names "Worlds Adrift", "Lost Skies", "Bossa", or their in-game terms for our content.
 - Genre conventions are free to use: floating islands, airships, sails, wind. The specific combination of shapes, palette, and motifs below is what makes the identity ours.
 - Reference-gathering is allowed for study only. Reference images are never stored in the repo or used as texture input.
-- Every external asset (font, texture, sound, model) needs a license entry in `ASSET_PROVENANCE` (see section 9) before it is committed. Default to CC0 or self-made.
+- Every external asset (font, texture, sound, model) needs a license entry in `docs/asset-provenance.md` (see section 9) before it is committed. Default to CC0 or self-made.
 - If a design choice feels close to a competitor, change it and note the change in the provenance log.
 
 ## 3. Identity pillars
@@ -39,7 +39,22 @@ These apply to every contributor, human or agent.
 
 ## 5. Color
 
-Baseline is the **current bright daylight look** (decision: Head of Product). Milestone 1 depends on players judging distance, docking speed and lift limits by eye, and the roadmap asks that the starter ship and its feel stay intact. The dusk palette is kept as a Phase 12 time-of-day variant.
+The palette is authored as **time-of-day presets** (keyframes for the Phase 12 day cycle), not one fixed look (CEO ruling). Two presets are defined now:
+
+- **Daylight** is the gameplay default today. Head of Product ruled that Milestone 1 depends on judging distance, docking speed and lift limits by eye, and the roadmap asks that the starter ship and its feel stay intact. It matches the current src/ colors.
+- **Dusk** is the hero preset for marketing shots (CEO ruling). It is not active in gameplay until Phase 12.
+
+The CEO and Head of Product rulings differ on dusk's role. This brief reconciles them as above: Daylight for play, Dusk for marketing, both as presets. Either can overrule.
+
+### 5.0 Lighting-invariant tokens
+
+These must stay legible in **every** preset, including Daylight, Dusk and future keyframes. They are never tinted or dimmed by the time-of-day grade and are checked against each preset's sky and fog colors.
+
+- Bow heading marker
+- Stern lantern
+- Interactive cyan #53FFD8 (placement preview, ruin glow)
+- Invalid / danger #FF5641`n
+Acceptance check for any new preset: each token keeps a contrast ratio of at least 3:1 against the sky and fog colors it sits in front of, at the distances where it must be read.
 
 ### 5a. Daylight baseline (matches `src/` today)
 
@@ -63,9 +78,9 @@ Terrain tokens (moss, stone) are not yet checked against `src/`. They stay provi
 
 **Code changes:** none from this brief. Changing colors in `src/` is a later stream after Milestone 1, with a before-and-after screenshot for review.
 
-### 5b. Dusk variant (deferred to Phase 12 day cycle)
+### 5b. Dusk preset (marketing hero; gameplay use from Phase 12)
 
-Warm sky over cool depth. Not active, not a change of direction.
+Warm sky over cool depth.
 
 | Role | Hex |
 |---|---|
@@ -75,7 +90,7 @@ Warm sky over cool depth. Not active, not a change of direction.
 | Stone | `#6E7380` |
 | Moss | `#5F7F4F` |
 
-Ruin glow reads as `#7FE3D0` at dusk, the same cyan meaning at lower brightness.
+The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0). The earlier `#7FE3D0` is dropped.
 ## 6. Ship and character readability
 
 - Every ship shows its direction at a distance with a bright bow marker and a stern lantern.
@@ -86,7 +101,7 @@ Ruin glow reads as `#7FE3D0` at dusk, the same cyan meaning at lower brightness.
 
 - HUD is minimal and diegetic where possible: wind dial on the helm, altitude and speed on a ring gauge.
 - Style: thin ring lines, warm off-white text, brass accents, flat fills.
-- Font: choose an OFL-licensed typeface (candidates to evaluate: Barlow, Spectral, Cormorant). Provenance entry required. Final pick is a decision for the Head of Product and me together.
+- Font: use **Outfit**, already vendored at `vendor/Outfit.ttf` with `vendor/Outfit-LICENSE.txt` (SIL OFL 1.1). No new font is added. Any future font follows the same vendoring pattern plus a provenance entry.
 - Contrast must meet WCAG AA for text on both sky and fog backgrounds.
 
 ## 8. Performance and feasibility constraints
@@ -100,14 +115,14 @@ To be confirmed with engineering:
 Architect guidance (accepted):
 - All triangle and draw-call budgets above are **provisional**. Baseline them on representative low-, mid-, and high-complexity ships before fixing limits.
 - Instancing repeated hull-block geometry is acceptable, but per-block damage and state visualization must still work (for example per-instance color or attribute data) and must read from sim state only, never write to it.
-- Fonts are **bundled**, not loaded from a CDN, for availability, privacy, and supply-chain control. Provenance records font version, source, license, and checksum.
+- Fonts are **vendored**, never loaded from a CDN, for availability, privacy and supply-chain control. This is the repo convention (CEO ruling). Provenance records source, license and SHA-256 checksum.
 - Color constants cannot be aligned with `src/` until the repo is available to this workspace.
 
 ## 9. Provenance and process
 
 - Create `docs/asset-provenance.md` (CCO to own; file not yet created) listing every asset with source, license, author, and date.
 - Palette and motif changes go through a short entry in the decisions log.
-- Review gate: anything that adds an external asset needs review by someone other than the contributor, with the Security Director consulted for third-party font or CDN loading.
+- Review gate: anything that adds an external asset needs review by someone other than the contributor. Vendored fonts follow the existing `vendor/` pattern and need no separate security review (CEO ruling).
 
 ## 10. Milestones for art
 
@@ -120,10 +135,10 @@ Architect guidance (accepted):
 
 ## 11. Open questions
 
-1. What is the game's working title? The logo and wordmark depend on it.
-2. ~~Dusk as permanent look?~~ Resolved (Head of Product): bright daylight is the baseline, dusk is a Phase 12 variant. CEO or Hector may overrule.
+1. ~~Working title?~~ The game is **Most Excellent Adventure**. **Skylark** is the single-player test range and starter ship, used as a sub-brand. Final branding is Hector's call, so the logo lockup stays flexible (see section 13).
+2. ~~Dusk as permanent look?~~ Resolved: neither is permanent. Time-of-day presets, Daylight for play, Dusk for marketing (section 5).
 3. ~~Align with in-repo colors?~~ Done in section 12 (read-only check).
-4. ~~CDN or bundled font?~~ Resolved: bundle an OFL font (Chief Architect). Security Director may still review the final choice.
+4. ~~CDN or bundled font?~~ Resolved: vendored, Outfit (section 7).
 
 ## 12. Alignment with existing code (read-only check against the Product clone at commit `cb34ea3`)
 
@@ -132,8 +147,21 @@ Colors already in `src/blocks.js`, `src/game.js` and `src/hands.js`:
 - Brass and gold: `0xffbd58`, `0xffcb54`, `0xe8a455`. Warmer and brighter than "Patch brass" (`#C9983F`). Adopt `#FFBD58` as the brass token.
 - Teal-blue panels and keel: `0x156677`, `0x276679`, `0x18465a`. Already a hull accent. Add it to the palette as "Hull teal" (`#156677`).
 - Sail reds and oranges: `0xd43525`, `0xf65329`, `0xffe9bb`. Add "Sail red" (`#D43525`) and "Sail orange" (`#F65329`) alongside canvas.
-- Lighting: sun `0xffe7bb`, hemisphere sky `0xd5edff` over ground `0xffdbc5`. The scene is currently bright and warm-daylit, not dusk. Decision: keep daylight as the baseline. Dusk moves to section 5b as a Phase 12 variant.
+- Lighting: sun `0xffe7bb`, hemisphere sky `0xd5edff` over ground `0xffdbc5`. The scene is currently bright and warm-daylit, not dusk. Daylight is the gameplay default and Dusk a marketing and Phase 12 preset (section 5).
 
 Resolved conflict: the valid-placement preview uses `0x53ffd8` (teal-cyan), which is nearly the ruin-glow color I reserved for ancient and interactable things. Either move the placement preview to a different hue, or accept the shared cyan as "interactable" language. Decision: shared, and cyan means "interactive or valid" (see 5a).
 
 I did not edit any repo files. Name check: none of the names flagged in `sky-games-research.md` (Atlas, Sky Core, Shipmax, Founders, Haven) appear in this brief. Keep them out of UI text and future art docs.
+
+Other color sources already in the repo: `style.css` defines `--ink #101828`, `--face #d0d2d2`, `--navy #08087e` and `--teal #006961` for UI. `src/airship.svg`, `src/meadow.svg` and `src/sunleaf.svg` use greens, teals and oranges (for example `#13a56b`, `#08706d`, `#f38f1c`, `#ff7346`). UI and illustration colors are not yet reconciled with the in-world palette. That is a follow-up after Milestone 1.
+
+## 13. Naming and wordmark
+
+- Game title: **Most Excellent Adventure**. Wordmark is set in Outfit, using the ring motif as a replacement for or accent on one letterform.
+- **Skylark** is a sub-brand for the single-player test range and the starter ship. It appears as a smaller secondary lockup, never as the game title.
+- Final branding belongs to Hector. Keep the lockup modular: wordmark, ring mark and sub-brand line must work separately and together, in one color on light and dark backgrounds.
+- Names flagged as to-avoid in `plans/sky-games-research.md` stay out of all UI text and art docs.
+
+## 14. Render-layer invariant
+
+Rendering and art are **read-only on simulation state**. Nothing in the render layer may write to or feed back into `src/sim.js`. Visual effects (damage color, billow, wind ribbons, time-of-day grading) read sim state and derive everything else locally. Per-block damage visualization with instancing must follow the same rule. The Chief Architect is recording this in `docs/boundaries.md`.
