@@ -34,7 +34,7 @@ test("a heavy, wide hull turns strictly slower than a compact one", () => {
   // Enough spread and mass to clear the agility cap, so the inertia-to-handling
   // link actually bites rather than saturating at the cap.
   const compact = stats(ballastedHull(1, "keel"));
-  const wide = stats(ballastedHull(6, "keel"));
+  const wide = stats(ballastedHull(5, "keel"));
   assert.ok(wide.inertia > compact.inertia);
   assert.ok(wide.turn < compact.turn);
 });
