@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `267f6f6`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `bdac83b`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -21,7 +21,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 | Helm `thrust: 50` for 10 s | 548 m/s. An honest `thrust: 1` reaches 11 m/s. `fly()` does not clamp thrust, steer or lift. | A2 |
 | Helm `thrust: NaN` for one tick | Ship position becomes `NaN` and stays there. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
-| `massOf()` on a part with `material: "constructor"` (from `267f6f6`) | Mass is `NaN`. `materials[p.material] ?? materials.wood` returns an inherited function. Blueprints do not save `material` yet, so no client can reach this today. | B6 |
+| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | Each returns `NaN`. `materials[...]`, `LIFT[...]` and `ITEMS[...]` return inherited values. The limit checks fail closed, but `NaN` spreads into any sum. No client data reaches these tables today. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
 | `assemble()` on a 121-part design (7.7 KB) | 4.6 ms per call. | B3 |
 | `assemble()` on a 355-part design (22.6 KB) | 50.8 ms per call, about 3 ticks at 60 Hz. | B3 |
@@ -99,7 +99,7 @@ Log every tick longer than 16.7 ms with its cause.
 - **B3** A 355-part design takes 50.8 ms to validate. Before Phase 9, either validate outside the tick loop in a worker thread or make `assemble()` faster, and keep the submission limit above. Measure again on the server host.
 - **B4** Build commands carry the server's blueprint revision. The server assigns revisions. A stale revision gets a fresh blueprint.
 - **B5** Edit permission is server state: one crew member, while moored. Reject and count other edits.
-- **B6** Check every new blueprint field with `Object.hasOwn`, as `assemble()` already does for `type`. When `material` joins the saved format, `assemble()` must reject unknown materials, and `materialOf()` should use `Object.hasOwn(materials, p.material)`.
+- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. When `material`, lift modules or cargo join the saved or shared format, the validator must reject unknown keys and non-finite numbers.
 
 ## Phase 11 gate: persistence
 
