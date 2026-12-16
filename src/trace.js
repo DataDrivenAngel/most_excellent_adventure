@@ -65,5 +65,6 @@ export function shipMotionTrace() {
     { ticks: 45, input: { thrust: 1, lift: 0.5 } },
     { ticks: 90, input: { thrust: 1, steer: 0.65, lift: 0.4 } },
     { ticks: 75, input: { thrust: 0.35, steer: -0.4, lift: -0.15 } },
+    { ticks: 45, input: { thrust: 0, steer: 0, lift: 0 } },
   ];
 }

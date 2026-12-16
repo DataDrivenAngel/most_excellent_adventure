@@ -53,6 +53,8 @@ function shipSnapshot(state) {
   };
 }
 
+// This tolerance is for same-source Node replay after accumulator arithmetic. It
+// permits rounding in frame accumulation, not cross-runtime physics equivalence.
 function assertSnapshotClose(actual, expected, tolerance = 1e-9) {
   for (const field of ["position", "velocity"]) {
     for (const [index, value] of actual[field].entries())
@@ -68,14 +70,15 @@ function assertSnapshotClose(actual, expected, tolerance = 1e-9) {
 test("a helm trace preserves ship motion at 30, 60 and 120 fps", () => {
   const trace = shipMotionTrace();
   const ticks = flatten(trace).length;
+  // Change these only in a separately reviewed, intentional ship-behavior change.
   const expected = {
-    position: [16.573304897557083, 3.5934869401299343, 6.756791444200748],
-    velocity: [4.629405150773678, -1.036052598015143, 3.93100309696158],
-    yaw: -0.7432666465497446,
-    turn: 0.47215783120971955,
-    bank: -0.0744410250191377,
-    rollRate: -0.0554573912450725,
-    drive: 0.3679976695153645,
+    position: [19.51912937831282, 2.9375868387632345, 9.248934596473092],
+    velocity: [3.1750563165231536, -0.516427208772065, 2.6660864671304703],
+    yaw: -0.6086179737567545,
+    turn: 0.04695149607396274,
+    bank: -0.027348649943138688,
+    rollRate: 0.08733644342070403,
+    drive: 0.04284104903999228,
     altitude: 3.1500000000000288,
   };
   const replays = [30, 60, 120].map((fps) => replay(trace, fps, toggleHelm));
