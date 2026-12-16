@@ -6,6 +6,32 @@ This document supplements the existing module map. It defines the data contracts
 
 The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which includes material persistence plus the additive cargo, lift, sail, builder-input and QA trace modules. The latter baseline is Biome clean with 101 passing tests.
 
+> **Status update (supersedes the foundation-stream regime below).** Netcode —
+> the plain-data snapshot/restore codec, the tick-stamped command/envelope layer,
+> the session and crew model, and prediction/reconciliation — is **William
+> Angel's** to build. See [`netcode-handoff.md`](netcode-handoff.md). As a
+> result:
+>
+> - The **"Simulation foundation A" / Stream A** plan is parked. Its clamping
+>   step already merged (`sanitizeCommand` in `src/sim.js`); the snapshot and
+>   command-module commits are William's seam and do not land here.
+> - The reservation making Stream A the **sole editor of `src/sim.js`** and the
+>   requirement to **extract `flight.js` before wiring force terms** are **lifted**.
+>   There is no pending foundation merge to protect, so analytic gameplay physics
+>   (lift, cargo, sail force/torque, energy) may be wired directly into `sim.js` /
+>   `fly()`. The `fly()`→`flight.js` extraction is now an **optional readability
+>   refactor**, not a gate, and does not block feature work.
+> - The **state/command data contracts, coordinate and determinism rules, input
+>   validation, blueprint-as-intent, and the rendering read-only rule below still
+>   hold** — they are what keep the sim netcode-compatible for William.
+> - The repo is the `DataDrivenAngel` account (**Will's**); `main` branch
+>   protection, `CODEOWNERS` enforcement, required CI checks and Pages settings
+>   are Will/admin actions.
+>
+> Treat the "Tick orchestration", "Concurrent ownership matrix" and "Integration
+> order" sections below as historical context for how the foundation refactor was
+> planned, not as active gates.
+
 ## Simulation contract
 
 `createState()` creates the authoritative aggregate. `step(state, command)` mutates it once at `DT = 1 / 60` and returns no value.
@@ -64,6 +90,10 @@ Validation runs outside the fixed-tick critical path with per-crew rate and size
 ## Phase boundaries
 
 ### Tick orchestration: `src/sim.js`
+
+> Superseded as an active gate — see the status update at the top. Stream A is
+> parked (netcode is William's), the sole-editor reservation and extraction-first
+> rule are lifted, and analytic physics may be wired directly into `sim.js`.
 
 `sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Wave 2 Stream A is its sole editor until the foundation lands. Phase 2 rigid-body integration and Phase 4 simulation wiring do not branch until Stream A merges.
 
