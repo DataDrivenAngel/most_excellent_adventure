@@ -34,16 +34,18 @@ The live aggregate is not a network format. It contains Three.js `Vector3` value
 
 The current aggregate also has one `player` and one global `piloting` boolean. That shape is an offline-client fixture, not an authoritative multiplayer session model. Before Phase 8, server state must separate shared ship simulation from a `crewId`-keyed player map and server-held seat leases.
 
-A helm lease contains at least `{ shipId, crewId, grantedTick, expiresTick }`. The server grants, renews, transfers and revokes it. A client never asserts that it is the pilot. Helm commands are accepted only from the authenticated connection mapped to the active lease holder, with sequence and tick validation. Disconnect, expiry or transfer stops the previous holder's input before another crew member gains authority. The offline client may adapt its single player to a local crew record, but shared simulation code must not depend on one global pilot flag.
+A helm lease contains at least `{ shipId, crewId, grantedTick, expiresTick }`. The server grants, renews, transfers and revokes it. A client never asserts that it is the pilot. Helm commands are accepted only from the connection that the server bound to that `crewId` during join or reclaim, with sequence and tick validation. On disconnect, expiry, transfer or revocation, the server immediately replaces the held helm command with neutral thrust, steer and lift before another crew member gains authority. The offline client may adapt its single player to a local crew record, but shared simulation code must not depend on one global pilot flag.
 
-Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests.
+Reconnect tokens, connection records and transport credentials stay in the session layer. They never enter the simulation aggregate, snapshots, replays or blueprints.
+
+Blueprint version 1 is also narrower than runtime state. It stores stable placements but excludes health, pose, velocity and crew state. The recently added runtime `material` field is not persisted yet; material selection must not ship in the builder until a versioned blueprint change has round-trip tests. A validator accepts a material only when `Object.hasOwn(materials, key)` is true. Cargo inventory applies the same own-key rule to `ITEMS`; inherited keys such as `constructor` are invalid.
 
 ### Command boundary
 
 | Mode | Fields | Range |
 | --- | --- | --- |
 | Walking | `x`, `z` | Unit-length world-space direction |
-| Jumping | `jump` | Boolean edge for one tick |
+| Jumping | `jump` | `typeof jump === "boolean"`; edge for one tick |
 | Grappling | `reel` | `[-1, 1]` |
 | Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
 
@@ -51,9 +53,13 @@ The authoritative boundary must reject non-finite numbers and clamp ranges befor
 
 `toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
 
-A network command envelope carries a server-associated crew identity, monotonic sequence and intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. The client may request a grapple using an object ID and aim data, but the server resolves the actual anchor against authoritative geometry and reach; it never passes client-created vectors or arbitrary `{ fixed }` anchors to `attach`.
+A network command envelope carries the crew identity associated by the server session, a monotonic sequence and an intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. Accept at most one command per crew member per simulation tick. Drop repeated or older sequence numbers, and reject intended ticks outside a fixed documented window around the current server tick. Receiving more packets never advances a player or ship more than once in one tick.
 
-A submitted blueprint is design intent, not replacement runtime state. Server-side build validation must preserve health and other runtime fields by stable part ID, reject stale blueprint revisions and run outside the fixed-tick critical path with rate limits. Reassembling a client submission must not provide free repair.
+The client may request a grapple using an object ID and aim direction. Validate aim components as finite numbers and require a unit vector within tolerance. The server resolves the actual anchor against authoritative geometry and reach; it never passes client-created vectors or arbitrary `{ fixed }` anchors to `attach`.
+
+A submitted blueprint is design intent, not replacement runtime state. The server permits one designated crew editor, and only while the ship is moored. Server-side build validation rejects stale blueprint revisions, preserves health and other runtime fields only when both stable part ID and type match, and rejects delete-and-replace attempts as repair. Reassembling a client submission never provides free repair or mid-flight editing.
+
+Validation runs outside the fixed-tick critical path with per-crew rate and size limits. A measured 355-part design currently takes about 50.8 ms to validate, roughly three 60 Hz ticks, so synchronous validation in the simulation loop is prohibited. Benchmark representative and maximum-size designs before choosing a worker or optimized validator.
 
 ## Phase boundaries
 
