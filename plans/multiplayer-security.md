@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `de0439e`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Every probe result below still holds. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -22,10 +22,10 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 | `NaN` or `±Infinity` in `x`, `z`, `thrust` or `steer`, or `NaN` in `lift` | Positions become `NaN`, then `step()` throws a `TypeError` in `terrain.js` within 1 to 3 ticks. Walking input fails on the first tick. | A2, M4 |
 | `reel: 50` on a rope | Line pays out 50 times faster, within the 1.2 to 24 m limits. `NaN` reel is ignored because `reel \|\| …` treats it as 0. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
-| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | Each returns `NaN`. `materials[...]`, `LIFT[...]` and `ITEMS[...]` return inherited values. The limit checks fail closed, but `NaN` spreads into any sum. No client data reaches these tables today. | B6 |
+| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | Each returns `NaN`. `materials[...]`, `LIFT[...]` and `ITEMS[...]` return inherited values. The limit checks fail closed, but `NaN` spreads into any sum. Blueprint version 2 saves `material`, and `assemble()` rejects unknown materials, so saved designs reach `materials` only with valid keys. Crate `contents` is not saved yet. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
 | `assemble()` on a 121-part design (7.7 KB) | 4.6 ms per call. | B3 |
-| `assemble()` on a 355-part design (22.6 KB) | 50.8 ms per call, about 3 ticks at 60 Hz. | B3 |
+| `assemble()` on a 355-part design (22.6 KB) | 50.8 to 57.8 ms per call across runs, about 3 ticks at 60 Hz. | B3 |
 
 `src/blueprint.js` already validates well: it checks the version, uses `Object.hasOwn` against the catalog, requires integer coordinates, caps placements at 363 and checks the whole graph. `src/designs.js` writes design names with `textContent` and `new Option`. Keep both patterns.
 
@@ -100,7 +100,7 @@ Log every tick longer than 16.7 ms with its cause.
 - **B3** A 355-part design takes 50.8 ms to validate. Before Phase 9, either validate outside the tick loop in a worker thread or make `assemble()` faster, and keep the submission limit above. Measure again on the server host.
 - **B4** Build commands carry the server's blueprint revision. The server assigns revisions. A stale revision gets a fresh blueprint.
 - **B5** Edit permission is server state: one crew member, while moored. Reject and count other edits.
-- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. The builder already passes its material choice through `cleanMaterial()` in `src/ui-input.js`, which uses `Object.hasOwn`, but `materialOf()` itself is still unguarded. When `material`, lift modules or cargo join the saved or shared format, the validator must reject unknown keys and non-finite numbers.
+- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. The builder passes its material choice through `cleanMaterial()` in `src/ui-input.js`, and blueprint version 2 checks `material` with `typeof` and `Object.hasOwn`. `materialOf()`, `LIFT` and `ITEMS` are still unguarded. When crate `contents` or other new fields join the saved or shared format, the validator must reject unknown keys and non-finite or negative quantities.
 
 ## Phase 11 gate: persistence
 
