@@ -167,6 +167,32 @@ test("malformed commands are ignored without throwing", () => {
   }
 });
 
+test("commands are read-only: frozen lists replay the same and are never changed", () => {
+  const deepFreeze = (value) => {
+    if (value && typeof value === "object") {
+      for (const inner of Object.values(value)) deepFreeze(inner);
+      Object.freeze(value);
+    }
+    return value;
+  };
+  const stream = [
+    [{ type: "grapple", anchor: { fixed: [1, 4, 6] } }],
+    [{ type: "release" }, { type: "grapple", anchor: { local: [0, 3, 0], part: "mast" } }],
+    [{ type: "release" }, { type: "helm" }],
+  ];
+  const frozen = deepFreeze(structuredClone(stream));
+  const before = JSON.stringify(frozen);
+  const a = createState();
+  const b = createState();
+  for (let t = 0; t < 90; t++) {
+    const at = t % 30 === 0 ? t / 30 : -1;
+    step(a, { x: 0.5 }, at >= 0 ? stream[at] : []);
+    step(b, { x: 0.5 }, at >= 0 ? frozen[at] : []);
+    assert.equal(wire(b), wire(a));
+  }
+  assert.equal(JSON.stringify(frozen), before);
+});
+
 test("a snapshot at tick N replays with the commands stamped N and later", () => {
   const stream = [
     { tick: 10, type: "grapple", anchor: 0 },
