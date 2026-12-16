@@ -68,7 +68,13 @@ export const islands = [
 // its south, clear of the cliff faces so a moored hull sits in open air.
 // shortcut: a point + radius, not a platform mesh or collider; the renderer and
 // collision treat the berth as empty air for now.
-export const docks = [{ x: 1, y: 0, z: 3, r: 4, island: 0 }];
+// The destination dock sits to the south of the (30, 0, 26) island, well beyond
+// its rim (r 17) so a moored hull sits in open air clear of the cliffs - the
+// target berth for a trial run from the practice island.
+export const docks = [
+  { x: 1, y: 0, z: 3, r: 4, island: 0 },
+  { x: 30, y: 0, z: 6, r: 4, island: 3 },
+];
 
 // The dock nearest a world (x, z), or null when none are defined.
 export function nearestDock(x, z) {
