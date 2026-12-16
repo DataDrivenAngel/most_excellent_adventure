@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `267f6f6`: `src/sim.js` and `src/blueprint.js` are unchanged, so the probe results below still hold. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -21,6 +21,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 | Helm `thrust: 50` for 10 s | 548 m/s. An honest `thrust: 1` reaches 11 m/s. `fly()` does not clamp thrust, steer or lift. | A2 |
 | Helm `thrust: NaN` for one tick | Ship position becomes `NaN` and stays there. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
+| `massOf()` on a part with `material: "constructor"` (from `267f6f6`) | Mass is `NaN`. `materials[p.material] ?? materials.wood` returns an inherited function. Blueprints do not save `material` yet, so no client can reach this today. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
 | `assemble()` on a 121-part design (7.7 KB) | 4.6 ms per call. | B3 |
 | `assemble()` on a 355-part design (22.6 KB) | 50.8 ms per call, about 3 ticks at 60 Hz. | B3 |
@@ -53,12 +54,13 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 ### Authority and helm input
 
 - **A1** Clients send intents only: movement axes, jump, reel, helm axes, helm requests and a grapple target ID. The server ignores any client pose, velocity, health, damage, time or step size.
-- **A2** Reject non-finite values and clamp every axis to [-1, 1] before calling `step()`. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
+- **A2** Reject non-finite values and clamp `x`, `z`, `thrust`, `steer`, `lift` and `reel` to [-1, 1] before calling `step()`. Today `step()` clamps only the `x`/`z` movement vector, and a `NaN` reel makes the rope length `NaN`. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
 - **A3** One pilot per ship. The server holds the helm lease and accepts helm input only from its holder. Today `toggleHelm()` flips one shared `state.piloting`, so the sim needs per-crew state first.
 - **A4** Each input carries a sequence number that strictly increases per connection. Drop repeats and old numbers. Apply at most one input per player per tick, so flooding inputs cannot add extra steps. Hold at most 30 queued inputs (0.5 s).
 - **A5** The server steps the sim on its own clock, never on client timestamps.
 - **A6** Release the helm and zero thrust, steer and lift when the pilot disconnects or sends no input for 2 s.
-- **A7** For grapples, the client names a target. The server recomputes reach (24 m, `MAX_RANGE`) and line of sight from its own world. It never accepts a client world point as an anchor. This applies as soon as player movement is shared.
+- **A7** For grapples, the client names a target. The server recomputes reach (24 m, `MAX_RANGE`) and line of sight from its own world. It never accepts a client world point as an anchor. Today the client raycasts the `{fixed}` point, and `attach()` checks only its distance, not whether it lies on an island or a part. This applies as soon as player movement is shared.
+- **A8** Message handlers only validate and queue. Helm toggles, grapple attach and release, ladder climbs and installs change state inside the tick, through the same validation as inputs. Apply at most one of each per player per tick. Today these run outside `step()`.
 
 ### Identity, reconnect and seat reclaim
 
@@ -69,6 +71,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 - **I5** A reclaim does not return the helm if the lease expired or another crew member holds it.
 - **I6** Rate-limit failed reclaim attempts per remote address.
 - **I7** The reconnect token is a session handle, not an account. For Phase 11 durable identity, use an established sign-in provider through a maintained library. Do not store passwords.
+- **I8** Keep reconnect tokens and connection records outside sim state. Build snapshots from an explicit list of fields, never by serializing the whole state, so a snapshot cannot carry another player's token.
 
 ### Starting limits
 
@@ -96,6 +99,7 @@ Log every tick longer than 16.7 ms with its cause.
 - **B3** A 355-part design takes 50.8 ms to validate. Before Phase 9, either validate outside the tick loop in a worker thread or make `assemble()` faster, and keep the submission limit above. Measure again on the server host.
 - **B4** Build commands carry the server's blueprint revision. The server assigns revisions. A stale revision gets a fresh blueprint.
 - **B5** Edit permission is server state: one crew member, while moored. Reject and count other edits.
+- **B6** Check every new blueprint field with `Object.hasOwn`, as `assemble()` already does for `type`. When `material` joins the saved format, `assemble()` must reject unknown materials, and `materialOf()` should use `Object.hasOwn(materials, p.material)`.
 
 ## Phase 11 gate: persistence
 
@@ -146,8 +150,8 @@ Run each test with `node --test` and an in-process server on `127.0.0.1`, port 0
 
 1. Malformed JSON, a non-object, an unknown `type` and `type: "constructor"`.
 2. A 65 KiB message.
-3. Helm input with `NaN`, `Infinity` and `1e9`.
-4. 1,000 inputs in one tick. The ship moves as if it received one.
+3. Helm and reel input with `NaN`, `Infinity` and `1e9`.
+4. 1,000 inputs or helm toggles in one tick. The server applies one.
 5. Helm input from a crew member who is not the pilot.
 6. A grapple message carrying a world point.
 7. A pilot disconnects mid-turn. The ship stops receiving thrust within 2 s.
