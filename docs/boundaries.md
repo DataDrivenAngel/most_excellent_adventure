@@ -49,7 +49,7 @@ Blueprint version 1 is also narrower than runtime state. It stores stable placem
 | Grappling | `reel` | `[-1, 1]` |
 | Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
 
-The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Walking direction is clamped indirectly today, but helm and reel values are not enforced inside the simulation.
+The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Walking magnitude is clamped today, but a non-finite `x` or `z` can make the first simulation step fail. Helm and reel values are also not enforced inside the simulation.
 
 `toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
 
