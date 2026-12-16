@@ -568,6 +568,21 @@ export function step(state, input = {}) {
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   detachBroken(state);
+  // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
+  // breaks away while piloting, the pilot can no longer steer, so fall back to
+  // the nearest dock instead of being stranded on a helmless deck. Respawn there
+  // with a finite (zero) velocity and no rope/climb so nothing is left dangling.
+  if (piloting && custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
+    state.piloting = false;
+    p.run.setScalar(0);
+    p.rope = null;
+    p.climb = null;
+    p.vel.setScalar(0);
+    p.grounded = true;
+    const dock = nearestDock(ship.pos.x, ship.pos.z);
+    if (dock) p.pos.set(dock.x, dock.y, dock.z); // shortcut: snap to the dock point
+    return;
+  }
   if (p.climb) return climbStep(ship, p);
   if (piloting) {
     p.run.setScalar(0);
