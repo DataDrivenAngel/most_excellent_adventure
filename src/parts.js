@@ -1,5 +1,13 @@
+import { crateMass } from "./cargo.js";
 import { catalog, custom, engines, massOf, materialOf, moduleOf, pieces } from "./hull.js";
 export { engines };
+
+// Mass a loaded cargo crate carries beyond its tare, in kg. The crate's catalog
+// mass already covers the empty tare, so sum the contents with tare 0 to avoid
+// counting it twice. A non-crate part, or a crate with no contents, adds 0.
+function cargoMass(p) {
+  return p.type === "crate" && Array.isArray(p.contents) ? crateMass(p.contents, 0) : 0;
+}
 
 // Heights are relative to the main deck. Access pieces span both levels.
 // The fixed starter hull and rig are balanced at the deck datum.
@@ -33,7 +41,7 @@ export function stats(parts) {
   let mass = 800 + pods;
   let moment = -0.32 * pods;
   for (const [, p] of pieces(parts)) {
-    const kg = massOf(p);
+    const kg = massOf(p) + cargoMass(p);
     mass += kg;
     moment += kg * massHeight(p);
   }
@@ -67,12 +75,14 @@ function hullStats(parts) {
     moment = 0,
     wear = 0;
   for (const [, p] of blocks) {
-    const kg = massOf(p);
+    const structural = massOf(p);
+    const kg = structural + cargoMass(p);
     mass += kg;
     moment += kg * massHeight(p);
     x += p.x * kg;
     z += p.z * kg;
-    if (!engines[p.type]) wear += kg * (1 - p.health / 100);
+    // Wear tracks structural damage, not cargo, so a crate's contents never change drag.
+    if (!engines[p.type]) wear += structural * (1 - p.health / 100);
   }
   x /= mass;
   z /= mass;

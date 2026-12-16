@@ -5,6 +5,7 @@ import {
   custom,
   engines,
   launchError,
+  materials,
   piece,
   pieces,
   placementError,
@@ -14,14 +15,20 @@ import { mounts, starter } from "./parts.js";
 // Persist only the design. Rebuild health, render data and physics on load.
 export function blueprint(parts) {
   const layout = {
-    version: 1,
+    version: 2,
     keel: "hull",
     base: custom(parts) ? "keel" : "starter",
     placements: [],
   };
   if (!custom(parts)) layout.engines = mounts.map((id) => parts[id].type);
-  for (const [id, { type, x, y, z, rotation }] of pieces(parts)) {
-    layout.placements.push({ id, type, x, y, z, rotation });
+  for (const [id, p] of pieces(parts)) {
+    const { type, x, y, z, rotation } = p;
+    const placement = { id, type, x, y, z, rotation };
+    // Persist a non-default build material so a saved metal design reloads as
+    // metal, with its heavier mass and handling intact. Wood parts omit the
+    // field and stay byte-identical to a version 1 design.
+    if (p.material && p.material !== "wood") placement.material = p.material;
+    layout.placements.push(placement);
   }
   return layout;
 }
@@ -31,7 +38,7 @@ function requireValid(condition, message = "Invalid part in this design.") {
 }
 
 export function assemble(layout) {
-  requireValid(layout?.version === 1, "Unsupported design version.");
+  requireValid(layout?.version === 1 || layout?.version === 2, "Unsupported design version.");
   requireValid(
     layout.keel === "hull" && ["starter", "keel"].includes(layout.base),
     "Missing hull.",
@@ -60,6 +67,14 @@ export function assemble(layout) {
     requireValid(id === cell(x, z, y) && !Object.hasOwn(parts, id), "Duplicate or misplaced part.");
     requireValid(!catalog[type].system || rotation === 0);
     parts[id] = piece(type, x, z, y, rotation);
+    // A material field is optional; when present it must name a known material.
+    if (Object.hasOwn(data, "material")) {
+      requireValid(
+        typeof data.material === "string" && Object.hasOwn(materials, data.material),
+        "Unknown build material.",
+      );
+      parts[id].material = data.material;
+    }
   }
   if (!fixed)
     requireValid(
