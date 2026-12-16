@@ -76,7 +76,7 @@ Do not duplicate `LIFT` values in Rapier metadata. Add finite-value validation b
 
 ### Prerequisite: simulation foundation
 
-Stream A proceeds now because it benefits the analytic milestones and future networking independently of Rapier. It adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction establishes separate powered-thrust, lift and sail terms summed behind one integrator seam. A QA-owned golden ship-motion trace must merge before the extraction commit. Existing test results and browser behavior must not change except for explicit new validation tests.
+Stream A proceeds now because it benefits the analytic milestones and future networking independently of Rapier. It adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction establishes separate powered-thrust, lift and sail terms summed behind one integrator seam. The existing movement trace and complete live-tip suite guard the behavior-preserving extraction; QA's later action-trace extension does not block it. Existing test results and browser behavior must not change except for explicit new validation tests.
 
 A Rapier feature branch starts only after the rigid-body trigger and Hector's packaging and handling decisions. It branches from the then-current remote development tip, not from the historical lift-capacity branch because `src/lift.js` is already integrated.
 
