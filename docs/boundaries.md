@@ -121,9 +121,11 @@ QA extends the harness to tick-stamped helm, grapple and ladder actions after St
 
 ### Sail aerodynamics: `src/aero.js`
 
-`src/aero.js` now owns the pure apparent-wind, angle-of-attack, lift and drag calculations with headless tests. It returns magnitudes from plain horizontal vectors and numbers; it does not apply forces to simulation state. Reefing, trim controls, fin resistance, force directions and torque at the sail mount remain open.
+`src/aero.js` is the canonical sail-aerodynamics module. It already owns apparent wind, angle of attack and scalar lift/drag calculations with headless tests. Reefing, trim controls, force direction and torque at the sail mount extend these functions in the same module; do not add a parallel `src/sail.js` or re-derive the existing equations.
 
-The sail stream may extend `src/aero.js` and `test/aero.test.js` without editing `sim.js`, `flight.js`, `contact.js`, physics adapter files, `parts.js` or `wind.js` while physics is active. After physics lands, a separate reviewed integration commit converts aerodynamic results into force and torque requests for `flight.js` or the adapter.
+The extension returns finite ship-local `{ force: { x, y, z }, torque: { x, y, z } }` values. Coordinates use +X bow, +Y up and +Z starboard, and torque is `leverArm × force`. `test/aero.test.js` covers no wind, downwind, upwind, mirrored angles, reefing, braking, torque signs and non-finite input. Fin resistance remains separate future work.
+
+The sail stream may edit only `src/aero.js` and `test/aero.test.js` while Stream A is active. After the `flight.js` seam lands, a separate reviewed integration commit converts these pure aerodynamic results into the phase-preserving flight terms.
 
 ### Cargo mass: `src/cargo.js`
 
@@ -166,7 +168,7 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 | Builder UI | `hector/builder-*` | `src/builder.js`, `src/blocks.js`, `src/ui-input.js`, `test/ui-input.test.js` | Simulation, persistence schema and physics files require a separate owned integration |
 | Analytic feature modules | `hector/round4-*` | `src/aero.js`, `src/cargo.js`, `src/lift.js`, catalog and mass integration in `src/hull.js` and `src/parts.js`, focused cargo/lift/sail tests | `src/sim.js` and `src/flight.js`; feature wiring routes through Simulation foundation A until it merges |
 | Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
-| Sail thrust | `hector/sail-*` | `src/aero.js`, `src/sail.js`, `test/aero.test.js`, `test/sail.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
+| Sail thrust | `hector/sail-*` | `src/aero.js`, `test/aero.test.js` | Every other source and test path; integration into `flight.js` is a separate post-foundation commit |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
 `.github/ownership.json` is the machine-readable mirror of this table. This document remains authoritative; a reviewed ownership change updates both files in the same commit. The analytic-feature row intentionally excludes `src/sim.js` and `src/flight.js`, so a branch such as `hector/round4-physics` reports its direct simulation wiring unless it carries an acknowledged ownership-exception trailer.

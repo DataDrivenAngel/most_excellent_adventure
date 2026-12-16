@@ -80,10 +80,7 @@
       "branchPrefixes": ["hector/sail-"],
       "paths": [
         "src/aero.js",
-        "src/sail.js",
-        "test/aero.test.js",
-        "test/sail.test.js",
-        "test/sail-*.test.js"
+        "test/aero.test.js"
       ]
     },
     {
