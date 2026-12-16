@@ -22,6 +22,10 @@ export const catalog = {
   // mass is the empty tare (cargo.ITEMS.crate_empty_tare) and parts.stats adds
   // the contents mass on top. shortcut: not yet surfaced in the builder UI.
   crate: { name: "Cargo crate", mass: 12, symbol: "▣", edge: true },
+  // A fin bites the air and bleeds off sideways drift; sim.fly damps leeway when
+  // one is fitted. An edge part like a panel. shortcut: not surfaced in the
+  // builder UI yet, and every fin damps equally regardless of where it sits.
+  fin: { name: "Fin", mass: 22, symbol: "⊿", edge: true },
 };
 for (const [type, engine] of Object.entries(engines)) {
   if (type !== "empty")
