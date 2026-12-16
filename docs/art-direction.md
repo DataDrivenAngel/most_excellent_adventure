@@ -131,7 +131,7 @@ Architect guidance (accepted):
 
 ## 9. Provenance and process
 
-- Create `plans/asset-provenance.md` (owned by the CCO) listing every asset with source, license, author, and date.
+- Keep `plans/asset-provenance.md` (owned by the CCO) listing every asset with source, license, author, and date.
 - Palette and motif changes go through a short entry in the decisions log.
 - Review gate: anything that adds an external asset needs review by someone other than the contributor. Vendored fonts follow the existing `vendor/` pattern and need no separate security review (CEO ruling).
 
