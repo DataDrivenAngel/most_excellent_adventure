@@ -29,3 +29,10 @@ Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physi
 - `vendor/` contains Three.js 0.180.0 from its npm build and Outfit from Google Fonts, with licenses.
 
 [Development plan](plans/20261214.md)
+
+## Project docs
+
+- [Vision](docs/vision.md) — what we are building and what done looks like.
+- [Architecture](docs/architecture.md) — the module map and the simulation/render split.
+- [Physics and testing](docs/physics-and-testing.md) — determinism rules and how to run the checks.
+- [Git flow](docs/git-flow.md) — branches, worktrees, review and the rule that `main` is human-only.
