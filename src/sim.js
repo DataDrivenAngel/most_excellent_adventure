@@ -284,14 +284,34 @@ function passengerContact(ship, player, from, to, walking) {
   if (to.x !== x || to.y !== y || to.z !== z) player.pos.copy(deckWorld(ship, to));
 }
 
+// Clamp and sanitise an authoritative command before anything consumes it. A
+// non-finite value (NaN or Infinity from a forged packet or a corrupt record)
+// would propagate into ship or player position and never recover, and an
+// over-range helm value is a speed hack. Each numeric field falls back to a
+// safe default; helm and rope magnitudes are clamped to [-1, 1].
+const finite = (v) => (Number.isFinite(v) ? v : 0);
+const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+function sanitizeCommand(input) {
+  return {
+    x: finite(input.x),
+    z: finite(input.z),
+    jump: input.jump === true,
+    thrust: unit(input.thrust),
+    steer: unit(input.steer),
+    lift: unit(input.lift),
+    reel: unit(input.reel),
+  };
+}
+
 export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
-  const { x = 0, z = 0, jump = false, reel = 0 } = input;
+  const command = sanitizeCommand(input);
+  const { x, z, jump, reel } = command;
   state.time += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
-  fly(ship, state.time, piloting ? input : {});
+  fly(ship, state.time, piloting ? command : {});
   const contact = collide(ship);
   if (contact && contact.speed > 1) {
     damage(ship.parts, contact);
