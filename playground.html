@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Traversal Playground (dev) · Most Excellent Adventure</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #8ad6ee; }
+    canvas { display: block; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #overlay {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      margin: 0;
+      padding: 8px 10px;
+      font: 12px/1.35 ui-monospace, "Cascadia Code", Consolas, monospace;
+      color: #06121f;
+      background: #ffffffcc;
+      border: 1px solid #06121f44;
+      white-space: pre;
+      pointer-events: none;
+    }
+    #gate { position: fixed; inset: 0; display: grid; place-items: center;
+      font: 14px/1.5 system-ui, sans-serif; color: #06121f; padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <pre id="overlay"></pre>
+  <div id="gate" hidden>
+    This is a development-only playground.
+    Open it with the dev flag: <code>playground.html?dev=playground</code>
+  </div>
+  <script type="module">
+    // Behind a dev flag: the scene boots only with ?dev=playground, never in normal play.
+    const dev = new URLSearchParams(location.search).get("dev") === "playground";
+    if (dev) {
+      const { start } = await import("./src/playground.js");
+      start(document.querySelector("canvas"), document.getElementById("overlay"));
+    } else {
+      document.getElementById("overlay").hidden = true;
+      document.getElementById("gate").hidden = false;
+    }
+  </script>
+</body>
+</html>
