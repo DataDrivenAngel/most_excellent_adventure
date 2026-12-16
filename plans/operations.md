@@ -26,6 +26,13 @@ Play locally with `python3 -m http.server 4173` and open http://localhost:4173/.
 confirms `index.html` exists and that `vendor/three.*.min.js` match the files in the installed
 `three` package. A newer run on the same ref cancels the older one. The job times out at 10 minutes.
 
+Supply chain: `.npmrc` pins the registry to `https://registry.npmjs.org/`, so `npm install` on a
+machine with an internal registry configured cannot write private URLs into `package-lock.json`.
+CI fails if any `resolved` URL in the lockfile is not on registry.npmjs.org. The two GitHub Actions
+are pinned to commit SHAs (checkout v4.3.1, setup-node v4.4.0). To update one, look up the new tag's
+commit with `git ls-remote https://github.com/actions/<name> "refs/tags/<tag>"` and change the SHA
+and the version comment together. Run `npm install <pkg>` only after checking `git diff package-lock.json`.
+
 Not covered by CI: browser rendering, touch input, and the Pages deployment itself.
 
 ## Release and Pages

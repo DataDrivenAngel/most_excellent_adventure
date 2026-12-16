@@ -12,12 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lockfile must use only the public npm registry
+        run: |
+          if grep '"resolved"' package-lock.json | grep -v 'https://registry.npmjs.org/'; then
+            echo 'package-lock.json has a non-npmjs resolved URL' >&2
+            exit 1
+          fi
       - run: npm run check
       - name: Check the static release
         run: |
