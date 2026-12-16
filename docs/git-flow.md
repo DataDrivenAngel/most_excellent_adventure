@@ -34,6 +34,7 @@ Autonomous development happens on `hector/*` branches and never on `main`.
 - Never push to `main`.
 - Never force-push any branch.
 - Never touch another person's branches, including Will's.
+- Stage the files you changed by name. Do not stage build output, logs, environment files or unrelated files; avoid `git add .` and `git add -A`.
 - Fetch `origin/hector/autonomous-development` immediately before every authorized push.
 - Push only your own feature branch, by name:
 
