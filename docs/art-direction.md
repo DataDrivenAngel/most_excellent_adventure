@@ -52,8 +52,9 @@ These must stay legible in **every** preset, including Daylight, Dusk and future
 
 - Bow heading marker
 - Stern lantern
-- Interactive cyan #53FFD8 (placement preview, ruin glow)
-- Invalid / danger #FF5641`n
+- Interactive cyan `#53FFD8` (placement preview, and ruin glow if approved)
+- Invalid / danger `#FF5641`
+
 Acceptance check for any new preset: each token keeps a contrast ratio of at least 3:1 against the sky and fog colors it sits in front of, at the distances where it must be read.
 
 ### 5a. Daylight baseline (matches `src/` today)
