@@ -25,7 +25,10 @@ function cleanQty(qty) {
 export function crateMass(contents, tare = ITEMS.crate_empty_tare) {
   let total = tare;
   for (const entry of contents) {
-    const unit = ITEMS[entry.item];
+    // hasOwn so a client-supplied `item` of "constructor"/"__proto__" etc.
+    // cannot resolve to an inherited Object.prototype member and poison the
+    // total; only own, known items contribute mass.
+    const unit = Object.hasOwn(ITEMS, entry.item) ? ITEMS[entry.item] : undefined;
     if (unit === undefined) continue; // not a known cargo item
     total += unit * cleanQty(entry.qty);
   }

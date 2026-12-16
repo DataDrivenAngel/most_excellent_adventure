@@ -79,6 +79,17 @@ test("a part's material scales its mass by the material factor, wood unchanged",
   assert.equal(panelMass("metal") - panelMass(), catalog.panel.mass * (materials.metal.factor - 1));
 });
 
+test("a prototype-key material falls back to wood, not an inherited member", () => {
+  // A client-supplied part could set material to an Object.prototype key.
+  // Bracket lookup would resolve these to inherited members with no `factor`,
+  // yielding NaN mass; the hasOwn guard must treat them as unknown -> wood.
+  for (const key of ["constructor", "__proto__", "hasOwnProperty", "toString"]) {
+    const p = { ...piece("panel", 0, 1, 0, 1), material: key };
+    assert.equal(massOf(p), catalog.panel.mass, `material "${key}" should weigh as wood`);
+    assert.ok(Number.isFinite(massOf(p)));
+  }
+});
+
 test("a tougher material loses less health from the same impact, wood unchanged", () => {
   const parts = {
     wood: { type: "panel", health: 100 },

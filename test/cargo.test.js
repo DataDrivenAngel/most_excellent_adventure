@@ -29,6 +29,17 @@ test("negative, NaN or missing qty contributes 0", () => {
   assert.equal(crateMass([{ item: "ore" }], 0), 0);
 });
 
+test("a prototype-key item contributes 0, not an inherited member", () => {
+  // A client-supplied crate could name an Object.prototype key as its item.
+  // Bracket lookup would resolve these to inherited members (truthy, not a
+  // unit mass) and poison the total; the hasOwn guard must skip them.
+  for (const item of ["constructor", "__proto__", "hasOwnProperty", "toString"]) {
+    const mass = crateMass([{ item, qty: 5 }], 0);
+    assert.equal(mass, 0, `item "${item}" should contribute 0`);
+    assert.ok(Number.isFinite(mass));
+  }
+});
+
 test("an empty crate is just its tare", () => {
   assert.equal(crateMass([], 0), 0);
   assert.equal(crateMass([]), ITEMS.crate_empty_tare);

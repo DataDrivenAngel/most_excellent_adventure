@@ -58,7 +58,11 @@ export const materials = {
   wood: { name: "Wood", factor: 1, durability: 1 },
   metal: { name: "Metal", factor: 2.5, durability: 2.5 },
 };
-export const materialOf = (p) => materials[p.material] ?? materials.wood;
+// Guard with hasOwn so a client-supplied `material` of "constructor",
+// "__proto__" etc. cannot reach an inherited Object.prototype member and
+// produce a factor-less record (NaN mass); unknown materials fall back to wood.
+export const materialOf = (p) =>
+  Object.hasOwn(materials, p.material) ? materials[p.material] : materials.wood;
 export const massOf = (p) => catalog[p.type].mass * materialOf(p).factor;
 export const directions = [
   [1, 0],
