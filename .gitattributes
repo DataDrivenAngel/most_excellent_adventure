@@ -4,6 +4,7 @@
 
 # Binary assets must never be line-ending converted.
 *.ttf binary
+*.woff2 binary
 *.png binary
 *.jpg binary
 *.gif binary

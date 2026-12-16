@@ -26,7 +26,7 @@ Use Node 22+ and run `npm ci`, then `npm run check` for Biome and headless physi
 
 - `src/sim.js` advances the world by one fixed tick using plain inputs and Three's vector math.
 - `src/game.js` handles the browser, camera and drawing. The ship and sky are procedural meshes.
-- `vendor/` contains Three.js 0.180.0 from its npm build and Outfit from Google Fonts, with licenses.
+- `vendor/` contains Three.js 0.180.0 from its npm build and Outfit (variable WOFF2) from the upstream Outfit-Fonts repository, with licenses.
 
 [Development plan](plans/20261214.md)
 
