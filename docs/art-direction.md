@@ -118,13 +118,29 @@ The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0). The 
 ## 8. Performance and feasibility constraints
 
 To be confirmed with engineering:
-- Budget: target a stable frame rate on mid-range laptop integrated GPUs. Propose a per-ship cap on triangles and draw calls, using instancing for repeated hull blocks.
+- Budget: target a stable frame rate on mid-range laptop integrated GPUs. Per-ship budgets are in the table below (Chief Architect, `docs/boundaries.md`).
 - No post-processing in v1 except cheap fog. Bloom for ruin glow is an optional later setting.
 - Sail billow and wind ribbons should be driven by sim data on the CPU or a small vertex shader, with no extra render targets.
 - Visual state must never feed back into the deterministic sim (`src/sim.js`). Rendering reads sim state only.
 
 Architect guidance (accepted):
-- All triangle and draw-call budgets above are **provisional**. Baseline them on representative low-, mid-, and high-complexity ships before fixing limits.
+- Budgets below are **provisional** targets from the Architect's measured baseline. Art must fit inside them.
+
+Measured baseline (Chief Architect):
+
+| Craft | Parts | Triangles | Main draws | With shadow pass |
+|---|---:|---:|---:|---:|
+| Starter | 4 | 7,048 | 9 | 17 |
+| Skiff | 23 | 5,449 | 25 | 50 |
+| Raft | 37 | 7,993 | 39 | 78 |
+| Lookout | 46 | 9,805 | 48 | 96 |
+
+Provisional targets:
+- Normal craft, up to 150 parts: at most 30,000 triangles, 24 main draws, 48 including shadows.
+- Phase 14 stress craft, 500 parts: at most 100,000 triangles, 32 main draws, 64 including shadows.
+- Structural blocks average at most 200 triangles. Helm and sail may exceed this as hero modules.
+
+Implications for art: new block art is judged by triangle count first. Detail comes from vertex colors and silhouette, not extra geometry. Current ships already exceed the draw target for normal craft because each installed part clones its own mesh and material. The planned fix is `InstancedMesh` batching by geometry, material family and render mode, with instance matrices for transforms, instance colors for material and health tint, and `instanceId` mapped back to stable part IDs. Preview ghosts and unique animated modules stay separate. Instancing must not change blueprints, collision, part IDs or simulation order. That is an engineering stream, not an art task.
 - Instancing repeated hull-block geometry is acceptable, but per-block damage and state visualization must still work (for example per-instance color or attribute data) and must read from sim state only, never write to it.
 - Fonts are **vendored**, never loaded from a CDN, for availability, privacy and supply-chain control. This is the repo convention (CEO ruling). Provenance records source, license and SHA-256 checksum.
 - Color constants cannot be aligned with `src/` until the repo is available to this workspace.
@@ -190,6 +206,8 @@ Findings against the earlier ten tokens:
 6. **Ruin glow does not exist yet.** `ruins.js` has no emissive or cyan. It uses patina `#26736C` and gold `#FFB63E`. Adding a cyan inlay is a design proposal that needs sign-off, since it changes the ruins' look.
 7. **Stern lantern exists.** `ship.js` has a lamp (`#FFEB90`) and a point light (`#FFB05A`). The bow heading marker does not appear to exist.
 8. **UI chrome is a separate system.** `style.css` is Windows-95-style grey with navy `#08087E` and teal `#006961`. It is a deliberate look. The art brief does not restyle it in Milestone 1.
-9. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
+9. **No shared palette module exists.** The Chief Architect confirms colors are embedded per file, with only `style.css` sharing UI tokens, and an interactable cyan also appears as `#56E7EB` in `airship.svg`. The tokens in this brief describe existing semantic families, not a canonical palette. A shared palette migration is separate work, after Milestone 1.`n10. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
 
 No repo source files were changed.
+
+Per docs/boundaries.md (Chief Architect, 3ffb847): meshes, materials, lighting, particles, camera state, visibility and frame rate cannot mutate or feed values back into src/sim.js. Any gameplay effect that depends on light or visibility must first become explicit headless simulation data, so day-cycle lighting and stealth-style mechanics need a sim-side representation before art can show them.
