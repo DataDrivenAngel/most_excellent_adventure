@@ -62,7 +62,6 @@ run on `main` and re-run it.
 Options: `--ticks N`, `--warmup N`, `--out FILE`.
 
 `bench/baseline-win32-x64-node24.json` is the baseline recorded on tip `267f6f6` (Ryzen 5 PRO 230, Node 24.16). Compare only against reports from the same machine and Node version.
-The `fly` scenario is faster than `idle` because piloting returns early and skips player physics.
 
 Run-to-run noise (12 runs of 20,000 ticks on tip `267f6f6`, same machine, mean ms per tick):
 
@@ -82,5 +81,4 @@ The benchmark measures the headless sim only. Rendering cost
 (draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
 
 Run the benchmark before and after any change to `src/sim.js`, `src/contact.js` or the physics
-backend (Phase 2). A mean more than 2x the baseline on the same machine warrants investigation.
-Run each comparison three times, since the first run after a build includes JIT noise.
+backend (Phase 2). Compare medians of at least 10 runs, as described above, not single runs.
