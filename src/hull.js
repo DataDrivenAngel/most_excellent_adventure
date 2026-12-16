@@ -33,6 +33,12 @@ for (const [type, engine] of Object.entries(engines)) {
       system: true,
     };
 }
+// Lift pods give upward force (keys match lift.js LIFT); sim.fly compares the
+// installed capacity to the ship's weight to decide rise or descent. Placed on
+// the deck like an engine pod. shortcut: no builder UI or placement cap for them
+// yet (TRINITY's slice / a follow-up); multiple pods stack their capacity.
+catalog.lift = { name: "Lift pod", symbol: "⇑", mass: 120, edge: true };
+catalog.liftLight = { name: "Light lift pod", symbol: "⇞", mass: 70, edge: true };
 // Materials scale a part's catalog mass and how well it resists impact damage.
 // Wood is the default (factor and durability 1), so a part with no `material`
 // field weighs and wears exactly as before; metal is heavier and tougher.

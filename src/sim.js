@@ -1,4 +1,5 @@
 import { along, custom, deckHeight, incline, inSupport, moduleOf, supported } from "./hull.js";
+import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
 import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -152,6 +153,16 @@ export function constrain(player, point, velocity) {
   player.vel.addScaledVector(axis, -Math.max(0, outward));
 }
 
+// Installed lift pods as { type, health }, read from the ship's parts. An empty
+// list means no pods fitted, and fly keeps the original hover behaviour.
+function liftPods(parts) {
+  const pods = [];
+  for (const p of Object.values(parts)) {
+    if (LIFT[p.type] !== undefined) pods.push({ type: p.type, health: p.health });
+  }
+  return pods;
+}
+
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
@@ -168,7 +179,23 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   ship.bank += ship.rollRate * DT;
   ship.vel.x *= 1 - DT * handling.drag;
   ship.vel.z *= 1 - DT * handling.drag;
-  ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
+  const pods = liftPods(ship.parts);
+  if (pods.length === 0) {
+    // No lift pods fitted: original hover/altitude behaviour, unchanged.
+    ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
+  } else {
+    const capacity = liftCapacity(pods);
+    const weight = loadWeight(handling.mass);
+    if (withinLiftLimit(capacity, weight)) {
+      // Enough lift to answer the pilot: climb, hold or descend on command.
+      ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
+    } else {
+      // Overloaded: the lift deficit forces a descent the pilot cannot arrest,
+      // and a bigger shortfall sinks faster. remainingLift is negative here.
+      const deficit = -remainingLift(capacity, weight) / weight; // fraction in (0, 1]
+      ship.altitude = Math.max(-12, ship.altitude - deficit * handling.climb * DT);
+    }
+  }
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
   ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
