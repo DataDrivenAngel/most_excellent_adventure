@@ -63,6 +63,27 @@ export const islands = [
   island(30, 0, 26, 17, 3),
 ];
 
+// Fixed mooring docks: a pier reaching off an island, as a world point plus the
+// radius a ship may moor within. The practice island (1, 0, 12) gets a dock to
+// its south, clear of the cliff faces so a moored hull sits in open air.
+// shortcut: a point + radius, not a platform mesh or collider; the renderer and
+// collision treat the berth as empty air for now.
+export const docks = [{ x: 1, y: 0, z: 3, r: 4, island: 0 }];
+
+// The dock nearest a world (x, z), or null when none are defined.
+export function nearestDock(x, z) {
+  let best = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const dock of docks) {
+    const dist = Math.hypot(x - dock.x, z - dock.z);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = dock;
+    }
+  }
+  return best;
+}
+
 const down = new Ray(new Vector3(), new Vector3(0, -1, 0));
 const up = new Ray(new Vector3(), new Vector3(0, 1, 0));
 const hit = new Vector3();

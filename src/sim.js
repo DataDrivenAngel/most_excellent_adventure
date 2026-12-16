@@ -6,7 +6,7 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide } from "./contact.js";
-import { ceilingAt, groundAt } from "./terrain.js";
+import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
@@ -20,6 +20,31 @@ const SAIL_AREA = 12;
 // leeway; the keel resists the rest. shortcut: constant, not a function of hull
 // shape or speed - refine when the hull models lateral resistance.
 const SAIL_LEEWAY = 0.35;
+// Mooring limits: the ship must be this slow (m/s) and this close in altitude
+// (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
+const MOOR_MAX_SPEED = 2;
+const MOOR_MAX_RISE = 4;
+
+// Try to moor to the nearest dock. Succeeds only when a dock is within its
+// radius horizontally, close enough in altitude, and the ship is slow; then the
+// ship holds that berth until unmoored. Returns whether it moored.
+export function moor(state) {
+  const { ship } = state;
+  const dock = nearestDock(ship.pos.x, ship.pos.z);
+  if (!dock) return false;
+  const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
+  if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > MOOR_MAX_RISE) return false;
+  if (ship.vel.length() > MOOR_MAX_SPEED) return false;
+  ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
+  ship.vel.setScalar(0);
+  ship.turn = 0;
+  return true;
+}
+
+// Release a moored ship so it answers wind, lift and the pilot again.
+export function unmoor(state) {
+  state.ship.moored = null;
+}
 
 export function createState() {
   return {
@@ -39,6 +64,7 @@ export function createState() {
       wind: new Vector3(),
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
+      moored: null, // { x, y, z } berth while moored to a dock, else null
     },
     piloting: false,
     player: {
@@ -180,6 +206,15 @@ function liftPods(parts) {
 }
 
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
+  if (ship.moored) {
+    // Moored to a dock: hold the berth, cancelling wind and gravity drift.
+    // shortcut: a hard hold (snaps velocity to zero and re-seats the berth);
+    // a sprung mooring line that lets the hull swing is a follow-up.
+    ship.vel.setScalar(0);
+    ship.pos.set(ship.moored.x, ship.moored.y, ship.moored.z);
+    ship.turn = 0;
+    return;
+  }
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
   ship.spin += (4 + ship.drive * 24) * DT;

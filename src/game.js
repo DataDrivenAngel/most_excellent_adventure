@@ -13,9 +13,11 @@ import {
   createState,
   DT,
   hooks,
+  moor,
   nearbyLadder,
   step,
   toggleHelm,
+  unmoor,
 } from "./sim.js";
 import { sky } from "./sky.js";
 import { pickTarget } from "./targeting.js";
@@ -164,6 +166,11 @@ function press(code) {
   if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
   if (code === "KeyT")
     state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
+  // Moor (G) holds the ship at a nearby dock when slow enough; press again to cast off.
+  if (code === "KeyG") {
+    if (state.ship.moored) unmoor(state);
+    else moor(state);
+  }
   if (code === "KeyC") return climbLadder(state);
   if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) {
@@ -416,6 +423,7 @@ function render() {
     $("length").textContent =
       ` · ${sp} m/s · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}%`;
   }
+  if (ship.moored) $("status").textContent = "Moored";
   renderer.render(scene, camera);
 }
 let last = performance.now(),
