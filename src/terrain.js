@@ -64,7 +64,23 @@ export const islands = [
 ];
 
 const down = new Ray(new Vector3(), new Vector3(0, -1, 0));
+const up = new Ray(new Vector3(), new Vector3(0, 1, 0));
 const hit = new Vector3();
+export function ceilingAt(x, z) {
+  let best = null;
+  for (const land of islands) {
+    if (Math.hypot(x - land.x, z - land.z) > land.r * 1.3) continue;
+    up.origin.set(x, -200, z);
+    for (const poly of land.cliffs.flat())
+      for (let i = 2; i < poly.length; i++)
+        if (
+          up.intersectTriangle(poly[0], poly[i - 1], poly[i], false, hit) &&
+          (best === null || hit.y < best)
+        )
+          best = hit.y;
+  }
+  return best;
+}
 export function groundAt(x, z) {
   for (const land of islands) {
     const dx = x - land.x,

@@ -4,13 +4,14 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide } from "./contact.js";
-import { groundAt } from "./terrain.js";
+import { ceilingAt, groundAt } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
+const HEAD = 1.95;
 
 export function createState() {
   return {
@@ -308,6 +309,14 @@ export function step(state, input = {}) {
     p.pos.y = floor;
     p.vel.y = 0;
     p.grounded = true;
+  }
+  // A climb into an island from below stops at the underside; the head cannot pass it.
+  if (!p.grounded) {
+    const ceiling = ceilingAt(p.pos.x, p.pos.z);
+    if (ceiling !== null && p.pos.y + HEAD > ceiling && previousY + HEAD <= ceiling) {
+      p.pos.y = ceiling - HEAD;
+      p.vel.y = Math.min(p.vel.y, 0);
+    }
   }
   if (airborne && p.grounded) {
     p.run.copy(p.vel);
