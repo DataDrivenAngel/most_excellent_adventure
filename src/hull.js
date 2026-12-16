@@ -26,6 +26,14 @@ export const catalog = {
   // one is fitted. An edge part like a panel. shortcut: not surfaced in the
   // builder UI yet, and every fin damps equally regardless of where it sits.
   fin: { name: "Fin", mass: 22, symbol: "⊿", edge: true },
+  // Energy parts (roadmap sec 5). `store` is power capacity, `tank` is fuel
+  // capacity, `recharge` is power-per-second a generator adds while burning
+  // fuel. sim.fly reads these: with a store fitted, powered engines draw charge
+  // and go dead when it empties; a generator burns fuel to refill it. shortcut:
+  // flat capacities/rates, not surfaced in the builder UI yet.
+  power: { name: "Power store", mass: 90, symbol: "⚡", edge: true, store: 1000 },
+  fuel: { name: "Fuel tank", mass: 70, symbol: "⛟", edge: true, tank: 800 },
+  generator: { name: "Generator", mass: 130, symbol: "⚙", edge: true, recharge: 120 },
 };
 for (const [type, engine] of Object.entries(engines)) {
   if (type !== "empty")
