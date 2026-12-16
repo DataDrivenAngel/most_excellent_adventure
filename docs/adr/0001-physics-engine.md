@@ -71,11 +71,13 @@ Do not duplicate `LIFT` values in Rapier metadata. Add finite-value validation b
 
 ## Migration plan
 
-### Slice A: extract without behavior change
+### Prerequisite: simulation foundation
 
-Move `fly` from `sim.js` to `src/flight.js`. Keep tick ordering in `sim.js`. Existing test results and browser behavior must not change.
+Before the Rapier feature branch starts, Stream A adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction establishes separate powered-thrust, lift and sail terms summed behind one integrator seam. Existing test results and browser behavior must not change except for explicit new validation tests.
 
-### Slice B: compatibility spike
+Phase 2 then branches from the current remote development tip. It does not branch from the historical lift-capacity branch because `src/lift.js` is already integrated.
+
+### Slice A: compatibility spike
 
 - Initialize the vendored module in browser and Node.
 - Drop one deck-tile body onto a fixed dock collider at `DT`.
@@ -83,7 +85,7 @@ Move `fly` from `sim.js` to `src/flight.js`. Keep tick ordering in `sim.js`. Exi
 - Record payload, initialization time and fixed-step cost.
 - Do not change the playable ship.
 
-### Slice C: starter ship adapter
+### Slice B: starter ship adapter
 
 - Create one dynamic ship body with child colliders mapped to stable part IDs.
 - Convert existing thrust, hover and lift demand into force requests.
@@ -92,7 +94,7 @@ Move `fly` from `sim.js` to `src/flight.js`. Keep tick ordering in `sim.js`. Exi
 
 The starter must fly, coast, bank, contact island tops, cliffs and undersides, reverse clear, carry a passenger and reset.
 
-### Slice D: custom hull mass properties
+### Slice C: custom hull mass properties
 
 - Build custom colliders in sorted part-ID order.
 - Apply `massOf(part)` so material choice affects mass consistently.
@@ -101,7 +103,7 @@ The starter must fly, coast, bank, contact island tops, cliffs and undersides, r
 
 Starter, skiff and raft must pass handling and contact scenarios without shifting during rebuild.
 
-### Slice E: lift limit and loose parts
+### Slice D: lift limit and loose parts
 
 - Add lift modules to catalog and builder.
 - Use `src/lift.js` for available force and capacity display.

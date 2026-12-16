@@ -59,13 +59,25 @@ A submitted blueprint is design intent, not replacement runtime state. Server-si
 
 ### Tick orchestration: `src/sim.js`
 
-`sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Only the physics stream edits this file during Wave 2.
+`sim.js` owns state creation, fixed-tick ordering, traversal transitions and the sequence in which ship motion and passenger motion run. Wave 2 Stream A is its sole editor until the foundation lands. Phase 2 rigid-body integration and Phase 4 simulation wiring do not branch until Stream A merges.
 
-The physics stream's first commit should extract `fly` without behavior changes into `src/flight.js`. `sim.js` keeps tick ordering. `flight.js` initially owns force aggregation and the analytic integrator. Its input is the ship plus one already-authorized helm command; it does not inspect a global player or seat flag. The offline `sim.js` adapter may continue selecting that command from its single `piloting` flag until the crew model lands. Later commits replace the integrator behind the physics adapter.
+Stream A lands these separate reviewable commits in order:
+
+1. Add an integer tick plus plain-data snapshot and restore without changing behavior.
+2. Queue tick-stamped actions; keep `toggleHelm`, grapple, ladder and install functions as offline wrappers.
+3. Reject non-finite command values and clamp helm and reel fields at the authoritative boundary.
+4. Split ship stepping from per-player stepping without changing tests or results.
+5. Extract `fly` into `src/flight.js` without changing behavior.
+
+The `fly` extraction is approved as a prerequisite refactor. `sim.js` keeps world and player tick ordering. `flight.js` accepts the ship plus one already-authorized helm command and never inspects a global player or seat flag. The offline adapter may continue selecting that command from its single `piloting` flag until the crew model lands.
+
+`flight.js` also establishes the additive force seam. Powered thrust, lift and sail remain separate named terms with plain ship-local force and torque outputs; one pure aggregation step sums them before the active analytic or Rapier integrator applies them. A missing term contributes zero. `parts.stats()` remains derived mass and handling data and does not become a sail-state container. The initial extraction may adapt the existing analytic calculations behind this shape, but it must preserve every golden result. Rapier replaces only the integrator after the foundation merges.
 
 ### Rigid-body adapter: current `src/contact.js`, future `src/physics.js`
 
 The adapter owns Rapier initialization, worlds, bodies, colliders, part-ID mapping, force application, stepping, pose extraction and contact events. Rapier handles do not enter state snapshots, part records, blueprints, rendering or messages.
+
+Phase 2 branches from the current remote `hector/autonomous-development` tip after Stream A merges. It does not branch from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Phase 4 simulation integration follows the same rule, while pure sail work may proceed within its isolated files.
 
 Its responsibility boundary is:
 
@@ -93,7 +105,7 @@ Callers must provide finite values. A non-finite health value currently propagat
 
 The QA determinism stream owns `src/trace.js` and `test/trace.test.js` until the Wave 2 harness gate is accepted. Other streams consume the trace contract but do not edit it concurrently.
 
-The shipped trace proves render-rate independence for movement commands. It does not yet cover out-of-band actions, snapshots or restore.
+The shipped movement-only trace proves render-rate independence now. QA extends it to helm, grapple and ladder actions only after Stream A commit 2 defines and lands the tick-stamped command format. The replay scheduler must preserve `game.js` behavior where `jump` is cleared after the first fixed sub-step of a render frame.
 
 ### Sail aerodynamics: `src/aero.js`
 
@@ -137,8 +149,9 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 
 | Stream | Branch | Owned paths | Excluded paths during concurrency |
 | --- | --- | --- | --- |
-| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures | `src/sim.js` |
-| Rapier physics | `hector/physics-*` | `src/sim.js`, new `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | Sail implementation files |
+| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, related tests | All other streams must treat `src/sim.js` and `src/flight.js` as read-only until merge |
+| QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures | `src/sim.js`; action-trace extension waits for foundation commit 2 |
+| Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
 | Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
@@ -177,11 +190,12 @@ Name the destination branch explicitly. Never push to `main` or directly to `hec
 
 ## Integration order
 
-1. Accept and merge the QA trace gate without gameplay behavior changes.
-2. Extract `fly` to `flight.js` and prove the full baseline remains unchanged.
-3. Integrate the Rapier compatibility spike without changing the playable ship.
-4. Migrate starter ship contact and dynamics behind the adapter.
-5. Review the already integrated `src/aero.js` contract against the physics force interface and add any missing pure trim or direction tests on the sail branch.
-6. Add and separately review sail-to-physics integration.
+1. Accept and merge the QA movement-only trace gate without gameplay behavior changes.
+2. Land Stream A commits in order: tick and snapshot/restore; tick-stamped actions; input clamping; ship/player split; `fly` extraction and the additive force seam. Each commit preserves existing results unless its stated acceptance test requires a new result.
+3. After foundation commit 2, extend QA traces to helm, grapple and ladder actions using the same command format.
+4. Merge all Stream A commits and branch Phase 2 and Phase 4 from the then-current remote development tip.
+5. Integrate the Rapier compatibility spike without changing the playable ship, then migrate starter contact and dynamics behind the adapter.
+6. Review the integrated `src/aero.js` contract against the force-term interface and add missing pure trim or direction tests on the sail branch.
+7. Add and separately review sail-to-flight integration.
 
 Every stream reports branch, base commit, head commit, changed files, test evidence and known gaps. A person who did not author the stream reviews the complete merge-base diff. The designated integrator fetches the live development tip and reruns checks before merging.
