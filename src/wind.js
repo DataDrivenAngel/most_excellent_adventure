@@ -1,4 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
+import { MAX_STRETCH, REST_STRETCH, windsockPose } from "./windsock.js";
 
 // A flexible mast pennant and filtered wind noise share the same gusts.
 export function makeWind(boat) {
@@ -11,6 +12,21 @@ export function makeWind(boat) {
   flag.frustumCulled = false;
   boat.add(flag);
   flag.raycast = () => {};
+  // A windsock on the mast shows the wind: it turns downwind and stretches with
+  // strength. The pose maths live in windsock.js so they can be unit-tested.
+  const sockGeo = new T.ConeGeometry(0.2, 1, 12, 1, true);
+  sockGeo.translate(0, 0.5, 0); // base at the pivot, apex at +Y
+  sockGeo.rotateZ(-Math.PI / 2); // lay it along +X so it points downwind
+  const sock = new T.Mesh(
+    sockGeo,
+    new T.MeshStandardMaterial({ color: 0xffd34d, side: T.DoubleSide, roughness: 0.7 }),
+  );
+  sock.frustumCulled = false;
+  sock.raycast = () => {};
+  const sockPivot = new T.Group();
+  sockPivot.position.set(0, 6.5, 0);
+  sockPivot.add(sock);
+  boat.add(sockPivot);
   let audio,
     gain,
     filter,
@@ -63,6 +79,16 @@ export function makeWind(boat) {
     }
     pos.needsUpdate = true;
     fabric.computeVertexNormals();
+    // Point the windsock downwind and scale it by strength from ship.wind.
+    sockPivot.visible = flag.visible;
+    const pose = windsockPose(ship.wind);
+    const lift = pose.stretch - REST_STRETCH;
+    // three.js rotation.y turns +X toward -Z, so negate the atan2(z, x) heading.
+    // A faint flutter, scaled by strength, keeps it alive without wind noise.
+    sockPivot.rotation.y = -pose.angle + 0.04 * lift * Math.sin(time * 3);
+    sock.scale.x = pose.stretch * (1 + 0.05 * lift * Math.sin(time * 5));
+    const t = lift / (MAX_STRETCH - REST_STRETCH);
+    sock.material.color.setRGB(0.3 + 0.7 * t, 0.72 - 0.4 * t, 0.85 - 0.7 * t);
     if (!gain) return;
     const rush = Math.min(1, player.vel.length() / 20);
     const silent = muted || paused || document.hidden;
