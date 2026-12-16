@@ -17,6 +17,35 @@ import { Vector3 } from "../vendor/three.core.min.js";
 
 export const COMMAND_TYPES = ["helm", "grapple", "release", "climb"];
 
+const axis = (value) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
+
+// Read one tick's continuous input. Non-finite or non-numeric values become 0
+// and `jump` must be exactly true. Helm and reel axes clamp to [-1, 1]. The
+// walking direction keeps its heading: camera rotation in game.js legitimately
+// produces components up to √2, and those pass through untouched so results do
+// not change. A larger vector is scaled down as a whole rather than per
+// component, and step() then limits it to unit length as before.
+const WALK_LIMIT = 2;
+export function readInput(input) {
+  const raw = input && typeof input === "object" ? input : {};
+  let x = Number.isFinite(raw.x) ? raw.x : 0;
+  let z = Number.isFinite(raw.z) ? raw.z : 0;
+  const largest = Math.max(Math.abs(x), Math.abs(z));
+  if (largest > WALK_LIMIT) {
+    x /= largest;
+    z /= largest;
+  }
+  return {
+    x,
+    z,
+    jump: raw.jump === true,
+    reel: axis(raw.reel),
+    thrust: axis(raw.thrust),
+    steer: axis(raw.steer),
+    lift: axis(raw.lift),
+  };
+}
+
 const point = (data) =>
   Array.isArray(data) && data.length === 3 && data.every(Number.isFinite)
     ? new Vector3(data[0], data[1], data[2])

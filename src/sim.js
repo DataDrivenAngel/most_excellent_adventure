@@ -5,7 +5,7 @@ import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { readCommands } from "./commands.js";
+import { readCommands, readInput } from "./commands.js";
 import { collide } from "./contact.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
@@ -338,25 +338,6 @@ function passengerContact(ship, player, from, to, walking) {
   if (to.x !== x || to.y !== y || to.z !== z) player.pos.copy(deckWorld(ship, to));
 }
 
-// Clamp and sanitise an authoritative command before anything consumes it. A
-// non-finite value (NaN or Infinity from a forged packet or a corrupt record)
-// would propagate into ship or player position and never recover, and an
-// over-range helm value is a speed hack. Each numeric field falls back to a
-// safe default; helm and rope magnitudes are clamped to [-1, 1].
-const finite = (v) => (Number.isFinite(v) ? v : 0);
-const unit = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
-function sanitizeCommand(input) {
-  return {
-    x: finite(input.x),
-    z: finite(input.z),
-    jump: input.jump === true,
-    thrust: unit(input.thrust),
-    steer: unit(input.steer),
-    lift: unit(input.lift),
-    reel: unit(input.reel),
-  };
-}
-
 // Apply this tick's validated commands before any movement, through the same
 // rules as the offline wrappers. A command whose rules are not met does nothing.
 function perform(state, commands) {
@@ -370,17 +351,17 @@ function perform(state, commands) {
 
 // Advance one fixed tick. `commands` holds the actions stamped with the current
 // `state.tick`; see src/commands.js for the format.
-export function step(state, input = {}, commands = []) {
+export function step(state, raw = {}, commands = []) {
   perform(state, commands);
   const { player: p, ship, piloting } = state;
-  const command = sanitizeCommand(input);
-  const { x, z, jump, reel } = command;
+  const input = readInput(raw);
+  const { x, z, jump, reel } = input;
   state.tick += 1;
   state.time += DT;
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
-  fly(ship, state.time, piloting ? command : {});
+  fly(ship, state.time, piloting ? input : {});
   const contact = collide(ship);
   if (contact && contact.speed > 1) {
     damage(ship.parts, contact);
