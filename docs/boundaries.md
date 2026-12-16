@@ -113,7 +113,25 @@ The sail stream may extend `src/aero.js` and `test/aero.test.js` without editing
 - Builder and refit modules own drafts and UI. They never create live physics bodies.
 - `terrain.js` owns deterministic island geometry. The adapter may derive fixed colliders but does not make terrain depend on Rapier.
 - Traversal remains analytic in the first Rapier slice.
-- Rendering reads state and never writes authoritative movement, force, health or contact.
+
+**Rendering and art are read-only consumers of simulation state.** Render modules may interpolate or animate presentation objects, but they never mutate authoritative pose, velocity, force, health, contact, part layout or traversal state. Nothing derived from meshes, materials, lighting, particles, camera, visibility or frame rate feeds back into `src/sim.js`. Browser input enters only through the explicit command boundary; art code does not call simulation mutators. A gameplay effect that depends on light or visibility must first be modeled as explicit simulation data and tested headlessly.
+
+Current procedural `Model` meshes bake each static model into one vertex-colored draw call, and identical block types share geometry. `blocks.js` still clones one mesh and material per installed part, so draw submissions grow linearly with part count. Measured ship-only baselines are:
+
+| Craft | Parts | Triangles | Main-pass draws | Estimated draws with one directional shadow pass |
+| --- | ---: | ---: | ---: | ---: |
+| Starter | 4 | 7,048 | 9 | 17 |
+| Skiff | 23 | 5,449 | 25 | 50 |
+| Raft | 37 | 7,993 | 39 | 78 |
+| Lookout | 46 | 9,805 | 48 | 96 |
+
+Use these provisional ship budgets until renderer profiling supplies device-specific limits:
+
+- A normal craft up to 150 parts targets at most 30,000 triangles, 24 main-pass draws and 48 ship draws including the shadow pass.
+- The Phase 14 stress craft at 500 parts targets at most 100,000 triangles, 32 main-pass draws and 64 ship draws including the shadow pass.
+- Structural blocks target an average of at most 200 triangles. Existing blocks range from 24 triangles for a panel to 316 for stairs; helm and sail are hero exceptions.
+
+Meet the draw budget by batching installed blocks into `InstancedMesh` groups keyed by geometry, material family and render mode. Store stable part IDs beside instance indices, translate raycast `instanceId` back to the part ID, and use instance matrices and colors for transform, material choice and health tint. Keep preview ghosts and genuinely unique animated modules separate. Batch opaque and faded editor views separately rather than cloning a material per part. Instancing is a renderer optimization only and must not change part IDs, blueprints, collision shapes or simulation order.
 
 ## Concurrent ownership matrix
 
