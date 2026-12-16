@@ -33,7 +33,7 @@ These apply to every contributor, human or agent.
 **Shape language**
 - Ships: wide, low hulls with a pronounced keel and upswept bow. Sail panels are simple quads or lateral-sail shapes that billow with wind. Hull blocks have beveled edges so the modular seams read as plank joints.
 - Terrain: terraced, stacked-slab floating rocks with hanging roots and moss. Avoid the teardrop floating-island silhouette. Prefer broad shelves and layered strata with rope and chain bridges.
-- Ruins: tall, thin spires and ring-shaped arches with glowing inlay lines. These are the main landmarks and the grapple targets.
+- Ruins: tall, thin spires and ring-shaped arches. These are the main landmarks and the grapple targets. Today they are warm sand stone with teal patina and gold trim. A cyan inlay glow is a **proposal**, not current art (see section 12).
 
 **Signature motif:** the **ring**. Ruin arches, ship compass rings, helm wheels, and the HUD wind dial all share a circular, notched ring shape. This is our recurring mark for UI, ruins, and the logo.
 
@@ -72,7 +72,18 @@ Acceptance check for any new preset: each token keeps a contrast ratio of at lea
 | Interactive cyan | `#53FFD8` | see rule below |
 | Invalid / danger | `#FF5641` | invalid placement, damage, warnings |
 
-Terrain tokens (moss, stone) are not yet checked against `src/`. They stay provisional.
+Terrain and environment tokens, taken from `src/sky.js`, `src/meadow.js` and `src/ruins.js`:
+
+| Role | Hex | Source |
+|---|---|---|
+| Fog | `#E0EDF2` | `FogExp2` in `sky.js` |
+| Island rock | `#85665B`, `#60515B`, `#926855`, `#564560` | `sky.js` |
+| Island underside | `#2FA0AA`, `#287C81` | `sky.js` |
+| Meadow grass | `#81B462`, `#94BF69`, `#6CA956`, `#B2C94E` | `sky.js`, `meadow.js` |
+| Ruin stone | `#BFA782`, `#938A72`, `#D4BD97` | `ruins.js` |
+| Ruin patina | `#26736C` | `ruins.js` |
+| Ruin gold | `#FFB63E` | `ruins.js` |
+| Pilot scarf | `#FF5535` | `pilot.js` |
 
 **Cyan rule (decision: Head of Product):** cyan means "interactive or valid", and it is used for both the placement preview and the ruin glow. It is never used for decoration. Player-built hull parts do not use it except as transient valid-placement feedback.
 
@@ -95,7 +106,7 @@ The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0). The 
 
 - Every ship shows its direction at a distance with a bright bow marker and a stern lantern.
 - Damage is shown by color and geometry (darkened panels, missing blocks, smoke particles), not by health bars alone.
-- Player avatar: simple capsule-and-limb figure with a scarf or cord that streams in wind. The scarf doubles as a wind indicator on foot. No detailed faces in the first phases.
+- Player avatar: simple capsule-and-limb figure with a scarf or cord that streams in wind. The pilot already has an orange-red scarf (`#FF5535`). Make it stream in wind so it doubles as a wind indicator on foot. No detailed faces in the first phases.
 
 ## 7. UI and typography
 
@@ -165,3 +176,20 @@ Other color sources already in the repo: `style.css` defines `--ink #101828`, `-
 ## 14. Render-layer invariant
 
 Rendering and art are **read-only on simulation state**. Nothing in the render layer may write to or feed back into `src/sim.js`. Visual effects (damage color, billow, wind ribbons, time-of-day grading) read sim state and derive everything else locally. Per-block damage visualization with instancing must follow the same rule. The Chief Architect is recording this in `docs/boundaries.md`.
+## 12b. Palette reconciliation (full scan of `src/` and `style.css`, base `bbb80fc`)
+
+Files scanned for hex literals: `src/sky.js`, `meadow.js`, `ruins.js`, `ship.js`, `hull.js`, `blocks.js`, `pilot.js`, `wind.js`, `hands.js`, `game.js`, `style.css` and the three SVGs. `terrain.js` and `parts.js` contain no color literals.
+
+Findings against the earlier ten tokens:
+
+1. **Stone and moss tokens were wrong.** The world uses plum-brown island rock, teal undersides, bright meadow greens and warm sand ruin stone, not cool grey stone and muted moss. Section 5a now carries the real values. The old `#6E7380` and `#5F7F4F` remain only in the dusk preset, to be regraded when Phase 12 starts.
+2. **Brass is not one color.** Code uses `#FFAD37` (ship), `#FFBD58` (blocks), `#FFBC5F` (pilot) and `#FFB63E` (ruins). All sit in one family. Keep `#FFBD58` as the token and treat the others as acceptable variants. No code change.
+3. **Red collision.** Sail red (`#E63622` in `ship.js` and `wind.js`, `#D43525` in `blocks.js`) is close to the danger color (`#FF5641` placement invalid, `#CD471C` low health, `#A52B11` loose levels). Players could read a red sail as a warning. Recommendation after Milestone 1: keep danger red for UI and damage only, and move player-tintable sails toward orange or canvas by default.
+4. **Cyan is already in the HUD.** The ready reticle uses `#66FFCE` (`style.css`) and the placement preview uses `#53FFD8` (`blocks.js`). They are nearly the same mint-cyan. Both fit the "interactive or valid" rule. Recommendation: consolidate on `#53FFD8` later.
+5. **Hull colors in `hull.js`:** cruise `#12506A`, racing `#D84427`, light `#41B89A`. The light hull's mint-green is close to the cyan family. It should stay distinguishable from interactive cyan, for example by keeping it darker and less saturated. Racing red also falls under finding 3.
+6. **Ruin glow does not exist yet.** `ruins.js` has no emissive or cyan. It uses patina `#26736C` and gold `#FFB63E`. Adding a cyan inlay is a design proposal that needs sign-off, since it changes the ruins' look.
+7. **Stern lantern exists.** `ship.js` has a lamp (`#FFEB90`) and a point light (`#FFB05A`). The bow heading marker does not appear to exist.
+8. **UI chrome is a separate system.** `style.css` is Windows-95-style grey with navy `#08087E` and teal `#006961`. It is a deliberate look. The art brief does not restyle it in Milestone 1.
+9. **Fog and sky are light and cool** (`#E0EDF2`, `#D5EDFF`). This shapes the Dusk preset, which must keep the lighting-invariant tokens readable against it.
+
+No repo source files were changed.
