@@ -111,6 +111,9 @@ function reset() {
 }
 function canRefit() {
   const p = state.player;
+  // While moored the ship holds its berth, so building is always allowed; the
+  // sim is paused during the yard and the mooring hold resumes on leaving it.
+  if (!paused && state.ship.moored) return true;
   return !paused && p.grounded && !p.rope && !p.onIsland;
 }
 function pause(value) {
