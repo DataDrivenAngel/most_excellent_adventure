@@ -53,17 +53,24 @@ test("sail lift peaks near 45 degrees and vanishes at 0 and 90", () => {
   }
 });
 
-test("sail drag rises monotonically with |aoa| over [0, PI/2] and is even in sign", () => {
+test("sail drag is greatest dead-downwind and falls to zero head-to-wind, even in sign", () => {
+  // Updated for the running-sail model: drag now follows (1 + cos aoa)/2, so it
+  // peaks dead-downwind (aoa 0, sail square to the breeze) and vanishes
+  // head-to-wind (aoa +/-PI). This intentionally replaces the old sin^2(aoa)
+  // curve, which gave zero drag dead-downwind and so no running drive.
   const area = 20;
   const speed = 8;
-  near(sailDrag(speed, 0, area, 1.2), 0);
-  let prev = -1;
+  near(sailDrag(speed, Math.PI, area, 1.2), 0); // head-to-wind: the sail flags
+  const peak = sailDrag(speed, 0, area, 1.2); // dead-downwind: the sail is square
+  assert.ok(peak > 0);
+  let prev = peak + 1;
   for (let i = 0; i <= 10; i++) {
-    const aoa = (i / 10) * (Math.PI / 2);
+    const aoa = (i / 10) * Math.PI; // sweep 0 -> PI
     const d = sailDrag(speed, aoa, area, 1.2);
-    assert.ok(d >= prev - 1e-12);
+    assert.ok(d <= prev + 1e-12); // monotonically falling as the bow comes up to the wind
     prev = d;
   }
+  // Even in aoa: the side the wind blows from does not change the magnitude.
   near(sailDrag(speed, -0.7, area, 1.2), sailDrag(speed, 0.7, area, 1.2));
 });
 
