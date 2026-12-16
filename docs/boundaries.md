@@ -161,11 +161,15 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 
 | Stream | Branch | Owned paths | Excluded paths during concurrency |
 | --- | --- | --- | --- |
-| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, `test/snapshot.test.js`, `test/commands.test.js`, input-boundary tests and `test/flight-*.test.js` characterization tests | Every other author and stream must treat `src/sim.js` and `src/flight.js` as read-only until merge |
+| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, `src/contact.js`, new `src/flight.js`, new snapshot and command modules, `test/snapshot.test.js`, `test/commands.test.js`, input-boundary tests and `test/flight-*.test.js` characterization tests | Every other author and stream must treat `src/sim.js` and `src/flight.js` as read-only until merge |
 | QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures and tests | `src/sim.js`; tick-stamped action extension starts after foundation commit 2 |
+| Builder UI | `hector/builder-*` | `src/builder.js`, `src/blocks.js`, `src/ui-input.js`, `test/ui-input.test.js` | Simulation, persistence schema and physics files require a separate owned integration |
+| Analytic feature modules | `hector/round4-*` | `src/aero.js`, `src/cargo.js`, `src/lift.js`, catalog and mass integration in `src/hull.js` and `src/parts.js`, focused cargo/lift/sail tests | `src/sim.js` and `src/flight.js`; feature wiring routes through Simulation foundation A until it merges |
 | Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
-| Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
+| Sail thrust | `hector/sail-*` | `src/aero.js`, `src/sail.js`, `test/aero.test.js`, `test/sail.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
+
+`.github/ownership.json` is the machine-readable mirror of this table. This document remains authoritative; a reviewed ownership change updates both files in the same commit. The analytic-feature row intentionally excludes `src/sim.js` and `src/flight.js`, so a branch such as `hector/round4-physics` reports its direct simulation wiring unless it carries an acknowledged ownership-exception trailer.
 
 Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files. The ownership boundary applies to every author, automation and owner-initiated change, not only this agent team; any proposed `sim.js` or `flight.js` change routes through Stream A review until the foundation merges.
 
