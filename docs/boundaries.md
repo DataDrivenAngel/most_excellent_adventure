@@ -53,7 +53,7 @@ The authoritative boundary must reject non-finite numbers and clamp ranges befor
 
 `toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
 
-A network command envelope carries the crew identity associated by the server session, a monotonic sequence and an intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. Accept at most one command per crew member per simulation tick. Drop repeated or older sequence numbers, and reject intended ticks outside a fixed documented window around the current server tick. Receiving more packets never advances a player or ship more than once in one tick.
+A network command envelope carries the crew identity associated by the server session, a monotonic sequence and an intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. Accept at most one envelope per crew member per simulation tick. One envelope may carry continuous movement input plus ordered actions, with at most one action of each type. Reject an envelope containing duplicate action types before applying any action; an invalid first action cannot permit another attempt of the same type. Distinct actions such as release followed by grapple may run in their declared order. Helm actions express an idempotent desired state, not a toggle. Drop repeated or older sequence numbers, and reject intended ticks outside a fixed documented window around the current server tick. Receiving more packets never advances a player or ship more than once in one tick.
 
 The client may request a grapple using an object ID and aim direction. Validate aim components as finite numbers and require a unit vector within tolerance. The server resolves the actual anchor against authoritative geometry and reach; it never passes client-created vectors or arbitrary `{ fixed }` anchors to `attach`.
 
@@ -79,7 +79,9 @@ All five commits are authorized now. The existing movement-only trace plus the c
 
 The `fly` extraction is approved as a prerequisite refactor. `sim.js` keeps world and player tick ordering. `flight.js` accepts the ship plus one already-authorized helm command and never inspects a global player or seat flag. The offline adapter may continue selecting that command from its single `piloting` flag until the crew model lands.
 
-`flight.js` also establishes the additive force seam. Powered thrust, lift and sail remain separate named terms with plain ship-local force and torque outputs; one pure aggregation step sums them before the active analytic or Rapier integrator applies them. A missing term contributes zero. `parts.stats()` remains derived mass and handling data and does not become a sail-state container. The initial extraction may adapt the existing analytic calculations behind this shape, but it must preserve every golden result. Rapier replaces only the integrator after the foundation merges.
+`flight.js` establishes named analytic terms while preserving the current phase order exactly: powered thrust before drag, existing yaw and bank controllers, drag, sail force from post-drag velocity, lift-pod altitude control, then hover and position integration. The analytic seam may keep separate pre-drag and post-drag force accumulators so extraction changes no golden result. Lift capacity remains a control on altitude demand, not a physical force. Torque may be collected but remains unapplied until every supported hull has an inertia contract. A missing term contributes zero. `parts.stats()` remains derived mass and handling data and does not become a sail-state container.
+
+One ship-local force and torque sum remains the target for a later physical integrator. Moving sail across drag, converting lift control to force, or applying torque are explicit behavior changes with separately reviewed golden updates; they are not part of the extraction. Rapier eventually replaces the integrator, not tick ordering or force-term ownership.
 
 ### Rigid-body adapter: current `src/contact.js`, future `src/physics.js`
 
@@ -159,13 +161,13 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 
 | Stream | Branch | Owned paths | Excluded paths during concurrency |
 | --- | --- | --- | --- |
-| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, related tests | All other streams must treat `src/sim.js` and `src/flight.js` as read-only until merge |
+| Simulation foundation A | `hector/sim-foundation-*` | `src/sim.js`, new `src/flight.js`, new snapshot and command modules, `test/snapshot.test.js`, `test/commands.test.js`, input-boundary tests and `test/flight-*.test.js` characterization tests | Every other author and stream must treat `src/sim.js` and `src/flight.js` as read-only until merge |
 | QA determinism | `hector/qa-*` | `src/trace.js`, `test/trace.test.js`, trace fixtures and tests | `src/sim.js`; tick-stamped action extension starts after foundation commit 2 |
 | Rapier Phase 2, held | `hector/physics-*` | After foundation: `src/flight.js`, `src/contact.js`, `src/lift.js`, `src/cargo.js` integration, new `src/physics*.js`, physics tests and pinned dependency files | `src/sim.js` unless a separately reviewed integration requires it; sail implementation files |
 | Sail thrust | `hector/sail-thrust` | `src/aero.js`, `test/aero.test.js`, new pure trim or force-direction modules and tests | `src/sim.js`, `src/flight.js`, `src/contact.js`, `src/lift.js`, physics files, `src/parts.js`, `src/wind.js` |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
-Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files.
+Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files. The ownership boundary applies to every author, automation and owner-initiated change, not only this agent team; any proposed `sim.js` or `flight.js` change routes through Stream A review until the foundation merges.
 
 Chief Architect independently reviews the Lead Engineer's foundation and sail streams. At review time, fetch the live development and feature tips, then run:
 
