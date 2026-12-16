@@ -123,7 +123,7 @@ The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0).
 - Drive sail billow and wind ribbons from sim data on the CPU or a small vertex shader, with no extra render targets.
 - Rendering reads sim state only. See section 14.
 
-Per-ship budgets are provisional targets from the Chief Architect's measured baseline (in the boundaries document, not yet merged). Art must fit inside them.
+Per-ship budgets are provisional targets from the Chief Architect's measured baseline (`docs/boundaries.md`). Art must fit inside them.
 
 | Craft | Parts | Triangles | Main draws | With shadow pass |
 |---|---:|---:|---:|---:|
@@ -151,7 +151,7 @@ Implications for art:
 
 ## 10. Milestones for art
 
-Aligned with the approved ladder in `plans/backlog.md` (Head of Product, branch `hector/product-research-backlog`, not yet merged).
+Aligned with the approved ladder in `plans/backlog.md` (Head of Product).
 
 | Milestone | Art deliverables |
 |---|---|
@@ -200,7 +200,7 @@ The working wordmark is **Skylark**, the name players see today ("Play Skylark" 
 - Wordmark text lives in one place (a single SVG text or token), so a new title is a one-line change.
 - Spacing, minimum size and clear space are defined relative to the ring mark's diameter, not to the letters.
 - The lockup works in one color on light and dark backgrounds.
-- Names on the avoid list in the Head of Product research brief (not yet merged) stay out of all UI text and art docs.
+- Names on the avoid list in `plans/sky-games-research.md` stay out of all UI text and art docs.
 
 ## 14. Render-layer invariant
 
@@ -208,4 +208,4 @@ Rendering and art are **read-only on simulation state**. Meshes, materials, ligh
 
 Any gameplay effect that depends on light or visibility must first become explicit headless simulation data. Day-cycle lighting would need a sim-side representation before art can show it.
 
-Source: Chief Architect boundaries document, not yet merged.
+Source: `docs/boundaries.md` (Chief Architect).
