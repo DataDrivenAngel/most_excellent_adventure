@@ -9,7 +9,8 @@
 // `anchor` is a hook number, { fixed: [x, y, z] } or { local: [x, y, z], part },
 // the same encoding snapshots use. The step that advances `state.tick` from t to
 // t + 1 applies the commands stamped t, before any movement, in list order. At
-// most one usable command of each type applies per tick; later ones are ignored.
+// most one command of each type is considered per tick: the first claims the
+// type's slot, even if it is unusable, and later ones are ignored.
 // Malformed or unknown commands are ignored rather than thrown, so bad data
 // cannot stop a tick loop. This module validates; `sim.js` applies.
 
@@ -69,7 +70,7 @@ export function readAnchor(data, parts, hookCount) {
 }
 
 // Validate one tick's commands. Returns [{ type, anchor? }] in list order, with
-// unusable entries removed and only the first usable command of each type kept.
+// only the first command of each type considered and unusable entries removed.
 export function readCommands(list, parts, hookCount) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -77,9 +78,11 @@ export function readCommands(list, parts, hookCount) {
   for (const command of list) {
     const type = command?.type;
     if (typeof type !== "string" || !COMMAND_TYPES.includes(type) || seen.has(type)) continue;
+    // The first command of a type claims that type's slot for the tick, even if
+    // its fields turn out to be unusable.
+    seen.add(type);
     const anchor = type === "grapple" ? readAnchor(command.anchor, parts, hookCount) : undefined;
     if (anchor === null) continue;
-    seen.add(type);
     accepted.push(anchor === undefined ? { type } : { type, anchor });
   }
   return accepted;

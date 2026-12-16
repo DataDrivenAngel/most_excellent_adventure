@@ -112,13 +112,22 @@ test("commands in one tick apply in order, once per type", () => {
   assert.equal(twice.piloting, true);
 });
 
-test("an unusable grapple does not use up the tick's grapple slot", () => {
+test("the first command of a type claims its slot even when it is unusable", () => {
+  const reference = createState();
+  step(reference);
   const s = createState();
   step(s, {}, [
     { type: "grapple", anchor: 9 },
     { type: "grapple", anchor: 1 },
   ]);
-  assert.equal(s.player.rope?.index, 1);
+  assert.equal(s.player.rope, null);
+  assert.equal(wire(s), wire(reference));
+  const valid = createState();
+  step(valid, {}, [
+    { type: "grapple", anchor: 0 },
+    { type: "grapple", anchor: 1 },
+  ]);
+  assert.equal(valid.player.rope?.index, 0);
 });
 
 test("commands whose rules are not met do nothing", () => {
