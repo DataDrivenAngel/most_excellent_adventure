@@ -197,6 +197,24 @@ test("a copy with a trimmed, reefed sail replays identically, moored and unmoore
   assert.equal(restore(snapshot(createState())).ship.moored, null);
 });
 
+test("a copy taken mid ledge climb replays identically", () => {
+  assertReplays({
+    setup: () => {
+      const s = createState();
+      s.player.grounded = false;
+      s.player.pos.set(0, -0.6, 2);
+      return s;
+    },
+    script: (s, i) => {
+      if (i === 0) step(s, {}, [{ type: "climb" }]);
+      return {};
+    },
+    split: 20,
+    after: 90,
+    expect: (s) => s.player.climb?.ledge === true && s.player.climb.progress > 0,
+  });
+});
+
 test("crate contents in a snapshot are copies, not the live arrays", () => {
   const s = createState();
   const crate = piece("crate", 0, 2);

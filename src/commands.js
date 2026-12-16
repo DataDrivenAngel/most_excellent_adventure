@@ -5,7 +5,7 @@
 //   { type: "moor", active }         moor at (true) or cast off from (false) a dock
 //   { type: "grapple", anchor }      attach the line, or switch it to a new anchor
 //   { type: "release" }              let go of the line
-//   { type: "climb" }                start climbing a nearby ladder
+//   { type: "climb" }                climb a nearby ladder, or else pull up a ledge
 //
 // helm and moor state the desired result rather than toggling, so delivering
 // the same command twice never inverts state. `anchor` is a resolved internal

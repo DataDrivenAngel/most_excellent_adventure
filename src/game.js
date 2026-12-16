@@ -12,9 +12,11 @@ import {
   climbLadder,
   createState,
   DT,
+  grabLedge,
   hooks,
   moor,
   nearbyLadder,
+  nearbyLedge,
   step,
   toggleHelm,
   unmoor,
@@ -73,6 +75,16 @@ const up = new T.Vector3(0, 1, 0);
 line.frustumCulled = false;
 scene.add(boat, line);
 
+// A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
+// speed made good along the bearing to it.
+const BUOY = new T.Vector3(1, 0, -30);
+const buoy = new T.Mesh(
+  new T.ConeGeometry(0.8, 2.4, 8),
+  new T.MeshStandardMaterial({ color: 0xff5522 }),
+);
+buoy.position.copy(BUOY);
+scene.add(buoy);
+
 // A steady ambient breeze so the sail is live in-game (the windsock reads it).
 function ambientWind(s) {
   s.ship.wind.set(WIND.x, 0, WIND.z);
@@ -109,6 +121,9 @@ function reset() {
 }
 function canRefit() {
   const p = state.player;
+  // While moored the ship holds its berth, so building is always allowed; the
+  // sim is paused during the yard and the mooring hold resumes on leaving it.
+  if (!paused && state.ship.moored) return true;
   return !paused && p.grounded && !p.rope && !p.onIsland;
 }
 function pause(value) {
@@ -171,7 +186,12 @@ function press(code) {
     if (state.ship.moored) unmoor(state);
     else moor(state);
   }
-  if (code === "KeyC") return climbLadder(state);
+  if (code === "KeyC") {
+    // Climb a ladder if one is in reach; otherwise try to pull up over a deck ledge.
+    climbLadder(state);
+    if (!state.player.climb) grabLedge(state);
+    return;
+  }
   if (code === "KeyV") thirdPerson = !thirdPerson;
   if (code === "Space" && !state.piloting) {
     if (state.player.rope) {
@@ -291,17 +311,20 @@ function render() {
   );
 
   const ladder = nearbyLadder(state);
-  $("climbLadder").hidden = !ladder;
+  const ledge = ladder ? null : nearbyLedge(state);
+  $("climbLadder").hidden = !ladder && !ledge;
   const climbKey = touchScreen.matches ? "" : "C · ";
   const guide = ladder
     ? ladder.down
       ? `${climbKey}Climb down`
       : `${climbKey}Climb up`
-    : ship.impact
-      ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
-      : p.onIsland
-        ? inscriptionAt(p.pos)
-        : null;
+    : ledge
+      ? `${climbKey}Climb up`
+      : ship.impact
+        ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+        : p.onIsland
+          ? inscriptionAt(p.pos)
+          : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
   wind(state, paused);
@@ -419,9 +442,26 @@ function render() {
           : "In air";
   if (state.piloting) {
     $("status").textContent = "At helm";
-    const sp = Math.hypot(ship.vel.x, ship.vel.z).toFixed(1);
+    const vx = ship.vel.x;
+    const vz = ship.vel.z;
+    const sp = Math.hypot(vx, vz);
+    // Leeway: signed angle between the heading and the horizontal velocity.
+    // Speed made good: velocity projected onto the unit bearing to the buoy.
+    // shortcut: inline duplicate of the math in src/sail-trials.js (the canonical
+    // tested version) so this HUD stays independent of that builder's module.
+    const leeway =
+      sp > 1e-3
+        ? Math.atan2(
+            Math.sin(Math.atan2(vz, vx) + ship.yaw),
+            Math.cos(Math.atan2(vz, vx) + ship.yaw),
+          )
+        : 0;
+    const bx = BUOY.x - ship.pos.x;
+    const bz = BUOY.z - ship.pos.z;
+    const bmag = Math.hypot(bx, bz);
+    const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
     $("length").textContent =
-      ` · ${sp} m/s · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}%`;
+      ` · ${sp.toFixed(1)} m/s · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
   if (ship.moored) $("status").textContent = "Moored";
   renderer.render(scene, camera);

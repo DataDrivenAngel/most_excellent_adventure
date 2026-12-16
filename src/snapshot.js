@@ -34,7 +34,8 @@ function anchorFrom(data) {
   return index;
 }
 
-// A climb refers to its ladder by object; store the ladder's part ID instead.
+// A ladder climb refers to its ladder by object; store the ladder's part ID instead.
+// A ledge climb carries its own landing point and needs no part.
 function ladderId(parts, ladder) {
   for (const [id, p] of Object.entries(parts)) if (p === ladder) return id;
   throw new Error("Climb refers to a ladder that is not installed.");
@@ -75,15 +76,22 @@ export function snapshot(state) {
       onIsland: player.onIsland,
       airJump: player.airJump,
       rope: rope ? { index: anchorData(rope.index), length: rope.length, pull: rope.pull } : null,
-      climb: climb
+      climb: climb?.ledge
         ? {
-            part: ladderId(ship.parts, climb.p),
-            high: { x: climb.high.x, z: climb.high.z },
-            down: climb.down,
+            ledge: true,
+            landing: vec(climb.landing),
             from: vec(climb.from),
             progress: climb.progress,
           }
-        : null,
+        : climb
+          ? {
+              part: ladderId(ship.parts, climb.p),
+              high: { x: climb.high.x, z: climb.high.z },
+              down: climb.down,
+              from: vec(climb.from),
+              progress: climb.progress,
+            }
+          : null,
     },
   };
 }
@@ -94,7 +102,7 @@ export function restore(data) {
   const parts = {};
   for (const [id, p] of Object.entries(ship.parts)) parts[id] = structuredClone(p);
   const { rope, climb } = player;
-  if (climb && !Object.hasOwn(parts, climb.part))
+  if (climb && !climb.ledge && !Object.hasOwn(parts, climb.part))
     throw new Error("Snapshot climb refers to a missing ladder.");
   return {
     tick: data.tick,
@@ -125,15 +133,22 @@ export function restore(data) {
       onIsland: player.onIsland,
       airJump: player.airJump,
       rope: rope ? { index: anchorFrom(rope.index), length: rope.length, pull: rope.pull } : null,
-      climb: climb
+      climb: climb?.ledge
         ? {
-            p: parts[climb.part],
-            high: { ...climb.high },
-            down: climb.down,
+            ledge: true,
+            landing: vector(climb.landing),
             from: vector(climb.from),
             progress: climb.progress,
           }
-        : null,
+        : climb
+          ? {
+              p: parts[climb.part],
+              high: { ...climb.high },
+              down: climb.down,
+              from: vector(climb.from),
+              progress: climb.progress,
+            }
+          : null,
     },
   };
 }

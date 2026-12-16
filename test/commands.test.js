@@ -6,6 +6,7 @@ import {
   attach,
   climbLadder,
   createState,
+  grabLedge,
   install,
   moor,
   step,
@@ -107,6 +108,34 @@ test("climb commands match climbLadder on a moving ship", () => {
     input: () => ({}),
     ticks: 150,
   });
+});
+
+test("a climb command pulls up a ledge when no ladder is near, like game.js", () => {
+  const offEdge = () => {
+    const s = createState();
+    s.player.grounded = false;
+    s.player.pos.set(0, -0.6, 2);
+    return s;
+  };
+  assertSameAsWrappers({
+    setup: offEdge,
+    actions: {
+      0: [
+        [
+          (s) => {
+            climbLadder(s);
+            if (!s.player.climb) grabLedge(s);
+          },
+          { type: "climb" },
+        ],
+      ],
+    },
+    input: () => ({}),
+    ticks: 90,
+  });
+  const s = offEdge();
+  step(s, {}, [{ type: "climb" }]);
+  assert.equal(s.player.climb?.ledge, true);
 });
 
 test("commands in one tick apply in list order", () => {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createState, moor, step, toggleHelm, unmoor } from "../src/sim.js";
+import { starter } from "../src/parts.js";
+import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 
 // Round 6 Step 2: docks and mooring. A ship moored at a dock holds its berth
@@ -55,4 +56,17 @@ test("unmooring releases the ship and it can fly away under thrust", () => {
 test("an unmoored ship is the default, so flight is unaffected", () => {
   const state = createState();
   assert.equal(state.ship.moored, null);
+});
+
+// Round 7 Step 2: build while moored. The yard pauses the sim, then installs
+// the edited parts on close; mooring must survive that and keep the berth when
+// the sim resumes. (The build-mode UI gate itself lives in game.js.)
+test("refitting while moored keeps the ship moored and at its berth", () => {
+  const state = atDock();
+  assert.equal(moor(state), true);
+  const berth = state.ship.pos.clone();
+  install(state, starter(), false); // as closing the yard swaps in the edited hull
+  assert.notEqual(state.ship.moored, null); // still moored after the refit
+  for (let i = 0; i < 120; i++) step(state);
+  assert.ok(state.ship.pos.distanceTo(berth) < 1e-9); // held through and after the build
 });
