@@ -53,7 +53,9 @@ William can build on.
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
   bricking position) could only affect the player's own browser. **But many state
   changes happen outside this boundary** and have their own, uneven validation:
-  `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
+  `toggleHelm`, `moor`/`unmoor` (speed/distance checked; a refused `moor`
+  changes nothing, and dock damage is decided by contact inside `step`), sail
+  trim and reef
   (`sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
   a full-sail force), altitude-hold trim, dock repair, and `install`. Others trust
@@ -94,8 +96,12 @@ be read as having pre-committed their design.
   pair. Earlier notes that one was merged were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
-  `altitudeTarget`, and the trial fields (`trialTime`, `dockingSpeed`,
-  `trialRunning`). (Two parked branches, `sim-foundation` commit 1 and
+  `altitudeTarget`, the trial fields (`trialTime`, `dockingSpeed`,
+  `trialRunning`), and the dock contact episode `ship.dockContact`
+  (`null` or `{ dock, clear }`: `dock` is an index into `terrain.js` `docks`,
+  `clear` counts whole ticks clear of that dock and its berth). The episode is
+  plain data. Without it, a restored ship touching a dock takes a second
+  strike. (Two parked branches, `sim-foundation` commit 1 and
   `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
   as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative

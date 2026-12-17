@@ -33,8 +33,26 @@ model existed.
 - **Altitude trim.** When the pilot sets a hold altitude, the ship seeks it,
   rate-limited by the climb rate and clamped to the flight band and the available
   lift.
-- **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
-  off.
+- **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
+  height) can moor and hold the berth until cast off. A refused attempt changes
+  nothing.
+- **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
+  point. Every tick, `step()` tests the hull's collider spheres against it, right
+  after the island collision. The sensor never pushes the hull out, so a ship can
+  sit in its berth. A contact that begins faster than 1 m/s strikes the part
+  driven hardest into the dock and shows on `ship.impact`, as an island strike
+  does. Health is lost only above 3 m/s. One contact episode strikes once. The
+  episode lasts while the hull touches the dock or sits in its berth, and ends
+  after 30 ticks clear of both. Mooring opens an episode, so casting off is not a
+  new strike. A moored ship is never struck. Known limit: the strike speed is the
+  closing speed on the first tick of contact, so a grazing first touch counts as
+  a gentle one.
+- **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
+  the pilot leaves the helm. The sim sets them down on the dock's island at
+  `dockLanding(dock)` for the nearest dock: the first point toward the island's
+  centre with a metre of island top all around. With no landing, they go to the
+  nearest deck square on the ship. With neither, they keep their pose and fall
+  under normal physics.
 - **Breakaway.** A part driven to zero health detaches as a free body that
   inherits the hull's velocity at its location, and a rope anchored to it is
   released.
