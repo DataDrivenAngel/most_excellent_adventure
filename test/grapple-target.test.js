@@ -5,7 +5,7 @@ import { cell, example, piece } from "../src/hull.js";
 import { anchor, attach, chest, createState, hooks, install, step } from "../src/sim.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
-const { isTargetValid } = candidatesModule;
+const { isTargetValid, sightEye } = candidatesModule;
 
 // Stale grapple targets. The sim's attach() refuses a target that names no real
 // part, carries non-finite coordinates or lies out of reach, whoever calls it.
@@ -128,7 +128,8 @@ test("a ring target is valid in reach and sight, and stale once out of reach", (
 
 test("a ring target is stale once something blocks the line of sight", () => {
   const s = createState();
-  s.player.pos.set(-1, 3.4 - chest, 2.7); // looking at ring 1 through the mast
+  // Eyes at (-1, 3.4, 2.7), looking at ring 1 straight through the mast.
+  s.player.pos.set(-1, 3.4 - (sightEye(s.player).y - s.player.pos.y), 2.7);
   s.player.grounded = false;
   assert.equal(isTargetValid(s, 1), false);
   assert.equal(isTargetValid(s, 0), true);

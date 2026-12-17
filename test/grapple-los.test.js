@@ -3,14 +3,15 @@ import test from "node:test";
 import * as contact from "../src/contact.js";
 import * as candidatesModule from "../src/grapple-candidates.js";
 import { cell, example } from "../src/hull.js";
-import { anchor, chest, createState, deckLocal, hooks, install } from "../src/sim.js";
+import { anchor, createState, deckLocal, hooks, install } from "../src/sim.js";
 import { pickTarget } from "../src/targeting.js";
 import { PerspectiveCamera, Vector3 } from "../vendor/three.core.min.js";
 
-const { grappleCandidates, lineOfSight } = candidatesModule;
+const { grappleCandidates, lineOfSight, sightEye } = candidatesModule;
 
-// Line of sight from the eye to a grapple ring, against the same headless
-// geometry the sim collides with: island faces and the ship's collider spheres.
+// Line of sight from the character's eyes to a grapple ring, against the same
+// headless geometry the sim collides with: island faces and the ship's collider
+// spheres. Reach and input direction are still measured from the chest.
 
 function cameraAt(position, target) {
   const camera = new PerspectiveCamera(74, 16 / 9, 0.035, 500);
@@ -19,12 +20,18 @@ function cameraAt(position, target) {
   camera.updateMatrixWorld();
   return camera;
 }
-const eyeOf = (state) => state.player.pos.clone().add(new Vector3(0, chest, 0));
+// Stand the player so the eyes sit at a given world point.
+function eyesAt(state, x, y, z) {
+  const height = sightEye(state.player).y - state.player.pos.y;
+  state.player.pos.set(x, y - height, z);
+  state.player.grounded = false;
+  return sightEye(state.player);
+}
 const still = { x: 0, z: 0 };
 
 test("a clear shot from the deck sees both starter rings", () => {
   const s = createState();
-  const eye = eyeOf(s);
+  const eye = sightEye(s.player);
   for (const i of [0, 1]) {
     const ring = anchor(s.ship, i);
     assert.equal(lineOfSight(s.ship, eye, ring), true);
@@ -39,9 +46,7 @@ test("an island between the eye and the ring blocks it", () => {
   // Put ring 0 behind the practice island (1, 0, 12) and the eye in front of it,
   // both at y = -1, so the segment runs through the island's cliffs.
   s.ship.pos.set(1, -1, 17).sub(hooks[0]);
-  s.player.pos.set(1, -1 - chest, 7);
-  s.player.grounded = false;
-  const eye = eyeOf(s);
+  const eye = eyesAt(s, 1, -1, 7);
   const ring = anchor(s.ship, 0);
   assert.ok(ring.distanceTo(new Vector3(1, -1, 17)) < 1e-9);
   const c = grappleCandidates(s, cameraAt(eye, ring), still);
@@ -55,9 +60,7 @@ test("the mast between the eye and the ring blocks it", () => {
   const s = createState();
   // Ring 1 sits at (1, 3.4, -2.7). An eye mirrored through the mast at
   // (-1, 3.4, 2.7) looks straight through the mast column at y 3.4.
-  s.player.pos.set(-1, 3.4 - chest, 2.7);
-  s.player.grounded = false;
-  const eye = eyeOf(s);
+  const eye = eyesAt(s, -1, 3.4, 2.7);
   const ring = anchor(s.ship, 1);
   const c = grappleCandidates(s, cameraAt(eye, ring), still);
   assert.equal(c[1].visible, false);
@@ -98,7 +101,7 @@ test("a custom ring is not hidden by its own yard", () => {
     .buildColliders(s.ship)
     .some((c) => c.part === cell(1, 0) && c.local.distanceTo(deckLocal(s.ship, ring)) < c.r);
   assert.ok(inside);
-  const eye = eyeOf(s);
+  const eye = sightEye(s.player); // standing at the helm station after the refit
   assert.equal(lineOfSight(s.ship, eye, ring), true);
   assert.equal(grappleCandidates(s, cameraAt(eye, ring), still)[0].visible, true);
 });

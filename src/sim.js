@@ -12,6 +12,7 @@ import {
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
 import { damage, starter, stats } from "./parts.js";
+import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
@@ -139,17 +140,51 @@ function deckWorld(ship, point) {
   return point.clone().applyAxisAngle(bow, ship.bank).applyAxisAngle(up, ship.yaw).add(ship.pos);
 }
 
+// The world point of a grapple target, or null for a ring when a custom hull
+// has no sail module to hang it from. Pass targets through grappleTarget first.
 export function anchor(ship, index = 0) {
-  if (index.fixed) return index.fixed.clone();
+  if (index.fixed) return new Vector3(index.fixed.x, index.fixed.y, index.fixed.z);
   if (index.local) {
     const part = ship.parts[index.part];
-    return deckWorld(ship, part?.x !== undefined ? index.local.clone().add(part) : index.local);
+    const local = new Vector3(index.local.x, index.local.y, index.local.z);
+    return deckWorld(ship, part?.x !== undefined ? local.add(part) : local);
   }
   if (custom(ship.parts)) {
     const mast = moduleOf(ship.parts, "sail");
+    if (!mast) return null;
     return deckWorld(ship, new Vector3(0, 3.6, index === 0 ? 1.9 : -1.9).add(mast));
   }
   return deckWorld(ship, hooks[index]);
+}
+
+// A copy of a point as plain { x, y, z }, or null unless all three are finite.
+function finitePoint(v) {
+  if (!v || typeof v !== "object") return null;
+  const { x, y, z } = v;
+  return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? { x, y, z } : null;
+}
+
+// The sim's grapple boundary. Returns the target as fresh plain data, or null
+// when it names nothing that exists on this ship right now. A target is a ring
+// index, { fixed } (a world point) or { local, part } (a point in the part's
+// frame; with no part, in the frame of the fixed starter hull, the only hull
+// with part-less geometry). Deterministic and camera-free, so a server can
+// resolve a client's request with it. Reach is checked by attach.
+export function grappleTarget(ship, target) {
+  if (Number.isInteger(target)) {
+    const mounted = !custom(ship.parts) || moduleOf(ship.parts, "sail") !== undefined;
+    return target >= 0 && target < hooks.length && mounted ? target : null;
+  }
+  if (!target || typeof target !== "object") return null;
+  if (Object.hasOwn(target, "fixed")) {
+    const fixed = finitePoint(target.fixed);
+    return fixed && { fixed };
+  }
+  const local = finitePoint(target.local);
+  if (!local) return null;
+  if (target.part === undefined) return custom(ship.parts) ? null : { local };
+  if (typeof target.part !== "string" || !Object.hasOwn(ship.parts, target.part)) return null;
+  return { local, part: target.part };
 }
 
 function velocityAt(ship, point) {
@@ -266,14 +301,15 @@ export function toggleHelm(state) {
 }
 
 export function attach(state, index = 0) {
-  if (state.player.climb || state.piloting || (!hooks[index] && !index.fixed && !index.local))
-    return;
+  if (state.player.climb || state.piloting) return;
   const { ship, player } = state;
-  const offset = player.pos.clone().sub(anchor(ship, index));
+  const target = grappleTarget(ship, index);
+  if (target === null) return;
+  const offset = player.pos.clone().sub(anchor(ship, target));
   offset.y += chest;
   const length = offset.length();
-  if (length > 24) return;
-  player.rope = { index, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
+  if (!(length <= MAX_RANGE)) return;
+  player.rope = { index: target, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
   if (player.grounded) {
     if (player.onIsland) player.vel.setScalar(0);
     else player.vel.copy(velocityAt(ship, player.pos));
@@ -634,6 +670,9 @@ export function step(state, input = {}) {
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
+  // A rope whose anchor is gone (the roped part or a ring's sail mount broke
+  // away) lets go and keeps the player's velocity, so nothing reads a lost anchor.
+  if (p.rope && grappleTarget(ship, p.rope.index) === null) p.rope = null;
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
     // Accelerate relative to the surface. A directional jump gets an immediate push.

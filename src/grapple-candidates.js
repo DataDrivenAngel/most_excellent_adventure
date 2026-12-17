@@ -3,41 +3,140 @@
 // `node --test`. game.js and the dev playground pass in the live state, a camera
 // and the world-space movement input, then hand the records to targeting.js.
 
-import { Vector3 } from "../vendor/three.core.min.js";
-import { anchor, chest, hooks } from "./sim.js";
+import { Box3, Line3, Ray, Vector3 } from "../vendor/three.core.min.js";
+import { buildColliders, solids } from "./contact.js";
+import { anchor, chest, deckLocal, grappleTarget, hooks } from "./sim.js";
+import { MAX_RANGE } from "./targeting.js";
 
-// One record per spar ring: { id, align, inputDir, distance, visible, screen }.
-// `screen` is the ring in normalized device coordinates, for the HUD markers.
+// A ring hangs from its own yard: at a custom yard tip it sits inside the yard's
+// collider sphere. The hull test ignores the last END_CAP metres of the sight
+// line so a ring is never hidden by its own mount.
+const END_CAP = 0.4;
+
+// Height of the character's eyes above the feet, where game.js puts the
+// first-person camera. Sight is judged from here; reach from the chest, where
+// the rope leaves the player and where attach measures it. From the chest, the
+// helm's collider would hide a custom hull's rings from the helm station.
+const EYE_HEIGHT = 1.62;
+
+function grappleEye(player) {
+  return new Vector3(player.pos.x, player.pos.y + chest, player.pos.z);
+}
+
+// The character's eye point, the start of every sight line.
+export function sightEye(player) {
+  return new Vector3(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
+}
+
+// True when the segment from `from` to `to` crosses an island face. Uses the
+// same faces the ship collides with; the renderer draws those faces too.
+function islandBetween(from, to) {
+  const length = from.distanceTo(to);
+  if (!length) return false;
+  const sight = new Ray(from.clone(), to.clone().sub(from).divideScalar(length));
+  const span = new Box3().setFromPoints([from, to]);
+  const hit = new Vector3();
+  for (const { bounds, faces } of solids) {
+    if (!bounds.intersectsBox(span)) continue;
+    for (const { triangle, box } of faces) {
+      if (!box.intersectsBox(span)) continue;
+      const crossed = sight.intersectTriangle(triangle.a, triangle.b, triangle.c, false, hit);
+      if (crossed && crossed.distanceTo(from) <= length) return true;
+    }
+  }
+  return false;
+}
+
+// True when the segment crosses one of the ship's collider spheres, the same
+// spheres contact.js collides with islands. The last END_CAP metres before `to`
+// are ignored, and so is any sphere the eye (`from`) is already inside, since a
+// collider the player stands in cannot hide what lies outside it.
+function hullBetween(ship, from, to) {
+  const start = deckLocal(ship, from);
+  const end = deckLocal(ship, to);
+  const length = start.distanceTo(end);
+  if (length <= END_CAP) return false;
+  const segment = new Line3(start, start.clone().lerp(end, (length - END_CAP) / length));
+  const nearest = new Vector3();
+  for (const { part, local, r } of buildColliders(ship)) {
+    if (ship.parts[part].type === "empty" || local.distanceTo(start) < r) continue;
+    if (segment.closestPointToPoint(local, true, nearest).distanceTo(local) < r) return true;
+  }
+  return false;
+}
+
+// True when nothing solid lies between two world points (Vector3s).
+export function lineOfSight(ship, from, to) {
+  return !islandBetween(from, to) && !hullBetween(ship, from, to);
+}
+
+// Whether a held or selected grapple target may still be used. Adds the
+// client-side rules to the sim's own boundary (grappleTarget and reach): a ring
+// must be in sight, and a part target that recorded its part `type` goes stale
+// when another type now fills that slot.
+export function isTargetValid(state, target) {
+  const { ship, player } = state;
+  const resolved = grappleTarget(ship, target);
+  if (resolved === null) return false;
+  if (resolved.part !== undefined && target.type !== undefined) {
+    if (ship.parts[resolved.part].type !== target.type) return false;
+  }
+  const point = anchor(ship, resolved);
+  if (!(point.distanceTo(grappleEye(player)) <= MAX_RANGE)) return false;
+  return typeof resolved !== "number" || lineOfSight(ship, sightEye(player), point);
+}
+
+// One record per spar ring, in ring order, for targeting.js and the HUD:
+//   id       ring index
+//   point    the ring in world space as plain { x, y, z }, or null with no mount
+//   align    cos of the angle between the camera forward and the ring
+//   inputDir cos of the angle between the world-space input and the direction
+//            from the chest to the ring, flat on the ground plane; 0 with no input
+//   distance metres from the chest to the ring (rope reach)
+//   inView   inside the camera frustum
+//   inSight  nothing solid between the character's eyes and the ring
+//   visible  inView and inSight, and the player is not at the helm
+//   screen   the ring in normalized device coordinates, or null with no mount
 export function grappleCandidates(state, camera, input = { x: 0, z: 0 }) {
   const { ship, player } = state;
   const direction = camera.getWorldDirection(new Vector3());
-  const eye = player.pos.clone();
-  eye.y += chest;
-  const inputLen = Math.hypot(input.x, input.z);
-  const candidates = [];
-  for (let i = 0; i < hooks.length; i++) {
-    const world = anchor(ship, i);
+  const eye = grappleEye(player);
+  const sight = sightEye(player);
+  const ix = Number.isFinite(input?.x) ? input.x : 0;
+  const iz = Number.isFinite(input?.z) ? input.z : 0;
+  const inputLen = Math.hypot(ix, iz);
+  return hooks.map((_, id) => {
+    const world = anchor(ship, id);
+    if (!world) {
+      return {
+        id,
+        point: null,
+        align: -1,
+        inputDir: 0,
+        distance: Number.POSITIVE_INFINITY,
+        inView: false,
+        inSight: false,
+        visible: false,
+        screen: null,
+      };
+    }
     const align = world.clone().sub(camera.position).normalize().dot(direction);
-    const projected = world.project(camera);
-    const visible =
-      !state.piloting &&
-      Math.abs(projected.z) <= 1 &&
-      Math.abs(projected.x) <= 1 &&
-      Math.abs(projected.y) <= 1;
-    // How well the stick points at the ring, flat on the ground plane.
-    const flat = Math.hypot(world.x - eye.x, world.z - eye.z);
-    const inputDir =
-      inputLen > 0 && flat > 0
-        ? ((world.x - eye.x) * input.x + (world.z - eye.z) * input.z) / (flat * inputLen)
-        : 0;
-    candidates.push({
-      id: i,
+    const ndc = world.clone().project(camera);
+    const inView = Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && Math.abs(ndc.z) <= 1;
+    const inSight = lineOfSight(ship, sight, world);
+    const dx = world.x - eye.x;
+    const dz = world.z - eye.z;
+    const flat = Math.hypot(dx, dz);
+    return {
+      id,
+      point: { x: world.x, y: world.y, z: world.z },
       align,
-      inputDir,
+      inputDir: inputLen > 0 && flat > 0 ? (dx * ix + dz * iz) / (flat * inputLen) : 0,
       distance: world.distanceTo(eye),
-      visible,
-      screen: { x: projected.x, y: projected.y },
-    });
-  }
-  return candidates;
+      inView,
+      inSight,
+      visible: !state.piloting && inView && inSight,
+      screen: { x: ndc.x, y: ndc.y },
+    };
+  });
 }

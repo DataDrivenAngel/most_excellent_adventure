@@ -1,7 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
-import { grappleCandidates } from "./grapple-candidates.js";
+import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -150,12 +150,17 @@ function pause(value) {
   );
 }
 const markers = [$("marker"), $("port")];
+// The grapple target F fires at: a ring index, { local, part, type } on the
+// ship, { fixed } on an island, or null when nothing valid is held.
 let selected = 0;
 function toggleRope(index) {
   if (paused) return;
   const active = state.player.rope;
   if (active && (index === undefined || index === active.index)) state.player.rope = null;
-  else attach(state, index ?? selected);
+  else {
+    const target = index ?? selected;
+    if (isTargetValid(state, target)) attach(state, target);
+  }
 }
 function openYard() {
   if (!canRefit()) return;
@@ -429,9 +434,9 @@ function render() {
   const glove = hands(state);
   camera.updateMatrixWorld();
   updateSky(camera.position, state.time);
-  const point = anchor(ship, p.rope?.index);
   line.visible = !!p.rope;
   if (p.rope) {
+    const point = anchor(ship, p.rope.index);
     const end = outside
       ? arm.localToWorld(new T.Vector3(0, -0.55, 0))
       : glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
@@ -453,7 +458,9 @@ function render() {
   }
   // Prefer a ring when aiming directly at it. Score every visible ring on camera
   // aim, input direction and distance, and keep the held ring unless another clearly
-  // beats it, so near-equal rings do not flicker (see src/targeting.js).
+  // beats it, so near-equal rings do not flicker (see src/targeting.js). A held
+  // target that went out of reach or sight, or whose part is gone, is dropped.
+  if (selected !== null && !isTargetValid(state, selected)) selected = null;
   const held = typeof selected === "number" ? selected : null;
   // Movement input in world space, matching update()'s stick-to-world mapping.
   const ix = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
@@ -468,6 +475,7 @@ function render() {
     if (c.align > best) best = c.align;
     const marker = markers[i];
     marker.hidden = !c.visible;
+    if (!c.screen) return;
     marker.style.left = `${(c.screen.x + 1) * 50}%`;
     marker.style.top = `${(1 - c.screen.y) * 50}%`;
   });
@@ -480,12 +488,13 @@ function render() {
       const part = hit.object.userData.part;
       const local = boat.worldToLocal(hit.point);
       if (part) local.sub(ship.parts[part]);
-      selected = { local, part };
+      selected = { local, part, type: part ? ship.parts[part].type : undefined };
     } else selected = { fixed: hit.point };
   }
-  $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
+  const surface = selected !== null && typeof selected === "object" && !state.piloting;
+  $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
-  const aimedPart = !state.piloting && typeof selected === "object" ? selected.part : null;
+  const aimedPart = surface ? selected.part : null;
   if (ship.moored && aimedPart && ship.parts[aimedPart]?.health < 100) {
     $("guide").hidden = false;
     $("guide").textContent =
