@@ -58,8 +58,8 @@ const CHARGE_PER_FUEL = 1;
 // The one mooring rule, read by moor() and by the screen. Reads state only and
 // returns plain data: the nearest dock's index in docks, the horizontal
 // distance to its centre, rise (ship height minus dock height), ship speed, and
-// the first failed limit as reason ("moored", "no-dock", "far", "height",
-// "fast"), else "ok". Every limit is inclusive.
+// the first failed limit as reason ("moored", "invalid", "no-dock", "far",
+// "height", "fast"), else "ok". Every limit is inclusive.
 export function mooringCheck(state) {
   const check = berthCheck(state.ship);
   return state.ship.moored ? { ...check, ok: false, reason: "moored" } : check;
@@ -69,20 +69,15 @@ export function mooringCheck(state) {
 // already moored, so it decides on geometry and speed alone.
 function berthCheck(ship) {
   const speed = ship.vel.length();
-  const dock = nearestDock(ship.pos.x, ship.pos.z);
-  const distance = dock ? Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z) : Number.NaN;
-  if (!Number.isFinite(distance)) {
-    return {
-      ok: false,
-      reason: "no-dock",
-      dock: null,
-      radius: null,
-      distance: null,
-      rise: null,
-      speed,
-    };
-  }
-  const rise = ship.pos.y - dock.y;
+  const { x, y, z } = ship.pos;
+  const unplaced = { ok: false, dock: null, radius: null, distance: null, rise: null };
+  // NaN passes every "greater than limit" test below, so it is never ok.
+  if (![x, y, z, speed].every(Number.isFinite))
+    return { ...unplaced, reason: "invalid", speed: null };
+  const dock = nearestDock(x, z);
+  if (!dock) return { ...unplaced, reason: "no-dock", speed };
+  const distance = Math.hypot(x - dock.x, z - dock.z);
+  const rise = y - dock.y;
   let reason = "ok";
   if (distance > dock.r) reason = "far";
   else if (Math.abs(rise) > MOOR_MAX_RISE) reason = "height";

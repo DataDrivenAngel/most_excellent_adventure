@@ -99,7 +99,9 @@ William can build on.
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
   horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`. `moor`
+  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
+  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
+  numeric field `null`, so a corrupt state is never ok to moor. `moor`
   decides through the same rule (it still re-berths an already moored ship),
   and the HUD prompt and touch button read it, so they cannot disagree with
   the sim. A server can call it to check a moor request before calling `moor`.
