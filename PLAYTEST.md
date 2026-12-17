@@ -30,7 +30,8 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | G | — | Moor / cast off at a dock |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
-| `-` / `=` | — | Hold altitude down / up 5 m |
+| `-` / `=` | — | Altitude hold down / up 5 m |
+| 0 | — | Altitude hold off |
 | V | Switch third / first person | — |
 | B | Open the Shipyard (build and refit) | Open the Shipyard |
 | R | Reset the scene | Reset the scene |
@@ -93,15 +94,22 @@ Apply to keep the changes, Cancel to discard them.
 - Take the helm with **E** (stand untethered on deck first). **W / S** thrust,
   **A / D** steer, **Space** climbs and **Q** descends. Look for: the ship answers
   the helm; the HUD line shows speed, heading and vertical speed.
-- **Altitude trim:** press **=** to raise the hold altitude and **-** to lower it,
-  in 5 m steps. Look for: the HUD `hold` value changes and the ship settles
-  toward it hands-off.
+- **Altitude hold:** press **=** to raise the hold altitude and **-** to lower
+  it, in 5 m steps from where the ship is. Look for: the HUD reads `hold 5 m` (or
+  the set height) and the ship settles toward it hands-off. The flight band is
+  -12 m to 12 m, so the hold stops at 12 m.
+- **Override the hold:** with a hold set, hold **Space** or **Q**. Look for: the
+  HUD reads `hold manual` and the ship climbs or sinks at the normal rate, past
+  the old hold height. Let go and look for: the HUD shows the new height and the
+  ship stays there instead of returning. Press **0** and look for `hold off`.
+  A **=** or **-** pressed while Space or Q is still held is replaced by the
+  hand-flown altitude on the next tick, so press it after letting go.
 - **Energy:** fit a **Power store**, a **Fuel tank** and a **Generator** in the
   Shipyard, then fly. Look for: the **Power** and **Fuel** gauges at the top left
   appear, Power drops as you thrust, and the generator burns Fuel to recharge it.
   With an empty store the engines go dead.
 - Overload the lift (heavy cargo, too few pods) and look for: the ship sinks and
-  the climb command cannot hold it.
+  neither the climb command nor an altitude hold can stop it.
 
 ## 6. Sail: wind, trim, reef and leeway
 
@@ -143,9 +151,13 @@ engines idle.
 - **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
   press **R** to restore the starter ship. Look for: health returns to 100%.
 - **Breakaway:** keep ramming a placed part (not the fixed core) until its health
-  reaches zero. Look for: the section detaches and falls away as free debris, and
-  a rope anchored to that part releases so you fly free rather than staying tied
-  to a vanished point.
+  reaches zero. Look for: the section detaches and falls away as a tumbling box
+  that keeps the hull's speed, and a rope anchored to that part releases so you
+  fly free rather than staying tied to a vanished point. A piece that falls onto
+  an island lies flat on the ground and disappears about 20 s after it broke
+  off. A piece that falls past every island disappears once it is well below
+  the lowest island. Debris passes through the ship and the player and does no
+  damage; that is intended.
 
 ## When something feels wrong
 
