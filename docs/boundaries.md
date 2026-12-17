@@ -4,7 +4,7 @@
 
 This document supplements the existing module map. It defines the data contracts and file ownership needed for concurrent Phase 2 and Phase 4 work.
 
-The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which includes material persistence plus the additive cargo, lift, sail, builder-input and QA trace modules. The latter baseline is Biome clean with 101 passing tests.
+The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which includes material persistence plus the additive cargo, lift, sail, builder-input and QA trace modules. At that time the latter baseline was Biome clean with 101 passing tests.
 
 > **Status update (supersedes the foundation-stream regime below).** Netcode —
 > the plain-data snapshot/restore codec, the tick-stamped command/envelope layer,
@@ -43,7 +43,7 @@ The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which inc
 - Angles use radians. `ship.yaw` rotates around world Y; `ship.bank` rotates around the forward X axis.
 - Rendering may call zero or more fixed ticks per frame, but it never changes tick order.
 - Authoritative code does not read the DOM, device input, renderer state, wall clock or unseeded randomness.
-- Physics objects are created and removed in stable, sorted part-ID order.
+- Physics objects must be created and removed in stable, sorted part-ID order. This is not true yet: `pieces(parts)` returns parts in object-key order, not sorted (see the [netcode handoff](netcode-handoff.md)).
 
 ### State boundary
 
@@ -75,9 +75,9 @@ Blueprint version 2 persists an optional validated `material` on each placement;
 | Grappling | `reel` | `[-1, 1]` |
 | Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
 
-The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Walking magnitude is clamped today, but a non-finite `x` or `z` can make the first simulation step fail. Helm and reel values are also not enforced inside the simulation.
+The authoritative boundary must reject non-finite numbers and clamp ranges before movement, force or rope calculations. Inside the simulation, `step()` passes every command through `sanitizeCommand`: non-finite fields become 0, `thrust`, `steer`, `lift` and `reel` clamp to [-1, 1], and walking magnitude is clamped. A server must still reject malformed messages at its own boundary.
 
-`toggleHelm`, grapple attach and release, ladder start and `install` currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
+`toggleHelm`, grapple attach and release, ladder start, `install`, mooring (`moor`, `unmoor`), sail trim and reef, the altitude hold and dock repair (`repairPart`) currently mutate state outside `step`. `src/trace.js` records per-tick movement input only. Full-session replay requires an integer tick plus tick-stamped action commands. Existing public functions may remain wrappers for the offline client.
 
 A network command envelope carries the crew identity associated by the server session, a monotonic sequence and an intended tick. Parsed client JSON is validated into that internal command type before simulation code sees it. Accept at most one envelope per crew member per simulation tick. One envelope may carry continuous movement input plus ordered actions, with at most one action of each type. Reject an envelope containing duplicate action types before applying any action; an invalid first action cannot permit another attempt of the same type. Distinct actions such as release followed by grapple may run in their declared order. Helm actions express an idempotent desired state, not a toggle. Drop repeated or older sequence numbers, and reject intended ticks outside a fixed documented window around the current server tick. Receiving more packets never advances a player or ship more than once in one tick.
 
@@ -117,7 +117,7 @@ One ship-local force and torque sum remains the target for a later physical inte
 
 The adapter owns Rapier initialization, worlds, bodies, colliders, part-ID mapping, force application, stepping, pose extraction and contact events. Rapier handles do not enter state snapshots, part records, blueprints, rendering or messages.
 
-Every Phase 2 or Phase 4 feature branch starts from the current remote `hector/autonomous-development` tip after Stream A merges. None branches from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Milestone 1 powered flight and Milestone 2 sailing continue on the analytic integrator. A Rapier-specific branch remains held until the first general rigid-body item and Hector's dependency and handling decisions.
+Every Phase 2 or Phase 4 feature branch starts from the current remote `hector/autonomous-development` tip. None branches from `hector/lift-capacity`; that work is already integrated as `src/lift.js`. Milestone 1 powered flight and Milestone 2 sailing continue on the analytic integrator. A Rapier-specific branch remains held until the first general rigid-body item and Hector's dependency and handling decisions.
 
 Its responsibility boundary is:
 
@@ -139,7 +139,7 @@ These names are illustrative, not approved signatures. The physics stream docume
 
 The catalog and builder supply installed lift modules. `parts.js` supplies mass. `lift.js` computes capacity. `flight.js` or the physics adapter applies no more than that capacity.
 
-Callers must provide finite values. A non-finite health value currently propagates `NaN`, so the physics stream owns adding validation before network-derived or restored runtime records can reach this function.
+Callers should provide finite values. A non-finite health value or an inherited type key counts as zero lift, so a bad record cannot poison the total; keep that validation when network-derived or restored runtime records reach this function.
 
 ### Input traces: `src/trace.js`
 
@@ -151,9 +151,9 @@ QA extends the harness to tick-stamped helm, grapple and ladder actions after St
 
 ### Sail aerodynamics: `src/aero.js`
 
-`src/aero.js` is the canonical sail-aerodynamics module. It already owns apparent wind, angle of attack and scalar lift/drag calculations with headless tests. Reefing, trim controls, force direction and torque at the sail mount extend these functions in the same module; do not add a parallel `src/sail.js` or re-derive the existing equations.
+`src/aero.js` is the canonical sail-aerodynamics module. It already owns apparent wind, angle of attack and scalar lift/drag calculations with headless tests. Trim, reef and force direction are applied in `fly()` in `src/sim.js`, which calls these functions; do not add a parallel `src/sail.js` or re-derive the existing equations. Torque at the sail mount is not implemented yet.
 
-The extension returns finite ship-local `{ force: { x, y, z }, torque: { x, y, z } }` values. Coordinates use +X bow, +Y up and +Z starboard, and torque is `leverArm × force`. `test/aero.test.js` covers no wind, downwind, upwind, mirrored angles, reefing, braking, torque signs and non-finite input. Fin resistance remains separate future work.
+A future force extension should return finite ship-local `{ force: { x, y, z }, torque: { x, y, z } }` values. Coordinates use +X bow, +Y up and +Z starboard, and torque is `leverArm × force`. `test/aero.test.js` covers apparent wind, angle of attack and the lift and drag curves. `test/sail-sim.test.js` covers the sail force in flight with trim and reef, and `test/input-hardening.test.js` covers non-finite sail controls. No test covers torque yet. Fin resistance remains separate future work.
 
 The sail stream may edit only `src/aero.js` and `test/aero.test.js` while Stream A is active. After the `flight.js` seam lands, a separate reviewed integration commit converts these pure aerodynamic results into the phase-preserving flight terms.
 
@@ -201,7 +201,7 @@ Meet the draw budget by batching installed blocks into `InstancedMesh` groups ke
 | Sail thrust | `hector/sail-*` | `src/aero.js`, `test/aero.test.js` | Every other source and test path; integration into `flight.js` is a separate post-foundation commit |
 | DevOps baseline | `hector/devops-*` | `.github/**`, standalone benchmark runner and setup documentation | `src/**` unless Operations grants a capped slot |
 
-`.github/ownership.json` is the machine-readable mirror of this table. This document remains authoritative; a reviewed ownership change updates both files in the same commit. The analytic-feature row intentionally excludes `src/sim.js` and `src/flight.js`, so a branch such as `hector/round4-physics` reports its direct simulation wiring unless it carries an acknowledged ownership-exception trailer.
+`.github/ownership.json` mirrors this table, but no script or CI check reads it: the path-ownership check is deferred (see [operations](../plans/operations.md)). This document remains authoritative; a reviewed ownership change updates both files in the same commit. The analytic-feature row intentionally excludes `src/sim.js` and `src/flight.js`, so once a check exists, a branch such as `hector/round4-physics` would report its direct simulation wiring unless it carries an acknowledged ownership-exception trailer.
 
 Lead Engineer is the single person-owner for `src/sim.js`, `src/contact.js`, `src/flight.js` and future physics adapters through Stream A and any later rigid-body work. QA owns trace fixtures and tests; DevOps owns CI and benchmarks. Pure sail work may run in parallel only inside its listed files. The ownership boundary applies to every author, automation and owner-initiated change, not only this agent team; any proposed `sim.js` or `flight.js` change routes through Stream A review until the foundation merges.
 
