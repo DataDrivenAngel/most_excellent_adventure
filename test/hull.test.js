@@ -13,7 +13,16 @@ import {
   supported,
 } from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
-import { anchor, createState, deckLocal, install, step, toggleHelm } from "../src/sim.js";
+import {
+  anchor,
+  createState,
+  deckLocal,
+  install,
+  moor,
+  step,
+  toggleHelm,
+  unmoor,
+} from "../src/sim.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 test("a socket extends the banked deck and carries the player across its seam", () => {
@@ -145,6 +154,9 @@ test("the same six-second input trace carries the lighter skiff farther and turn
   function fly(wide) {
     const state = createState();
     install(state, example(wide), true);
+    // Cast off from the spawn berth as the game does, so leaving it is no dock strike.
+    assert.ok(moor(state));
+    unmoor(state);
     toggleHelm(state);
     const station = deckLocal(state.ship, state.player.pos);
     for (let i = 0; i < 360; i++) {
@@ -169,6 +181,10 @@ test("both presets damage the struck bow tile, back away and repair in place", (
     b.pos.set(1, -1, 0);
     b.altitude = -1;
     b.yaw = -Math.PI / 2;
+    // The run starts in the home dock's berth and drives out past the dock:
+    // cast off as the game does, so only the cliff strikes the hull.
+    assert.ok(moor(s));
+    unmoor(s);
     for (let i = 0; i < 150; i++) step(s, { thrust: 1 });
     const struck = b.parts[b.impact.part];
     assert.equal(struck.type, "tile");
