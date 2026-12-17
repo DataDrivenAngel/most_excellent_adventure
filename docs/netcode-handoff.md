@@ -105,8 +105,9 @@ William can build on.
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
-  body, broken parts detach in sorted part-ID order, and `install` resets both
-  fields. At most 32 bodies live at once (the oldest is evicted), each lives
+  body, broken parts detach in sorted part-ID order, and `install` clears
+  `ship.debris` but keeps the counter, so an id never names two bodies within
+  one state's lifetime. At most 32 bodies live at once (the oldest is evicted), each lives
   1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.

@@ -612,8 +612,9 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
+  // A refit clears the bodies but keeps the id counter, so an id never names
+  // two bodies within one state's lifetime.
   ship.debris = [];
-  ship.debrisNextId = 0;
   ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
