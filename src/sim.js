@@ -58,8 +58,8 @@ const CHARGE_PER_FUEL = 1;
 // The one mooring rule, read by moor() and by the screen. Reads state only and
 // returns plain data: the nearest dock's index in docks, the horizontal
 // distance to its centre, rise (ship height minus dock height), ship speed, and
-// the first failed limit as reason ("moored", "no-dock", "far", "height",
-// "fast"), else "ok". Every limit is inclusive.
+// the first failed limit as reason ("moored", "invalid", "no-dock", "far",
+// "height", "fast"), else "ok". Every limit is inclusive.
 export function mooringCheck(state) {
   const check = berthCheck(state.ship);
   return state.ship.moored ? { ...check, ok: false, reason: "moored" } : check;
@@ -69,20 +69,15 @@ export function mooringCheck(state) {
 // already moored, so it decides on geometry and speed alone.
 function berthCheck(ship) {
   const speed = ship.vel.length();
-  const dock = nearestDock(ship.pos.x, ship.pos.z);
-  const distance = dock ? Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z) : Number.NaN;
-  if (!Number.isFinite(distance)) {
-    return {
-      ok: false,
-      reason: "no-dock",
-      dock: null,
-      radius: null,
-      distance: null,
-      rise: null,
-      speed,
-    };
-  }
-  const rise = ship.pos.y - dock.y;
+  const { x, y, z } = ship.pos;
+  const unplaced = { ok: false, dock: null, radius: null, distance: null, rise: null };
+  // NaN passes every "greater than limit" test below, so it is never ok.
+  if (![x, y, z, speed].every(Number.isFinite))
+    return { ...unplaced, reason: "invalid", speed: null };
+  const dock = nearestDock(x, z);
+  if (!dock) return { ...unplaced, reason: "no-dock", speed };
+  const distance = Math.hypot(x - dock.x, z - dock.z);
+  const rise = y - dock.y;
   let reason = "ok";
   if (distance > dock.r) reason = "far";
   else if (Math.abs(rise) > MOOR_MAX_RISE) reason = "height";
@@ -118,6 +113,9 @@ export function moor(state) {
   ship.dockingSpeed = ship.vel.length();
   ship.trialRunning = false;
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
+  // Keys held from the approach must not undo the berth: the helm casts off
+  // only on a new command, after a neutral tick (see step).
+  ship.castOffArmed = false;
   ship.vel.setScalar(0);
   ship.turn = 0;
   return true;
@@ -161,6 +159,7 @@ export function createState() {
       trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
       dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
       trialRunning: false, // true between leaving a dock and the next mooring
+      castOffArmed: false, // true once a moored ship has seen a neutral or unpiloted tick
     },
     piloting: false,
     player: {
@@ -308,6 +307,8 @@ function climbStep(ship, player) {
 export function toggleHelm(state) {
   if (state.player.grounded && !state.player.onIsland && !state.player.rope)
     state.piloting = !state.piloting;
+  // Taking the helm is a new command, so a key already down may cast off.
+  if (state.piloting) state.ship.castOffArmed = true;
 }
 
 export function attach(state, index = 0) {
@@ -615,8 +616,10 @@ export function install(state, parts, replace) {
   ship.parts = parts;
   ship.impact = null;
   // A refit clears the bodies but keeps the id counter, so an id never names
-  // two bodies within one state's lifetime.
+  // two bodies within one state's lifetime. A missing or corrupt counter (a
+  // restored state) restarts at 0, so ids stay non-negative integers.
   ship.debris = [];
+  if (!Number.isInteger(ship.debrisNextId) || ship.debrisNextId < 0) ship.debrisNextId = 0;
   ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
@@ -693,15 +696,19 @@ export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
-  // Helm cast-off: thrust or lift at the helm leaves the berth through the same
-  // unmoor path as the G key, before this tick's trial clock and flight, so the
-  // result matches pressing G and then flying. Steering alone stays moored.
-  if (
-    piloting &&
-    ship.moored &&
-    (Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND)
-  )
-    unmoor(state);
+  // Helm cast-off: a new thrust or lift command at the helm leaves the berth
+  // through the same unmoor path as the G key, before this tick's trial clock
+  // and flight, so the result matches pressing G and then flying. Steering
+  // alone stays moored. A command held since the moor does not count: the
+  // cast-off arms on a neutral helm tick or a tick with nobody at the helm.
+  // A custom hull with no helm tile has nobody to command it.
+  if (ship.moored) {
+    const held =
+      Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND;
+    const helmless = custom(ship.parts) && !moduleOf(ship.parts, "helm");
+    if (piloting && held && ship.castOffArmed === true && !helmless) unmoor(state);
+    else ship.castOffArmed = !piloting || !held;
+  }
   state.time += DT;
   // Advance the trial clock only while a run is under way (left a dock, not yet
   // re-moored). A ship that never docks keeps trialRunning false, so this is

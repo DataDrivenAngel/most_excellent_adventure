@@ -79,16 +79,30 @@ William can build on.
   `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m
   and 12 m) becomes the band edge.
 - **Cast-off from the helm is decided in the sim.** On a tick where
-  `state.piloting` is true, the ship is moored and the sanitized `thrust` or
-  `lift` command is larger than 0.05 in magnitude (the altitude hold's
-  deadband), `step` calls `unmoor` before that tick's trial clock and flight.
-  Steering alone does not cast off. So a pilot's movement command is enough to
-  leave a dock; the G key still calls `unmoor` out of band.
+  `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
+  the ship has a helm to command (a custom hull with its helm tile gone does
+  not) and the sanitized `thrust` or `lift` command is larger than 0.05 in
+  magnitude (the altitude hold's deadband), `step` calls `unmoor` before that
+  tick's trial clock and flight. Steering alone does not cast off. The G key
+  still calls `unmoor` out of band and always casts off.
+- **The helm casts off on a new command, not a held one.**
+  `ship.castOffArmed` (boolean) is set `false` by a successful `moor`, so keys
+  held while mooring cannot undo the berth on the next tick. A moored tick
+  sets it `true` when nobody is at the helm, or when the helm command's thrust
+  and lift are both inside the deadband; a piloted moored tick with thrust or
+  lift held and the flag not armed sets it `false`. `toggleHelm` sets it `true`
+  when it seats the pilot, because taking the helm is a new command: a pilot
+  who takes the helm with W already down casts off on the first tick.
+  `createState` starts it `false`; `install` keeps it. Only the value `true`
+  counts as armed, so a restored state without the field, or with a
+  non-boolean, stays moored until one neutral tick.
 - **One mooring rule, exported.** `mooringCheck(state)` reads state only and
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
   horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`. `moor`
+  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
+  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
+  numeric field `null`, so a corrupt state is never ok to moor. `moor`
   decides through the same rule (it still re-berths an already moored ship),
   and the HUD prompt and touch button read it, so they cannot disagree with
   the sim. A server can call it to check a moor request before calling `moor`.
@@ -108,7 +122,8 @@ William can build on.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
   body, broken parts detach in sorted part-ID order, and `install` clears
   `ship.debris` but keeps the counter, so an id never names two bodies within
-  one state's lifetime. At most 32 bodies live at once (the oldest is evicted), each lives
+  one state's lifetime; a counter that is not a non-negative integer (missing
+  from a restored state) is reset to 0 there. At most 32 bodies live at once (the oldest is evicted), each lives
   1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.
@@ -140,7 +155,8 @@ be read as having pre-committed their design.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), and the debris id counter `debrisNextId`,
+  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, and
+  the debris id counter `debrisNextId`,
   without which a restored state would reuse ids. (Two parked branches,
   `sim-foundation` commit 1 and `netcode-snapshot`, each prototype a codec and
   each hit this same gap — useful as prior art, not as a chosen format.)

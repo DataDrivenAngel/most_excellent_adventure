@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createState, moor, mooringCheck } from "../src/sim.js";
+import { createState, moor, mooringCheck, step } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 
 // The module may not exist yet; load it softly so each row fails on its own.
@@ -23,8 +23,18 @@ function prompt(state, touch) {
 test("at the helm and moored, the prompt says how to cast off", () => {
   const s = helm(0, 0);
   assert.equal(moor(s), true);
+  step(s, {}); // a neutral helm tick arms the throttle cast-off
   assert.equal(prompt(s, false), "G · Cast off (or throttle up)");
   assert.equal(prompt(s, true), "Throttle up to cast off");
+});
+
+test("while keys from the approach are still held, the prompt offers only G", () => {
+  const s = helm(0, 0);
+  assert.equal(moor(s), true);
+  step(s, { thrust: 1 });
+  assert.notEqual(s.ship.moored, null);
+  assert.equal(prompt(s, false), "G · Cast off");
+  assert.equal(prompt(s, true), "Let go, then throttle up to cast off");
 });
 
 test("at the helm, slow and in reach of a dock, the prompt offers to moor", () => {
