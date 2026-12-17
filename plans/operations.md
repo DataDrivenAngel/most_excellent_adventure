@@ -84,3 +84,31 @@ The benchmark measures the headless sim only. Rendering cost
 
 Run the benchmark before and after any change to `src/sim.js`, `src/contact.js` or the physics
 backend (Phase 2). Compare medians of at least 10 runs, as described above, not single runs.
+
+## Commit-address check (warn-only)
+
+`.github/workflows/commit-authors.yml` runs `.github/scripts/check-commit-addresses.sh`
+on pushes to `hector/autonomous-development` and `main`, and on pull requests. It
+flags any new commit whose author or committer email is not in
+`.github/allowed-emails.txt`.
+
+- **Warn-only:** the workflow sets `ENFORCE: false`, so a bad address becomes a
+  `::warning` annotation and the run still passes. It surfaces new leaks (for
+  example an `@amazon` address) without blocking the owner's integration flow.
+- **To enforce later:** set `ENFORCE: true` in a reviewed change and make the
+  `authors` job a required status check on the protected branches. That is a
+  repository-owner setting (the repo is the `DataDrivenAngel` account, Will's),
+  and it should land only after the author-email source is fixed so honest
+  pushes pass.
+- **Baseline:** `BASELINE_SHA` floors the checked range at a fixed dev commit so
+  pre-existing history this check cannot fix does not fail every run. Raise it
+  only in a reviewed change that names the commits it newly exempts.
+- **Allowed list:** `.github/allowed-emails.txt` is a reviewed allowlist, never
+  derived from history, read from the base commit so a change cannot approve its
+  own addresses. Failures name only the commit and field, never the address.
+- `will@datacommunitydc.org` is listed pending Will's confirmation that it is his
+  address.
+
+The report-only path-ownership check is deferred until `.github/ownership.json`
+is reconciled with the current boundaries (the Stream A ownership regime is
+superseded; see `docs/boundaries.md`).
