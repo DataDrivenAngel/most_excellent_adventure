@@ -49,7 +49,7 @@ test("near a dock but failing the check, the prompt says why", () => {
 
 test("beyond three dock radii there is no prompt", () => {
   assert.equal(prompt(helm(3 * home.r + 0.5, 0), false), null);
-  assert.equal(prompt(helm(40, 0, 9), true), null);
+  assert.equal(prompt(helm(-20, 0, 9), true), null);
 });
 
 test("away from the helm there is no prompt, moored or not", () => {
