@@ -74,12 +74,25 @@ export function inAim(c, opts = {}) {
   return c.visible === true && c.distance <= (opts.maxRange ?? MAX_RANGE) && c.align >= cone;
 }
 
-const point = (v) => ({ x: v.x, y: v.y, z: v.z });
+// A plain copy of a finite { x, y, z }, or null.
+function point(v) {
+  if (!v || typeof v !== "object") return null;
+  const { x, y, z } = v;
+  return [x, y, z].every(Number.isFinite) ? { x, y, z } : null;
+}
 
-// A fresh plain copy of a surface target: { fixed } or { local, part?, type? }.
+// A fresh plain copy of a surface target, { fixed } or { local, part?, type? },
+// or null for any other shape.
 function plainSurface(target) {
-  if (target.fixed) return { fixed: point(target.fixed) };
-  const copy = { local: point(target.local) };
+  if (!target || typeof target !== "object") return null;
+  if (Object.hasOwn(target, "fixed")) {
+    const fixed = point(target.fixed);
+    return fixed && { fixed };
+  }
+  if (!Object.hasOwn(target, "local")) return null;
+  const local = point(target.local);
+  if (!local) return null;
+  const copy = { local };
   if (target.part !== undefined) copy.part = target.part;
   if (target.type !== undefined) copy.type = target.type;
   return copy;
@@ -104,6 +117,7 @@ export function chooseTarget({ candidates = [], surfaceHit = null } = {}, opts =
   }
   if (best) return best.id;
   const maxRange = opts.maxRange ?? MAX_RANGE;
-  if (surfaceHit?.target && surfaceHit.distance <= maxRange) return plainSurface(surfaceHit.target);
-  return null;
+  const distance = surfaceHit?.distance;
+  if (!Number.isFinite(distance) || distance < 0 || distance > maxRange) return null;
+  return plainSurface(surfaceHit.target);
 }
