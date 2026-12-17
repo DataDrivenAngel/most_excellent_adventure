@@ -49,8 +49,9 @@ function islandBetween(from, to) {
 
 // True when the segment crosses one of the ship's collider spheres, the same
 // spheres contact.js collides with islands. The last END_CAP metres before `to`
-// are ignored, and so is any sphere the eye (`from`) is already inside, since a
-// collider the player stands in cannot hide what lies outside it.
+// are ignored, and so is any sphere that contains either end: a collider the
+// player stands in cannot hide what lies outside it, and a ring's own mount
+// cannot hide the ring.
 function hullBetween(ship, from, to) {
   const start = deckLocal(ship, from);
   const end = deckLocal(ship, to);
@@ -59,7 +60,8 @@ function hullBetween(ship, from, to) {
   const segment = new Line3(start, start.clone().lerp(end, (length - END_CAP) / length));
   const nearest = new Vector3();
   for (const { part, local, r } of buildColliders(ship)) {
-    if (ship.parts[part].type === "empty" || local.distanceTo(start) < r) continue;
+    if (ship.parts[part].type === "empty") continue;
+    if (local.distanceTo(start) < r || local.distanceTo(end) < r) continue;
     if (segment.closestPointToPoint(local, true, nearest).distanceTo(local) < r) return true;
   }
   return false;

@@ -52,12 +52,14 @@ The scoring above was right, but the numbers fed to it were not.
 - **Rings behind solid things could be chosen.** A ring is now visible only when
   it is inside the camera frustum and nothing solid lies between the
   character's eyes and the ring. "Solid" means the island faces the ship
-  collides with and the ship's own collider spheres (`contact.js`). Two
-  tolerances keep this honest: the last 0.4 m before the ring is ignored, so a
-  ring is never hidden by its own yard, and a sphere the eye is inside is
-  ignored. Sight starts at eye height (1.62 m), where the first-person camera
-  sits; from the chest, the helm collider hid custom rings from the helm
-  station.
+  collides with and the ship's own collider spheres (`contact.js`). The sight
+  test ignores the last 0.4 m before the ring and any sphere that contains the
+  eye or the ring. A custom ring sits inside its yard tip's sphere, so this keeps
+  the ring's own mount from hiding it. From every grid point of the test decks,
+  a ring is hidden only where the mast, a hull part or the raised deck is in the
+  way (`test/grapple-los.test.js`). Sight starts at eye height (1.62 m), where
+  the first-person camera sits; from the chest, the helm collider hid custom
+  rings from the helm station.
 - **A held target could go stale.** The game kept its selection after the target
   moved out of reach or sight, after its part was removed, replaced or broken,
   and after a custom hull lost its sail. `isTargetValid(state, target)` now runs
