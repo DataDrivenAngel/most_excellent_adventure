@@ -8,6 +8,21 @@ second copy under `docs/`.
 Checksums below were computed from the files at dev tip `d4377bb`. Update the
 row and the checksum whenever an asset file changes.
 
+## Vendoring rules
+
+- **Vendor, don't hotlink.** Third-party assets are committed under `vendor/`
+  (or beside their use) and served from this repo. No runtime CDN or external
+  fetch, so the build is reproducible and offline-capable.
+- **Keep the license with the asset.** Each third-party asset ships its license
+  text in the repo (`vendor/Outfit-LICENSE.txt`, `vendor/Three-LICENSE.txt`),
+  and this log records the SPDX license and a checksum.
+- **Reserved Font Name (OFL).** The Outfit license reserves the name "Outfit".
+  Any modified or subset build must be renamed and must not use the reserved
+  name; the vendored file is the unmodified upstream build, so the name stands.
+- **Owner-supplied art needs a recorded license.** Any image added to the repo
+  must have its author and license recorded here before a public deploy; assets
+  of unconfirmed origin are replaced or removed.
+
 ## Fonts
 
 ### Outfit (variable)
