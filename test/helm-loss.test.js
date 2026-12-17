@@ -72,6 +72,25 @@ test("a dock without a valid island has no landing", () => {
     assert.equal(dockLanding({ x: 1, y: 0, z: 3, r: 4, island }), null);
 });
 
+// Every input gives null or a landing on the dock's island, never a throw or
+// a hang, whatever the coordinates.
+test("a dock with odd coordinates has no landing or a sound one", () => {
+  for (const x of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN])
+    for (const dock of [
+      { x, y: 0, z: 3, r: 4, island: 0 },
+      { x: 1, y: 0, z: x, r: 4, island: 0 },
+    ])
+      assert.equal(dockLanding(dock), null, JSON.stringify([dock.x, dock.z]));
+  for (const x of [1e9, -1e9, 1e300, -1e300, Number.MAX_VALUE]) {
+    const landing = dockLanding({ x, y: 0, z: 3, r: 4, island: 0 });
+    if (landing === null) continue;
+    assert.ok([landing.x, landing.y, landing.z].every(Number.isFinite), `${x}: not finite`);
+    assert.equal(groundAt(landing.x, landing.z), landing.y, `${x}: off the island`);
+  }
+  for (const dock of [null, undefined, {}, { island: 0 }, { x: "1", z: "3", island: 0 }])
+    assert.equal(dockLanding(dock), null, JSON.stringify(dock));
+});
+
 test("losing the helm sets the pilot down on the nearest dock's island", () => {
   const s = piloted();
   const landing = dockLanding(nearestDock(s.ship.pos.x, s.ship.pos.z));
