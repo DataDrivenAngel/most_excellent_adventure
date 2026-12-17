@@ -17,6 +17,7 @@ import { MAX_RANGE } from "./targeting.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockImpact } from "./contact.js";
+import { spawnDebris, stepDebris } from "./debris.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -117,12 +118,14 @@ export function createState() {
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
-      debris: [], // free bodies shed from broken sections, see detachBroken
+      debris: [], // plain free bodies shed from broken sections, see debris.js
+      debrisNextId: 0, // id the next debris body takes
       power: 0, // current charge; maxPower 0 means no store fitted (engines unlimited)
       maxPower: 0,
       fuel: 0, // current fuel; a generator burns it to recharge the store
       maxFuel: 0,
-      altitudeTarget: null, // when set, the ship trims toward this altitude within lift
+      altitudeTarget: null, // when set, the ship holds this altitude within lift
+      altitudeManual: false, // true while a lift command overrides the hold
       trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
       dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
       trialRunning: false, // true between leaving a dock and the next mooring
@@ -136,6 +139,7 @@ export function createState() {
       onIsland: false,
       airJump: true,
       rope: null,
+      climb: null, // ladder or ledge climb in progress, see climbLadder and grabLedge
     },
   };
 }
@@ -350,25 +354,34 @@ function hasMast(parts) {
   return parts.mast?.type === "mast" || moduleOf(parts, "sail") !== undefined;
 }
 
-// Detach any placed piece that has broken (health <= 0): it leaves the hull as a
-// free body that inherits the hull's velocity at its own location, drops out of
-// stats and collision (it is deleted from ship.parts), and is recorded on
-// ship.debris. The starter's fixed hull/mast/engine mounts have no grid position
-// and never detach here, so a ship with nothing broken is unchanged.
-// shortcut: the debris is a simple free body { type, pos, vel, t }, not a
-// re-simulated rigid section; nothing re-tests it against terrain or rebuilds
-// hull connectivity for the pieces it leaves behind.
+// Detach any placed piece that has broken: it leaves the hull as a free body
+// that inherits the hull's velocity at its own location, drops out of stats and
+// collision (it is deleted from ship.parts), and becomes a debris body (see
+// debris.js). Any health that is not a positive number counts as broken, so
+// a corrupt (NaN) health cannot pin a part on. Only grid-placed parts (those
+// with an x) can detach, in sorted part-ID order so debris ids are stable. The
+// root part, id "hull", never detaches on any hull and at any health: it is the
+// hull's identity, and custom() reads it every tick. The starter's mast and
+// engine mounts have no grid position, so they never detach either.
+// shortcut: the debris is a point body, not a re-simulated rigid section, and
+// nothing rebuilds hull connectivity for the pieces it leaves behind.
 function detachBroken(state) {
   const { ship, player } = state;
-  for (const [id, p] of Object.entries(ship.parts)) {
-    if (p.x === undefined || p.health > 0) continue;
+  const broken = [];
+  for (const [id, p] of Object.entries(ship.parts))
+    if (id !== "hull" && p.x !== undefined && !(p.health > 0)) broken.push(id);
+  for (const id of broken.sort()) {
+    const p = ship.parts[id];
     const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));
-    ship.debris.push({ type: p.type, pos: world, vel: velocityAt(ship, world), t: state.time });
+    spawnDebris(ship, p.type, world, velocityAt(ship, world));
     delete ship.parts[id];
     // Release a rope anchored to the part that just broke, so the player is not
     // tethered to a vanished point. Their current (finite) velocity is kept, so
     // they simply fly free from where they were. shortcut: no snap impulse.
     if (player.rope?.index?.part === id) player.rope = null;
+    // A ladder climb holds the ladder record itself; end it the same way, so the
+    // player does not keep climbing a ladder that has left the ship.
+    if (player.climb?.p === p) player.climb = null;
   }
 }
 
@@ -426,6 +439,28 @@ function sailControls(ship) {
   };
 }
 
+// Lift commands at or below this magnitude leave an altitude hold engaged, so
+// analog stick noise cannot cancel it.
+const HOLD_DEADBAND = 0.05;
+// The flight band in metres: the ship's altitude demand and any hold target stay
+// inside it.
+export const ALTITUDE_FLOOR = -12;
+export const ALTITUDE_CEILING = 12;
+
+// Set the altitude hold, or switch it off. A finite number is stored clamped to
+// the flight band; null, undefined or any other value switches the hold off.
+// This is the one validated entry point for the hold, like moor/unmoor; fly()
+// still normalizes the target each tick for state restored from elsewhere.
+export function setAltitudeTarget(state, value) {
+  const { ship } = state;
+  if (!Number.isFinite(value)) {
+    ship.altitudeTarget = null;
+    ship.altitudeManual = false;
+    return;
+  }
+  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value));
+}
+
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   if (ship.moored) {
     // Moored to a dock: hold the berth, cancelling wind and gravity drift.
@@ -434,6 +469,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.setScalar(0);
     ship.pos.set(ship.moored.x, ship.moored.y, ship.moored.z);
     ship.turn = 0;
+    ship.altitudeManual = false; // nobody flies the altitude by hand at a berth
     return;
   }
   const handling = stats(ship.parts);
@@ -526,33 +562,42 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.x -= side * shed * crossx;
     ship.vel.z -= side * shed * crossz;
   }
+  // Altitude. A controller proposes this tick's change of altitude demand, then
+  // the lift limit constrains it, whichever controller made the proposal.
+  const rate = handling.climb * DT;
+  let target = ship.altitudeTarget ?? null;
+  // A corrupt target switches the hold off; a finite one is held in the band.
+  if (target !== null)
+    target = Number.isFinite(target)
+      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target))
+      : null;
+  // Control-wheel steering: a lift command outside the deadband always flies the
+  // ship by hand, exactly as with the hold off. With the hold off every command
+  // counts, so the deadband never changes plain manual flight. The manual term
+  // keeps the old operand order, not lift * rate, so it rounds exactly as before.
+  const manual = target === null || Math.abs(lift) > HOLD_DEADBAND;
+  let demand = manual
+    ? lift * handling.climb * DT
+    : Math.max(-rate, Math.min(rate, target - ship.altitude));
   const pods = liftPods(ship.parts);
-  const overloaded =
-    pods.length > 0 && !withinLiftLimit(liftCapacity(pods), loadWeight(handling.mass));
-  if (ship.altitudeTarget != null && !(overloaded && ship.altitudeTarget > ship.altitude)) {
-    // Target-altitude trim (opt-in): seek the set altitude, rate-limited by the
-    // climb rate and clamped to the hover range. It is clamped within available
-    // lift too - an overloaded hull cannot be trimmed to climb and instead sinks
-    // under the deficit branch below. Default (no target) runs the code as before.
-    const target = Math.max(-12, Math.min(12, ship.altitudeTarget));
-    const rate = handling.climb * DT;
-    ship.altitude += Math.max(-rate, Math.min(rate, target - ship.altitude));
-  } else if (pods.length === 0) {
-    // No lift pods fitted: original hover/altitude behaviour, unchanged.
-    ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-  } else {
+  // No lift pods fitted: the original free hover with no lift limit, unchanged.
+  if (pods.length > 0) {
     const capacity = liftCapacity(pods);
     const weight = loadWeight(handling.mass);
-    if (withinLiftLimit(capacity, weight)) {
-      // Enough lift to answer the pilot: climb, hold or descend on command.
-      ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-    } else {
-      // Overloaded: the lift deficit forces a descent the pilot cannot arrest,
-      // and a bigger shortfall sinks faster. remainingLift is negative here.
+    if (!withinLiftLimit(capacity, weight)) {
+      // Overloaded: the lift deficit forces a descent no controller can arrest,
+      // and a bigger shortfall sinks faster. A commanded descent may be faster
+      // still. remainingLift is negative here.
       const deficit = -remainingLift(capacity, weight) / weight; // fraction in (0, 1]
-      ship.altitude = Math.max(-12, ship.altitude - deficit * handling.climb * DT);
+      demand = Math.min(demand, -(deficit * handling.climb * DT));
     }
   }
+  ship.altitude = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, ship.altitude + demand));
+  // While the pilot flies by hand the hold follows, so letting go re-captures it
+  // at the altitude the ship reached instead of running back to the old target.
+  if (target !== null && manual) target = ship.altitude;
+  ship.altitudeTarget = target;
+  ship.altitudeManual = target !== null && manual;
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
   ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
@@ -568,6 +613,9 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
+  ship.debris = [];
+  ship.debrisNextId = 0;
+  ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
   // A refit leaves the ship fully charged and fuelled (0/0 when no energy parts).
@@ -656,9 +704,15 @@ export function step(state, input = {}) {
   const contact = collide(ship);
   if (contact && contact.speed > 1) {
     damage(ship.parts, contact);
-    ship.impact = { ...contact, until: state.time + 1.5 };
+    // Plain copies of the struck part's type and post-strike health, because the
+    // part may break and detach below while `part` (its id) still names it.
+    const { type, health } = ship.parts[contact.part];
+    ship.impact = { ...contact, type, health, until: state.time + 1.5 };
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
+  // Existing debris moves first, so a piece shed this tick keeps its exact
+  // launch pose and velocity until the next tick integrates it.
+  stepDebris(ship, DT);
   detachBroken(state);
   // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
   // breaks away while piloting, the pilot can no longer steer, so fall back to

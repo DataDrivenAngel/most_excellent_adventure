@@ -35,6 +35,10 @@ browser side reads the simulation state and draws it.
   mooring to a dock (`moor`, `unmoor`), and passenger contact with the moving
   deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
   altitude-trim autopilot, and sheds a broken part as free debris.
+- `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
+  body and `stepDebris` moves every body one tick: gravity, a terminal speed,
+  landing on island tops, a cap, a lifetime and a kill plane. Debris does not
+  touch the ship, the player or other debris and deals no damage.
 - `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
   deepest overlap and returns the struck part and impact speed.
@@ -93,6 +97,8 @@ browser side reads the simulation state and draws it.
   readout.
 - `src/ship.js`, `src/blocks.js` — ship and part meshes (including metal, crate,
   lift-pod and energy-part meshes).
+- `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
+  step picks the meshes to add, move and remove; it never writes to state.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.
