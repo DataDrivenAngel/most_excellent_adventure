@@ -193,6 +193,34 @@ test("a body rising into an island underside stops there and falls away", () => 
   assert.equal(b.resting, false);
 });
 
+test("a body created inside rock drops out through the underside, never onto the top", () => {
+  // A piece can break off while the hull is pressed into a cliff, so its start
+  // point is inside the island. It must never rest there or pop onto the top.
+  const land = islands[1];
+  for (const [dx, rise, vy] of [
+    [0, 0.2, 0],
+    [5, 1, 3],
+    [-8, 2, -2],
+  ]) {
+    const x = land.x + dx;
+    const z = land.z;
+    const start = { x, y: groundAt(x, z) - rise, z };
+    const ship = holder();
+    const b = spawnDebris(ship, "tile", start, { x: 1, y: vy, z: 0.5 });
+    assert.ok(insideRock(b), "the test starts inside the rock");
+    let ticks = 0;
+    while (ship.debris.length > 0) {
+      stepDebris(ship, DT);
+      ticks++;
+      assert.equal(b.resting, false, "rested inside or on the island");
+      const ground = groundAt(b.x, b.z);
+      assert.ok(ground === null || b.y < ground, `popped onto the top at ${b.y}`);
+    }
+    assert.ok(ticks < DEBRIS_LIFETIME, "fell out and hit the kill plane before the lifetime");
+    assert.ok(b.y < DEBRIS_KILL_Y);
+  }
+});
+
 test("the cap evicts the oldest bodies first", () => {
   const ship = holder();
   const extra = 10;

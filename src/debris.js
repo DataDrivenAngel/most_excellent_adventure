@@ -13,8 +13,11 @@
 // Contact is deliberately simple: a body meets island terrain only. It lands on
 // an island top it crosses from above and rests there. It cannot enter the rock
 // from the side or from below; it loses its horizontal speed (and any climb) and
-// drops down the cliff instead. Contact is tested at the end of each tick, so a
-// body could skip a sliver of rock thinner than one tick of horizontal travel.
+// drops down the cliff instead. A body created inside the rock (a piece shed
+// while the hull is pressed into a cliff) is held there horizontally and falls
+// out through the underside; it never rests inside or on top. Contact is tested
+// at the end of each tick, so a body could skip a sliver of rock thinner than
+// one tick of horizontal travel.
 //
 // Non-goals, on purpose: debris does not collide with the ship, the player or
 // other debris, and it never causes damage. That keeps the cost at O(cap) per

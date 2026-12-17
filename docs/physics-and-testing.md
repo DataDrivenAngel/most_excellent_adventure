@@ -43,7 +43,9 @@ model existed.
   values. Horizontal velocity stays as inherited. A body that crosses an island
   top from above lands and rests there. A body that would enter the rock from
   the side or below loses its horizontal speed and any climb and drops down the
-  cliff. Contact is checked at the end of each tick, so a body could skip a
+  cliff. A body that starts inside the rock (shed while the hull is pressed into
+  a cliff) falls out through the underside and never rests inside or on top.
+  Contact is checked at the end of each tick, so a body could skip a
   sliver of rock thinner than one tick of travel. Bounds: 32 live bodies (the
   oldest goes first), a 1200-tick lifetime and a kill plane at y = -40 m, so a
   tick costs at most O(32). Debris does not collide with the ship, the player or
