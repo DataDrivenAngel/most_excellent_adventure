@@ -397,6 +397,44 @@ test("jitter at the sensor edge does not multiply damage", () => {
   }
 });
 
+// The re-arm time is exactly 30 ticks: a 5 m/s contact, N ticks clear of the
+// dock and its berth, then a 7 m/s contact. After 29 clear ticks the second
+// contact raises the first strike; after 30 it is a strike of its own.
+test("an episode ends after exactly 30 ticks clear of the dock", () => {
+  const run = (clearTicks) => {
+    const s = shipAt(dock.x - 12, dock.z);
+    const closings = [];
+    const drops = [];
+    let health = totalHealth(s.ship.parts);
+    const tick = (back, speed) => {
+      s.ship.pos.set(dock.x - back, dock.y, dock.z);
+      s.ship.vel.set(speed, 0, 0);
+      step(s);
+      closings.push(closing(s.ship, dock)?.speed ?? null);
+      const now = totalHealth(s.ship.parts);
+      if (now < health) drops.push(health - now);
+      health = now;
+    };
+    tick(5, 5);
+    for (let i = 0; i < clearTicks; i++) tick(12, 0);
+    tick(5, 7);
+    const [first, ...clear] = closings;
+    const second = clear.pop();
+    assert.ok(first > 3 && second > first, `closings ${first} then ${second}`);
+    assert.ok(
+      clear.every((c) => c === null),
+      "clear of the dock between the contacts",
+    );
+    return { first, second, drops, lost: 400 - health };
+  };
+  const one = run(REARM_TICKS - 1);
+  assert.deepEqual(one.drops, [loss(one.first), loss(one.second) - loss(one.first)]);
+  assert.equal(one.lost, loss(one.second));
+  const two = run(REARM_TICKS);
+  assert.deepEqual(two.drops, [loss(two.first), loss(two.second)]);
+  assert.equal(two.lost, loss(two.first) + loss(two.second));
+});
+
 test("a slow arrival damages nothing and can moor", () => {
   const s = shipAt(dock.x - 7, dock.z, [3, 0, 0]);
   const before = totalHealth(s.ship.parts);
