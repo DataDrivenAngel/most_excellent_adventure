@@ -10,34 +10,90 @@ import test from "node:test";
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const read = (file) => readFileSync(resolve(repositoryRoot, file), "utf8");
 
-function classesSetBy(source) {
-  const found = new Set();
-  for (const match of source.matchAll(/classList\.(?:add|toggle)\(\s*"([\w-]+)"/g))
-    found.add(match[1]);
-  return [...found].sort();
+function classHooks(source) {
+  const ids = new Map();
+  for (const [, element, id] of source.matchAll(/(\w+)\.id = "([\w-]+)"/g)) ids.set(element, id);
+  const hooks = new Map();
+  for (const [, element, name] of source.matchAll(
+    /(\w+)\.classList\.(?:add|toggle)\(\s*"([\w-]+)"/g,
+  )) {
+    const id = ids.get(element) ?? null;
+    hooks.set(`${id}.${name}`, { name, id });
+  }
+  return [...hooks.values()];
 }
 
-function styledClasses(css) {
-  const selectors = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{[^}]*\}/g, ",");
-  return new Set([...selectors.matchAll(/\.([\w-]+)/g)].map((match) => match[1]));
+// Selectors of every style rule, including rules nested in @media blocks.
+function selectors(css) {
+  const found = [];
+  const stack = [];
+  let prelude = "";
+  for (const char of css.replace(/\/\*[\s\S]*?\*\//g, "")) {
+    const inRule = stack.at(-1) === "rule";
+    if (char === "{") {
+      const head = prelude.trim();
+      const kind = inRule ? "rule" : head.startsWith("@") ? "at" : "rule";
+      if (!inRule && kind === "rule") found.push(...head.split(",").map((s) => s.trim()));
+      stack.push(kind);
+      prelude = "";
+    } else if (char === "}") {
+      stack.pop();
+      prelude = "";
+    } else if (char === ";" && !inRule) prelude = "";
+    else if (!inRule) prelude += char;
+  }
+  return found;
 }
 
-test("the scan finds the classes the builder sets", () => {
-  assert.deepEqual(classesSetBy('a.classList.toggle("over", x); b.classList.add( "tail");'), [
-    "over",
-    "tail",
+// True when one compound selector targets an element with the class (and id).
+function styles(selector, { name, id }) {
+  const plain = selector.replace(/\[[^\]]*\]/g, "[]").replace(/"[^"]*"|'[^']*'/g, '""');
+  const has = (token, part) => new RegExp(`${token}(?![\\w-])`).test(part);
+  return plain
+    .split(/\s*[\s>+~]\s*/)
+    .some((part) => has(`\\.${name}`, part) && (id === null || has(`#${id}`, part)));
+}
+
+const unstyled = (css, hooks) => {
+  const all = selectors(css);
+  return hooks.filter((hook) => !all.some((selector) => styles(selector, hook)));
+};
+
+test("the scan finds the classes the builder sets and the element ids", () => {
+  const source =
+    'out.id = "liftReadout"; out.classList.toggle("over", x); b.classList.add( "tail");';
+  assert.deepEqual(classHooks(source), [
+    { name: "over", id: "liftReadout" },
+    { name: "tail", id: null },
   ]);
-  const styled = styledClasses(
-    "/* .ghost */ #grid .tail { color: #fff; } a.over:hover { top: 0.5em; }",
-  );
-  assert.ok(styled.has("tail") && styled.has("over"));
-  assert.ok(!styled.has("ghost") && !styled.has("5em"));
+});
+
+test("the scan reads rules inside @media blocks", () => {
+  const css = "@media (max-width: 820px) { #a .loose { color: red } .tail { x: y } }";
+  assert.deepEqual(selectors(css), ["#a .loose", ".tail"]);
+  const hooks = [
+    { name: "loose", id: null },
+    { name: "tail", id: null },
+  ];
+  assert.deepEqual(unstyled(css, hooks), []);
+});
+
+test("a rule counts only when it targets the element that gets the class", () => {
+  const over = [{ name: "over", id: "liftReadout" }];
+  assert.deepEqual(unstyled(".tooltip .over { x: y }", over), over);
+  assert.deepEqual(unstyled('a[href$=".over"] { x: y }', over), over);
+  assert.deepEqual(unstyled("#liftReadout .over { x: y }", over), over);
+  assert.deepEqual(unstyled("/* #liftReadout.over {} */ .x { y: z }", over), over);
+  assert.deepEqual(unstyled("#yard #liftReadout.over:hover { x: y }", over), []);
+  assert.deepEqual(unstyled(".over#liftReadout { x: y }", over), []);
+  assert.deepEqual(unstyled("#liftReadout.overload { x: y }", over), over);
 });
 
 test("every class the builder sets has a style rule", () => {
-  const styled = styledClasses(read("style.css"));
-  const classes = classesSetBy(read("src/builder.js"));
-  assert.ok(classes.length > 0, "found no classList calls in src/builder.js");
-  const unstyled = classes.filter((name) => !styled.has(name));
-  assert.deepEqual(unstyled, [], `classes with no rule in style.css: ${unstyled.join(", ")}`);
+  const hooks = classHooks(read("src/builder.js"));
+  assert.ok(hooks.length > 0, "found no classList calls in src/builder.js");
+  const missing = unstyled(read("style.css"), hooks).map(({ name, id }) =>
+    id ? `#${id}.${name}` : `.${name}`,
+  );
+  assert.deepEqual(missing, [], `classes with no rule in style.css: ${missing.join(", ")}`);
 });
