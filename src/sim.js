@@ -305,10 +305,11 @@ function climbStep(ship, player) {
 }
 
 export function toggleHelm(state) {
+  const was = state.piloting;
   if (state.player.grounded && !state.player.onIsland && !state.player.rope)
     state.piloting = !state.piloting;
   // Taking the helm is a new command, so a key already down may cast off.
-  if (state.piloting) state.ship.castOffArmed = true;
+  if (!was && state.piloting) state.ship.castOffArmed = true;
 }
 
 export function attach(state, index = 0) {
