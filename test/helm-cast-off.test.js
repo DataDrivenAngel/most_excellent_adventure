@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WIND } from "../src/aero.js";
-import { createState, moor, step, toggleHelm, unmoor } from "../src/sim.js";
+import { cell, example } from "../src/hull.js";
+import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 
 // The ship spawns moored. At the helm, thrust or lift beyond a small deadband
 // casts off inside step, through the same unmoor path as the G key, so a replay
@@ -123,4 +124,39 @@ test("helm cast-off is deterministic", () => {
     return json(s);
   };
   assert.equal(run(), run());
+});
+
+test("a cast-off tick with debris in flight and a part breaking is deterministic", () => {
+  // A built hull at the helm, berthed, with one body already shed and a second
+  // part breaking on the same tick the pilot throttles up.
+  const prepare = () => {
+    const s = createState();
+    s.ship.wind.set(WIND.x, 0, WIND.z);
+    install(s, example(false), true);
+    assert.equal(moor(s), true);
+    toggleHelm(s);
+    s.ship.parts[cell(0, 1)].health = 0;
+    step(s, {});
+    s.ship.parts[cell(0, -1)].health = 0;
+    return s;
+  };
+  const byThrottle = prepare();
+  const byKey = prepare();
+  assert.equal(byThrottle.ship.debris.length, 1);
+  step(byThrottle, { thrust: 1 });
+  unmoor(byKey);
+  step(byKey, { thrust: 1 });
+  assert.equal(byThrottle.ship.moored, null);
+  assert.equal(byThrottle.piloting, true);
+  assert.deepEqual(
+    byThrottle.ship.debris.map((b) => b.id),
+    [0, 1],
+  );
+  // Same tick as pressing G first: the trial clock and flight already ran.
+  assert.equal(byThrottle.ship.trialTime, byKey.ship.trialTime);
+  assert.ok(byThrottle.ship.trialTime > 0);
+  assert.equal(json(byThrottle), json(byKey));
+  const again = prepare();
+  step(again, { thrust: 1 });
+  assert.equal(json(again), json(byThrottle));
 });
