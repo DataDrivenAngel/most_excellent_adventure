@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeDebrisView, reconcile, tumble } from "../src/debris-view.js";
-import { Group } from "../vendor/three.core.min.js";
+import { blocks } from "../src/blocks.js";
+import {
+  DEBRIS_SETTLE,
+  makeDebrisView,
+  PART_CENTER,
+  reconcile,
+  rise,
+  tumble,
+} from "../src/debris-view.js";
+import { catalog } from "../src/hull.js";
+import { Box3, Group } from "../vendor/three.module.min.js";
 
 const body = (id, type = "tile", extra = {}) => ({
   id,
@@ -82,4 +91,67 @@ test("a resting piece sits on its body point, not half under the ground", () => 
   mesh.geometry.computeBoundingBox();
   const bottom = mesh.position.y + mesh.geometry.boundingBox.min.y;
   assert.ok(Math.abs(bottom - 3) < 1e-6, `bottom at ${bottom}`); // float32 geometry
+});
+
+// Vertical centre of the mesh blocks.js draws for a part type, relative to the
+// part's origin, or null when blocks.js has no mesh for that type.
+function drawnCenter(type) {
+  const boat = new Group();
+  const draw = blocks(boat);
+  const keel = { type: "keel", x: 0, y: 0, z: 0, rotation: 0, health: 100 };
+  try {
+    draw({ hull: keel, probe: { type, x: 5, y: 0, z: 5, rotation: 0, health: 100 } }, null, 0);
+  } catch {
+    return null;
+  }
+  const box = new Box3().setFromObject(boat.children.find((m) => m.userData.part === "probe"));
+  return (box.min.y + box.max.y) / 2;
+}
+
+test("every part type with a mesh has a centre offset matching blocks.js", () => {
+  const types = Object.keys(catalog);
+  assert.ok(types.length > 15);
+  for (const type of types) {
+    const center = drawnCenter(type);
+    if (center === null) {
+      assert.equal(Object.hasOwn(PART_CENTER, type), false, `${type} has no mesh to match`);
+      continue;
+    }
+    assert.ok(Object.hasOwn(PART_CENTER, type), `no centre offset for ${type}`);
+    assert.ok(
+      Math.abs(PART_CENTER[type] - center) < 0.01,
+      `${type}: ${PART_CENTER[type]} vs ${center}`,
+    );
+  }
+  for (const type of Object.keys(PART_CENTER)) assert.ok(Object.hasOwn(catalog, type), type);
+});
+
+test("a piece starts where its part was drawn and settles to sit on its point", () => {
+  for (const type of Object.keys(PART_CENTER)) {
+    const view = makeDebrisView(new Group());
+    view.sync([body(0, type, { y: 3, age: 0 })]);
+    const mesh = view.group.children[0];
+    assert.ok(Math.abs(mesh.position.y - (3 + PART_CENTER[type])) < 1e-9, `${type} jumped`);
+  }
+  const settled = rise(body(0, "keel", { age: DEBRIS_SETTLE }));
+  assert.equal(settled, rise(body(0, "keel", { resting: true, age: 1 })));
+  const half = rise(body(0, "keel", { age: DEBRIS_SETTLE / 2 }));
+  assert.ok(half > PART_CENTER.keel && half < settled, "eases between the two");
+});
+
+test("a type with no offset keeps the box bottom on its point at every age", () => {
+  for (const type of ["fin", "mystery", "constructor"]) {
+    assert.equal(rise(body(0, type, { age: 0 })), rise(body(0, type, { resting: true })));
+  }
+});
+
+test("a resting piece of every type sits on its body point", () => {
+  for (const type of [...Object.keys(PART_CENTER), "fin"]) {
+    const view = makeDebrisView(new Group());
+    view.sync([body(0, type, { y: 3, age: 5, resting: true })]);
+    const mesh = view.group.children[0];
+    mesh.geometry.computeBoundingBox();
+    const bottom = mesh.position.y + mesh.geometry.boundingBox.min.y;
+    assert.ok(Math.abs(bottom - 3) < 1e-6, `${type} bottom at ${bottom}`); // float32 geometry
+  }
 });
