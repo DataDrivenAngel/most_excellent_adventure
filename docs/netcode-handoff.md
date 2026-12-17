@@ -90,7 +90,9 @@ William can build on.
   held while mooring cannot undo the berth on the next tick. A moored tick
   sets it `true` when nobody is at the helm, or when the helm command's thrust
   and lift are both inside the deadband; a piloted moored tick with thrust or
-  lift held and the flag not armed sets it `false`. `toggleHelm` sets it `true`
+  lift held that does not cast off sets it `false`, whether the flag was not
+  armed or the ship had no working helm (so an armed, helmless, held tick
+  disarms it). `toggleHelm` sets it `true`
   when it seats the pilot, because taking the helm is a new command: a pilot
   who takes the helm with W already down casts off on the first tick.
   `createState` starts it `false`; `install` keeps it. Only the value `true`
