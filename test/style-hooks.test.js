@@ -24,6 +24,8 @@ function classHooks(source) {
 }
 
 // Selectors of every style rule, including rules nested in @media blocks.
+// Nested style rules (`#a { &.over {} }`) are not understood; style.css does
+// not use CSS nesting.
 function selectors(css) {
   const found = [];
   const stack = [];
@@ -46,8 +48,12 @@ function selectors(css) {
 }
 
 // True when one compound selector targets an element with the class (and id).
+// A class inside :not(...) excludes the element, so it does not count.
 function styles(selector, { name, id }) {
-  const plain = selector.replace(/\[[^\]]*\]/g, "[]").replace(/"[^"]*"|'[^']*'/g, '""');
+  const plain = selector
+    .replace(/\[[^\]]*\]/g, "[]")
+    .replace(/"[^"]*"|'[^']*'/g, '""')
+    .replace(/:not\([^()]*\)/g, "");
   const has = (token, part) => new RegExp(`${token}(?![\\w-])`).test(part);
   return plain
     .split(/\s*[\s>+~]\s*/)
@@ -87,6 +93,8 @@ test("a rule counts only when it targets the element that gets the class", () =>
   assert.deepEqual(unstyled("#yard #liftReadout.over:hover { x: y }", over), []);
   assert.deepEqual(unstyled(".over#liftReadout { x: y }", over), []);
   assert.deepEqual(unstyled("#liftReadout.overload { x: y }", over), over);
+  assert.deepEqual(unstyled("#liftReadout:not(.over) { x: y }", over), over);
+  assert.deepEqual(unstyled("#liftReadout.over:not(.tail) { x: y }", over), []);
 });
 
 test("every class the builder sets has a style rule", () => {
