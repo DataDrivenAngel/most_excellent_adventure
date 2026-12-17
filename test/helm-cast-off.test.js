@@ -381,3 +381,18 @@ test("a helm with no positive health casts nobody off", () => {
     }
   }
 });
+
+test("a refused helm toggle while piloting leaves the arming as it was", () => {
+  const s = arriving();
+  moor(s);
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.castOffArmed, false);
+  // Not grounded: toggleHelm refuses and the pilot stays at the helm.
+  s.player.grounded = false;
+  toggleHelm(s);
+  assert.equal(s.piloting, true);
+  assert.equal(s.ship.castOffArmed, false);
+  s.player.grounded = true;
+  step(s, { thrust: 1 });
+  assert.notEqual(s.ship.moored, null, "the held key cast off after a refused toggle");
+});
