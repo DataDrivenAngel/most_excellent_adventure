@@ -327,3 +327,31 @@ test("a throttle on the tick the helm tile is gone leaves nobody casting off", (
     assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, "the helmless ship left its berth");
   }
 });
+
+test("a helm with no positive health casts nobody off", () => {
+  // Health 0 stays in parts until detachBroken runs later in the tick, so the
+  // cast-off must read the helm as gone the same way, or the ship leaves with
+  // nobody aboard.
+  for (const health of [0, -1, Number.NaN, "5", undefined]) {
+    for (const command of [{ thrust: 1 }, { lift: 1 }]) {
+      const label = `health ${String(health)} ${JSON.stringify(command)}`;
+      const s = createState();
+      install(s, example(false), true);
+      s.ship.wind.set(WIND.x, 0, WIND.z);
+      assert.equal(moor(s), true);
+      toggleHelm(s);
+      step(s, {});
+      assert.equal(s.ship.castOffArmed, true);
+      const helm = Object.values(s.ship.parts).find((p) => p.type === "helm");
+      if (health === undefined) delete helm.health;
+      else helm.health = health;
+      const berth = s.ship.pos.clone();
+      step(s, command);
+      assert.notEqual(s.ship.moored, null, `${label} cast off`);
+      assert.equal(s.ship.trialRunning, false, label);
+      for (let i = 0; i < 120; i++) step(s, command);
+      assert.ok(s.ship.pos.toArray().every(Number.isFinite), `${label} position not finite`);
+      assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, `${label} left its berth`);
+    }
+  }
+});
