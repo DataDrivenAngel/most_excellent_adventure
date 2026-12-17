@@ -3,7 +3,7 @@ import test from "node:test";
 import * as candidatesModule from "../src/grapple-candidates.js";
 import { cell, example } from "../src/hull.js";
 import { anchor, chest, createState, install, toggleHelm } from "../src/sim.js";
-import { pickTarget } from "../src/targeting.js";
+import { pickTarget, scoreCandidate } from "../src/targeting.js";
 import { PerspectiveCamera, Vector3 } from "../vendor/three.core.min.js";
 
 const { grappleCandidates } = candidatesModule;
@@ -180,4 +180,24 @@ test("a custom hull with its sail gone has no ring candidates and does not throw
     [false, false],
   );
   assert.equal(pickTarget(c, 0), null);
+});
+
+test("huge input components are clamped to a direction, never NaN", () => {
+  const s = createState();
+  const eye = eyeOf(s);
+  const camera = cameraAt(eye, rings(s)[0]);
+  for (const sign of [1, -1]) {
+    const huge = grappleCandidates(s, camera, { x: sign * 1e308, z: sign * 1e308 });
+    const unit = grappleCandidates(s, camera, { x: sign, z: sign });
+    for (const id of [0, 1]) {
+      assert.ok(Number.isFinite(huge[id].inputDir), `ring ${id} sign ${sign}`);
+      assert.equal(huge[id].inputDir, unit[id].inputDir);
+      assert.ok(Number.isFinite(scoreCandidate(huge[id])));
+    }
+  }
+  const lopsided = grappleCandidates(s, camera, { x: 1e308, z: 0.5 });
+  assert.deepEqual(
+    lopsided.map((c) => c.inputDir),
+    grappleCandidates(s, camera, { x: 1, z: 0.5 }).map((c) => c.inputDir),
+  );
 });

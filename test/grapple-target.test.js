@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as candidatesModule from "../src/grapple-candidates.js";
 import { cell, example, piece } from "../src/hull.js";
-import { anchor, attach, chest, createState, hooks, install, step } from "../src/sim.js";
+import {
+  anchor,
+  attach,
+  chest,
+  createState,
+  grappleTarget,
+  hooks,
+  install,
+  step,
+} from "../src/sim.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 const { isTargetValid, sightEye } = candidatesModule;
@@ -224,4 +233,13 @@ test("a ring rope on an intact custom hull holds over many ticks", () => {
   for (let i = 0; i < 120; i++) step(s, { reel: -1 });
   assert.equal(s.player.rope?.index, 1);
   assert.ok(s.player.pos.toArray().every(Number.isFinite));
+});
+
+test("ring id -0 is stored as 0 and survives a JSON round trip", () => {
+  const s = airborne(createState());
+  assert.ok(Object.is(grappleTarget(s.ship, -0), 0));
+  attach(s, -0);
+  assert.ok(s.player.rope);
+  assert.ok(Object.is(s.player.rope.index, 0));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.player.rope)), s.player.rope);
 });
