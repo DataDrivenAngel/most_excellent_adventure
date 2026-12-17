@@ -290,6 +290,59 @@ test("a pilot flying the altitude by hand when the helm goes leaves the hold con
   }
 });
 
+// detachBroken treats any health that is not above zero as broken, so a helm
+// below zero is a lost helm. The root keel never detaches, so a helmless hull
+// with no dock still has a square to stand on even with the root at zero.
+test("a helm below zero health is lost like a broken one, and the root keel stays", () => {
+  const s = piloted();
+  s.ship.parts[HELM].health = -1;
+  step(s);
+  assert.equal(s.piloting, false);
+  assertOnIsland(s, "health -1");
+  withDocks([], () => {
+    const t = piloted();
+    t.ship.parts.hull.health = 0;
+    loseHelm(t);
+    assert.ok(Object.hasOwn(t.ship.parts, "hull"), "the root stays fitted");
+    assert.ok(t.player.grounded && !t.player.onIsland);
+    assert.ok(deckLocal(t.ship, t.player.pos).distanceTo({ x: -3, y: 0, z: 0 }) < 1e-9);
+  });
+});
+
+// A NaN health makes fly() return a NaN ship pose before the part detaches
+// (a fly() issue, outside recovery). Recovery must still never claim a
+// surface: the pilot leaves the helm and nothing holds them up.
+test("a helm at NaN health ends piloting and never claims a surface", () => {
+  const s = piloted();
+  s.ship.parts[HELM].health = Number.NaN;
+  const pose = s.player.pos.clone();
+  step(s);
+  assert.equal(s.piloting, false);
+  assert.equal(s.player.grounded, false);
+  assert.equal(s.player.onIsland, false);
+  assert.ok(finite(s.player.pos) && s.player.pos.distanceTo(pose) < 1);
+});
+
+// Recovery ends any climb by setting it to null; the field stays present.
+test("recovery leaves player.climb present and null", () => {
+  const s = piloted();
+  s.player.climb = { ledge: true, progress: 0.5 };
+  s.ship.parts[HELM].health = 0;
+  step(s);
+  assert.ok(Object.hasOwn(s.player, "climb"));
+  assert.equal(s.player.climb, null);
+  withDocks([], () => {
+    const t = piloted();
+    loseHelm(t);
+    t.player.pos.set(t.ship.pos.x, t.ship.pos.y - 40, t.ship.pos.z); // deep fall
+    t.player.grounded = false;
+    t.player.climb = null;
+    for (let i = 0; i < 5; i++) step(t);
+    assert.ok(Object.hasOwn(t.player, "climb"));
+    assert.equal(t.player.climb, null);
+  });
+});
+
 test("a helm lost while nobody is piloting leaves the player alone", () => {
   const s = createState();
   install(s, example(false), true);

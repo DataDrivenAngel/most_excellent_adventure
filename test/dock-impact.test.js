@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dockContact, dockImpact } from "../src/contact.js";
-import { example, lookout } from "../src/hull.js";
+import { example, lookout, pieces } from "../src/hull.js";
 import { starter } from "../src/parts.js";
 import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
@@ -220,6 +220,62 @@ test("a dock strike names its dock on ship.impact and an island strike names non
   assert.ok(island, "the cliff should strike the hull");
   assert.equal(island.dock, null);
   assert.deepEqual(JSON.parse(JSON.stringify(island)), island);
+});
+
+const IMPACT_KEYS = ["dock", "health", "part", "speed", "type", "until"];
+
+// ship.impact has one shape for dock and island strikes, and its health
+// follows the struck part each time the peak rule lowers it again.
+test("a dock strike's impact has the island shape and follows the part's health", () => {
+  const s = shipAt(dock.x - 14, dock.z, [14, 0, 0]);
+  let shown = null;
+  let raises = 0;
+  for (let i = 0; i < 120; i++) {
+    step(s);
+    const { impact } = s.ship;
+    if (!impact || impact === shown) continue;
+    shown = impact;
+    raises++;
+    assert.deepEqual(Object.keys(impact).sort(), IMPACT_KEYS);
+    assert.equal(impact.dock, 0);
+    assert.equal(impact.type, s.ship.parts[impact.part].type);
+    assert.equal(impact.health, s.ship.parts[impact.part].health);
+    assert.deepEqual(JSON.parse(JSON.stringify(impact)), impact);
+  }
+  assert.ok(raises > 1, "the peak rule should raise this strike");
+  assert.equal(shown.health, s.ship.parts.hull.health);
+  assert.equal(shown.health, 100 - (400 - totalHealth(s.ship.parts)));
+});
+
+// A placed engine broken by a dock strike leaves as debris like any broken
+// part, and the impact still reads it.
+test("a dock strike that breaks a placed engine sheds it as debris", () => {
+  const ENGINE = "p-2_2_0"; // the skiff's starboard engine
+  const s = createState();
+  install(s, example(false), true);
+  s.ship.parts[ENGINE].health = 20;
+  // A steady 10 m/s pass, unpiloted, with the dock 2.4 m to starboard: the
+  // deck edge grazes it, then the engine drives into it at about 9 m/s.
+  s.ship.pos.set(dock.x - 16, dock.y, dock.z - 2.4);
+  let impact = null;
+  for (let i = 0; i < 180; i++) {
+    s.ship.vel.set(10, 0, 0);
+    s.ship.altitude = dock.y;
+    step(s);
+    if (s.ship.impact?.part === ENGINE) impact = s.ship.impact;
+    assert.deepEqual(JSON.parse(JSON.stringify(s.ship.debris)), s.ship.debris);
+  }
+  assert.ok(impact, "the engine should take the strike");
+  assert.equal(Object.hasOwn(s.ship.parts, ENGINE), false);
+  assert.equal(s.ship.debris.length, 1);
+  assert.equal(s.ship.debris[0].type, "cruise");
+  assert.deepEqual(impact, { ...impact, part: ENGINE, type: "cruise", health: 0, dock: 0 });
+  assert.equal(
+    pieces(s.ship.parts).every(([, p]) => p.health > 0),
+    true,
+  );
+  const json = JSON.parse(JSON.stringify({ impact: s.ship.impact, contact: s.ship.dockContact }));
+  assert.deepEqual(json, { impact: s.ship.impact, contact: s.ship.dockContact });
 });
 
 test("an impact shows on ship.impact and clears after its display time", () => {
