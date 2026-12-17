@@ -5,6 +5,7 @@ import { example, lookout } from "../src/hull.js";
 import { starter } from "../src/parts.js";
 import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
+import { Euler, Quaternion, Vector3 } from "../vendor/three.core.min.js";
 
 // Dock impacts come from contact, once per contact episode, never from the moor
 // key. The dock is a contact sensor (a sphere at the dock point), not a solid:
@@ -21,6 +22,65 @@ function shipAt(x, z, vel = [0, 0, 0]) {
   s.ship.pos.set(x, dock.y, z);
   s.ship.vel.set(...vel);
   return s;
+}
+
+// The fixed starter's collider spheres, written out here (they mirror
+// contact.js) so the tests derive closing speeds without reading them back from
+// the code under test.
+const STARTER_SPHERES = [];
+for (const side of [-1, 1]) {
+  for (let x = -4; x <= 3; x++) STARTER_SPHERES.push(["hull", x, -0.86, side * 0.69, 1.02]);
+  for (let x = -5; x <= -2.5; x += 0.5)
+    STARTER_SPHERES.push([side < 0 ? "port" : "starboard", x, -0.8, side * 2.46, 0.56]);
+}
+STARTER_SPHERES.push(["hull", 4, -0.6, 0, 1.12], ["hull", 4.95, -0.15, 0, 0.72]);
+for (let i = 0; i < 4; i++)
+  STARTER_SPHERES.push(["hull", 5.3 + i * 0.36, 0.32 + i * 0.18, 0, 0.25]);
+for (let y = 0; y <= 7.25; y += 0.5) STARTER_SPHERES.push(["mast", 0, y, 0, 0.3]);
+const DOCK_SPHERE = 1;
+
+// The starter sphere driven hardest into dock `d` this tick, as { part, speed },
+// or null when none touches: the closing speed is the ship velocity along the
+// line from the sphere's centre to the dock point.
+function closing(ship, d) {
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const point = new Vector3(d.x, d.y, d.z);
+  let best = null;
+  for (const [part, x, y, z, r] of STARTER_SPHERES) {
+    const toDock = point.clone().sub(new Vector3(x, y, z).applyQuaternion(rotation).add(ship.pos));
+    if (toDock.length() >= r + DOCK_SPHERE) continue;
+    const speed = Math.max(0, toDock.normalize().dot(ship.vel));
+    if (!best || speed > best.speed) best = { part, speed };
+  }
+  return best;
+}
+
+// Health a wooden part loses to a strike at `speed` (parts.damage).
+const loss = (speed) => (speed > 3 ? Math.round((speed - 3) * 12) : 0);
+
+// A piloted full-thrust pass along +x with the dock `dz` m off the centre line
+// (positive is to starboard) and the ship `rise` m above the dock. Records the
+// peak closing speed and part, the ticks that cost health and every impact.
+function pass(dz, rise) {
+  const s = createState();
+  s.ship.pos.set(dock.x - 30, dock.y + rise, dock.z - dz);
+  s.ship.altitude = dock.y + rise;
+  s.ship.vel.set(11, 0, 0);
+  toggleHelm(s);
+  let peak = { part: null, speed: 0 };
+  let drops = 0;
+  let health = totalHealth(s.ship.parts);
+  const impacts = [];
+  for (let i = 0; i < 360; i++) {
+    step(s, { thrust: 1 });
+    const hit = closing(s.ship, dock);
+    if (hit && hit.speed > peak.speed) peak = hit;
+    if (s.ship.impact && s.ship.impact !== impacts.at(-1)) impacts.push(s.ship.impact);
+    const now = totalHealth(s.ship.parts);
+    if (now < health) drops++;
+    health = now;
+  }
+  return { s, peak, drops, impacts };
 }
 
 // Step `ticks` times and count the ticks on which the ship lost health.
@@ -87,20 +147,45 @@ test("flying through a dock at speed with no key press damages exactly once", ()
   assert.equal(hits, 1);
 });
 
-// The strike lands on the part driven hardest into the dock, costs exactly one
-// hit's health and shows on ship.impact like an island strike.
-test("a dock strike is attributed to the struck part and shown on the HUD", () => {
-  const s = shipAt(dock.x - 14, dock.z, [14, 0, 0]);
-  let impact = null;
-  const count = hits(s, 240, {}, () => {
-    impact ??= s.ship.impact;
-  });
-  impact ??= s.ship.impact;
-  assert.equal(count, 1);
-  assert.ok(impact, "the strike should set ship.impact");
-  assert.equal(impact.part, "hull"); // the bow meets the dock first
-  // Exactly one hit's worth of health, from the recorded closing speed.
-  assert.equal(totalHealth(s.ship.parts), 400 - Math.round((impact.speed - 3) * 12));
+// A pass 2.7 m to starboard, 0.8 m high, first grazes the hull spheres at a
+// walking pace, then drives the starboard engine almost straight through the
+// dock at about 10.5 m/s. That is one strike, on the engine, sized by its peak.
+test("an off-axis pass strikes the starboard engine once, at its peak closing speed", () => {
+  const { s, peak, drops, impacts } = pass(2.7, 0.8);
+  assert.equal(peak.part, "starboard");
+  assert.ok(peak.speed > 10 && peak.speed < 11, `peak ${peak.speed}`);
+  assert.equal(drops, 1);
+  assert.equal(s.ship.parts.starboard.health, 100 - loss(peak.speed));
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(peak.speed));
+  assert.equal(impacts.at(-1).part, "starboard");
+});
+
+// 2.46 m to starboard the hull grazes the dock first at under 3 m/s, which
+// shows on the HUD but costs nothing; the engine that follows at nearly 9 m/s
+// must still cost what its closing speed implies.
+test("a graze that opens the episode does not hide the harder hit after it", () => {
+  const { s, peak, drops, impacts } = pass(2.46, 0);
+  assert.equal(peak.part, "starboard");
+  assert.ok(peak.speed > 8 && peak.speed < 9.5, `peak ${peak.speed}`);
+  assert.equal(drops, 1);
+  assert.equal(s.ship.parts.starboard.health, 100 - loss(peak.speed));
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(peak.speed));
+  assert.equal(impacts[0].part, "hull"); // the graze
+  assert.ok(impacts[0].speed > 1 && impacts[0].speed < 3, `graze ${impacts[0].speed}`);
+  assert.equal(impacts.at(-1).part, "starboard");
+});
+
+// On the centre line the bow's tip touches first at a glancing angle; the
+// next tick the bow meets the dock head on. The episode costs what its peak
+// closing speed implies, and only the hull pays it.
+test("a centre-line pass costs what its peak closing speed implies", () => {
+  const { s, peak, impacts } = pass(0, 0);
+  assert.equal(peak.part, "hull");
+  assert.ok(peak.speed > 10, `peak ${peak.speed}`);
+  assert.equal(s.ship.parts.hull.health, 100 - loss(peak.speed));
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(peak.speed));
+  assert.equal(impacts.at(-1).part, "hull");
+  assert.equal(impacts.at(-1).speed, Math.max(...impacts.map((i) => i.speed)));
 });
 
 test("an impact shows on ship.impact and clears after its display time", () => {
