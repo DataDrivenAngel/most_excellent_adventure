@@ -156,9 +156,9 @@ engines idle.
   fly free rather than staying tied to a vanished point. The contact guide reads
   `lost` for that part, for example `Island contact · Deck lost`. A piece that
   falls onto an island lies flat on the ground and disappears about 20 s after
-  it broke off. A piece that falls past every island disappears once it is well below
-  the lowest island. Debris passes through the ship and the player and does no
-  damage; that is intended.
+  it broke off. A piece that falls past every island disappears once it is
+  well below the lowest island. Debris passes through the ship and the player
+  and does no damage; that is intended.
 
 ## When something feels wrong
 

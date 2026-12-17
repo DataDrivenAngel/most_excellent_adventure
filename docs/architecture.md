@@ -69,11 +69,13 @@ browser side reads the simulation state and draws it.
   buoy, and `compareSailPlacements` to rank two sail placements in one wind.
 - `src/lift-readout.js` — the builder's remaining-lift summary (`liftStatus`),
   bridging `lift.js`, `hull.js` and `parts.js`.
-- `src/gauges.js` — HUD gauge and hold-readout maths (`gaugeFill`, `formatHold`).
+- `src/gauges.js` — HUD gauge and hold-readout maths (`gaugeFill`,
+  `formatHold`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
 - `src/impact-label.js` — the island-strike HUD text (`impactLabel`), read from
-  the plain fields of `ship.impact`, so it still works after the part breaks away.
+  the plain fields of `ship.impact`, so it still works after the part breaks
+  away.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
@@ -126,11 +128,11 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef` and the mooring state directly, and set the altitude
-hold through `setAltitudeTarget` (clamped to the flight band; a non-finite value
-switches the hold off), rather than passing them through the `step` input object. The
-simulation never imports `game.js` or the renderer. Input always flows in as
-plain data, and state always flows out as plain data.
+`ship.sailTrim`, `ship.reef` and the mooring state directly, and set the
+altitude hold through `setAltitudeTarget` (clamped to the flight band; a
+non-finite value switches the hold off), rather than passing them through the
+`step` input object. The simulation never imports `game.js` or the renderer.
+Input always flows in as plain data, and state always flows out as plain data.
 
 ## Cross-cutting boundaries
 
