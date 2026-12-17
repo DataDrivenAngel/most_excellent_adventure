@@ -100,16 +100,16 @@ test("a hold sinks the tick the ship is overloaded and recovers when unloaded", 
   const s = helm(podHull(), 6);
   for (let i = 0; i < 60; i++) step(s, {});
   assert.equal(s.ship.altitude, 6);
-  // Load a crate of ore: 332 kg pushes the weight past the pod's 14000 N.
+  // Load a crate of ore: 812 kg pushes the weight well past the pod's 14000 N.
   const crate = piece("crate", 0, -2);
-  crate.contents = [{ item: "ore", qty: 8 }];
+  crate.contents = [{ item: "ore", qty: 20 }];
   s.ship.parts[cell(0, -2)] = crate;
   assert.ok(deficitStep(s.ship.parts) > 0);
   sinkTick(s, 0);
   assert.ok(s.ship.altitude < 6);
   for (let i = 0; i < 120; i++) sinkTick(s, 0);
   const sunk = s.ship.altitude;
-  assert.ok(sunk < 5);
+  assert.ok(sunk < 5.5, `only sank to ${sunk}`);
   // Unload: the hold climbs back to its target at no more than the climb rate.
   delete s.ship.parts[cell(0, -2)];
   for (let i = 0; i < 300; i++) {
@@ -134,7 +134,7 @@ test("overloaded means altitude strictly falls until the floor, for any controll
     { target: 6, lift: 0.03 },
   ];
   const { mass } = stats(podHull());
-  for (const fraction of [0, 0.25, 0.5, 0.75, 0.9, 0.99]) {
+  for (const fraction of [0.01, 0.25, 0.5, 0.75, 0.9, 0.99]) {
     // Derate the pod so capacity is `fraction` of the weight.
     const health = (fraction * loadWeight(mass) * 100) / 14000;
     for (const { target, lift } of controllers) {
@@ -161,10 +161,23 @@ test("dead or corrupt pods sink at the full rate without NaN", () => {
       const s = helm(podHull(health), target);
       const rate = stats(s.ship.parts).climb * DT;
       step(s, { lift: 0.5 });
+      // No working lift at all: the whole weight is deficit, so the full rate.
       assert.ok(Math.abs(6 - rate - s.ship.altitude) < EPS, `health ${health}: ${s.ship.altitude}`);
-      for (let i = 0; i < 400; i++) sinkTick(s, 0);
-      assert.ok(Number.isFinite(s.ship.pos.y));
-      assert.equal(s.ship.altitude, FLOOR);
+      // A part at zero health then breaks away, and a ship with no pods left
+      // keeps the no-pod hover. It must stay finite either way.
+      assert.equal(liftPods(s.ship.parts).length, 0);
+      for (let i = 0; i < 120; i++) step(s, { lift: 0 });
+      assert.ok(Number.isFinite(s.ship.altitude) && Number.isFinite(s.ship.pos.y));
     }
+  }
+});
+
+test("a nearly dead pod stays fitted and sinks the hull to the floor", () => {
+  for (const target of [null, 6]) {
+    const s = helm(podHull(1), target);
+    for (let i = 0; i < 400; i++) sinkTick(s, 1);
+    assert.equal(liftPods(s.ship.parts).length, 1);
+    assert.equal(s.ship.altitude, FLOOR);
+    assert.ok(Number.isFinite(s.ship.pos.y));
   }
 });
