@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as prompt from "../src/moor-prompt.js";
 import * as sim from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 
@@ -71,19 +72,54 @@ test("a moored ship reports moored, with the berth geometry", () => {
   assert.equal(check.distance, 0);
 });
 
-test("a ship with no position reports no dock and stays plain data", () => {
-  const s = at(Number.NaN, 0, 0);
-  const check = sim.mooringCheck(s);
-  assert.deepEqual(check, {
-    ok: false,
-    reason: "no-dock",
-    dock: null,
-    radius: null,
-    distance: null,
-    rise: null,
-    speed: 0,
-  });
-  assert.deepEqual(JSON.parse(JSON.stringify(check)), check);
+const INVALID = {
+  ok: false,
+  reason: "invalid",
+  dock: null,
+  radius: null,
+  distance: null,
+  rise: null,
+  speed: null,
+};
+
+// A non-finite position or speed is never ok, even beside a dock: a NaN height
+// or speed slips past every "greater than limit" test.
+function invalidShips() {
+  return [
+    ["x NaN", at(Number.NaN, 0, 0)],
+    ["y NaN", at(home.x, Number.NaN, home.z)],
+    ["z Infinity", at(home.x, home.y, Number.POSITIVE_INFINITY)],
+    ["y -Infinity", at(home.x, Number.NEGATIVE_INFINITY, home.z)],
+    ["speed NaN", at(home.x, home.y, home.z, [Number.NaN, 0, 0])],
+    ["speed Infinity", at(home.x, home.y, home.z, [0, Number.POSITIVE_INFINITY, 0])],
+  ];
+}
+
+test("a ship with a non-finite position or speed reports invalid as plain data", () => {
+  for (const [label, s] of invalidShips()) {
+    const check = sim.mooringCheck(s);
+    assert.deepEqual(check, INVALID, label);
+    assert.deepEqual(JSON.parse(JSON.stringify(check)), check, label);
+  }
+});
+
+test("moor() refuses a non-finite ship and changes nothing", () => {
+  for (const [label, s] of invalidShips()) {
+    const before = JSON.stringify(s);
+    assert.equal(sim.moor(s), false, label);
+    assert.equal(s.ship.moored, null, label);
+    assert.equal(JSON.stringify(s), before, label);
+  }
+});
+
+test("the prompt and button show nothing for a non-finite ship", () => {
+  for (const [label, s] of invalidShips()) {
+    s.piloting = true;
+    const check = sim.mooringCheck(s);
+    for (const touch of [false, true])
+      assert.equal(prompt.mooringPrompt(s, check, touch), null, label);
+    assert.equal(prompt.mooringButton(s, check), null, label);
+  }
 });
 
 test("mooringCheck reads state and never writes it", () => {
