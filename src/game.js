@@ -96,6 +96,10 @@ function ambientWind(s) {
 let state = createState(),
   paused = false;
 ambientWind(state);
+// Berth the starter at the home dock on spawn. The ambient breeze fills the
+// sail, so an unpiloted ship would otherwise drift downwind and be lost while
+// the player is ashore. Spawn sits inside the home dock, so moor() succeeds.
+moor(state);
 const forward = -Math.PI / 2;
 let yaw = forward - 0.09,
   pitch = -0.23;
@@ -117,6 +121,7 @@ resize();
 function reset() {
   state = createState();
   ambientWind(state);
+  moor(state); // respawn berthed, so the ship does not drift off before the player takes the helm
   lean = dip = 0;
   camera.fov = baseFov;
   yaw = forward - 0.09;
