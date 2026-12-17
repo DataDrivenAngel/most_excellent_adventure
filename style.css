@@ -362,6 +362,7 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
 #figures span + span { border-left: 1px solid #899093; box-shadow: -1px 0 white; }
 #figures strong { display: block; font-size: 15px; color: #054f50; }
 #figures #cg.high { color: #942700; }
+#liftReadout.over { color: #942700; font-weight: bold; }
 #balance { margin: 8px 0; text-align: center; }
 #yard:has(#apply:disabled) #balance { color: #912605; font-weight: bold; }
 #repair { width: 100%; margin-bottom: 8px; }
