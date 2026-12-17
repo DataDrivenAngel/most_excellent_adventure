@@ -622,7 +622,10 @@ export function step(state, input = {}) {
   const contact = collide(ship);
   if (contact && contact.speed > 1) {
     damage(ship.parts, contact);
-    ship.impact = { ...contact, until: state.time + 1.5 };
+    // Plain copies of the struck part's type and post-strike health, because the
+    // part may break and detach below while `part` (its id) still names it.
+    const { type, health } = ship.parts[contact.part];
+    ship.impact = { ...contact, type, health, until: state.time + 1.5 };
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   // Existing debris moves first, so a piece shed this tick keeps its exact

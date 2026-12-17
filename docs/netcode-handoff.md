@@ -83,6 +83,10 @@ William can build on.
   1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.
+- **An impact carries what it struck as plain data.** `ship.impact` is `null`
+  or `{ part, speed, type, health, until }`: `type` is the struck part's catalog
+  type id and `health` its health just after the strike (0 when it broke).
+  `part` stays the id and may name a part that has already broken away.
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.

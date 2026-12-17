@@ -5,6 +5,7 @@ import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
+import { impactLabel } from "./impact-label.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
@@ -405,7 +406,7 @@ function render() {
     : ledge
       ? `${climbKey}Climb up`
       : ship.impact
-        ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+        ? impactLabel(ship.impact, ship.parts)
         : p.onIsland
           ? inscriptionAt(p.pos)
           : null;
