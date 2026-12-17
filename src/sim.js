@@ -663,8 +663,11 @@ function nearestFooting(parts, local) {
 }
 
 // Take the pilot off a helm that is gone and set them down (see setDown).
+// Nobody flies the altitude by hand once the pilot is gone; a hold stays set
+// and the ship keeps it unpiloted.
 function recoverPilot(state) {
   state.piloting = false;
+  state.ship.altitudeManual = false;
   setDown(state);
 }
 
