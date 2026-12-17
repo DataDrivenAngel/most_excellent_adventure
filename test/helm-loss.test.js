@@ -163,6 +163,80 @@ test("the recovered player can walk and stays on the island", () => {
   }
 });
 
+// Count the respawns (jumps of more than 3 m in one tick) and the ticks the
+// player claims to stand with nothing under them, over `ticks` ticks.
+function watch(s, ticks, input = () => ({})) {
+  let respawns = 0;
+  let floating = 0;
+  for (let tick = 0; tick < ticks; tick++) {
+    const before = s.player.pos.clone();
+    step(s, input(tick));
+    if (s.player.pos.distanceTo(before) > 3) respawns++;
+    const { player, ship } = s;
+    const feet = deckLocal(ship, player.pos);
+    const onDeck = Math.abs(feet.y) < 1e-6 && supported(ship.parts, feet.x, feet.z, 0);
+    const onGround = groundAt(player.pos.x, player.pos.z) !== null;
+    if (player.grounded && !onDeck && !onGround) floating++;
+    assert.ok(finite(player.pos) && finite(player.vel), `tick ${tick}: not finite`);
+  }
+  return { respawns, floating };
+}
+
+// The landing faces the dock across a short stretch of island. A player who
+// walks that way falls off; the deep-fall respawn must set them down on solid
+// ground again, not on the helmless hull's missing helm square.
+test("walking off the landing toward the dock costs one respawn and ends on the island", () => {
+  const s = piloted();
+  loseHelm(s);
+  const dock = docks[0];
+  const { respawns, floating } = watch(s, 1830, (tick) => {
+    if (tick >= 30) return {};
+    const dx = dock.x - s.player.pos.x;
+    const dz = dock.z - s.player.pos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    return { x: dx / len, z: dz / len };
+  });
+  assert.ok(respawns <= 1, `${respawns} respawns`);
+  assert.equal(floating, 0);
+  assertOnIsland(s, "after 30 s");
+});
+
+// Drop the player far below a helmless hull, as a fall off any edge would.
+function dropBelow(s) {
+  s.player.pos.set(s.ship.pos.x, s.ship.pos.y - 40, s.ship.pos.z);
+  s.player.vel.set(0, -24, 0);
+  s.player.grounded = false;
+  s.player.onIsland = false;
+}
+
+test("a deep fall from a helmless hull with no dock lands on the nearest deck square", () => {
+  withDocks([], () => {
+    const s = piloted();
+    loseHelm(s);
+    dropBelow(s);
+    const { respawns, floating } = watch(s, 600);
+    assert.equal(respawns, 1);
+    assert.equal(floating, 0);
+    assert.ok(s.player.grounded && !s.player.onIsland);
+    const feet = deckLocal(s.ship, s.player.pos);
+    assert.ok(feet.distanceTo({ x: -3, y: 0, z: 0 }) < 1e-6, `feet at ${feet.toArray()}`);
+  });
+});
+
+test("a deep fall with nothing to stand on never claims the ground", () => {
+  withDocks([], () => {
+    const parts = { hull: piece("keel", 0, 0), helm: piece("helm", -1, 0) };
+    parts[cell(0, 0, 2)] = piece("pillar", 0, 0, 2);
+    const s = piloted(parts);
+    s.ship.parts.helm.health = 0;
+    step(s);
+    dropBelow(s);
+    const { floating } = watch(s, 120);
+    assert.equal(floating, 0);
+    assert.equal(s.player.grounded, false);
+  });
+});
+
 test("a helm lost while nobody is piloting leaves the player alone", () => {
   const s = createState();
   install(s, example(false), true);
