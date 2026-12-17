@@ -9,6 +9,11 @@ anchor you fire at jittered.
 
 ## What it must do
 
+This section and the next describe the first, score-based design. The game now
+uses the aim rule in "Rings and surfaces": no score bonus for the held target
+and no hysteresis. `scoreCandidate` and `pickTarget` remain in
+`src/targeting.js` with their tests but do not pick the game's target.
+
 Pick one grapple target from the visible candidates with a single score, and hold
 that choice steady when scores are close.
 
@@ -77,20 +82,24 @@ The scoring above was right, but the numbers fed to it were not.
 
 ## Rings and surfaces
 
-`chooseTarget({ candidates, held, surfaceHit })` in `src/targeting.js` decides
-what F fires at this frame. `game.js` passes the ring candidates, last frame's
-result and the first raycast hit under the reticle as `{ target, distance }`.
-In order:
+`chooseTarget({ candidates, surfaceHit })` in `src/targeting.js` decides what
+the grapple button fires at this frame. `game.js` passes the ring candidates and
+the first raycast hit under the reticle as `{ target, distance }`. In order:
 
-1. A visible ring in reach that the camera is aimed at (alignment of at least
-   `RING_AIM`, about 4.4 degrees) wins. The scores decide between several.
+1. A ring the camera is aimed at wins: visible, within `MAX_RANGE`, and within
+   `AIM_CONE_DEGREES` (8 degrees) of the camera forward (`inAim`). Between
+   several, the one nearest the aim wins; an exact tie goes to the movement
+   direction, then to list order.
 2. Otherwise the surface under the reticle wins when it is within `MAX_RANGE`.
-3. Otherwise the best-scoring visible ring in reach wins.
-4. Otherwise the result is `null`.
+3. Otherwise the result is `null`. A ring outside the cone is never picked, even
+   when nothing else is in reach.
 
-Only the held ring's hysteresis bonus carries over from the last frame. The
-result is a plain-data copy: a ring index, `{ fixed }` or
-`{ local, part?, type? }`.
+Nothing carries over from the last frame. The result is a plain-data copy: a
+ring index, `{ fixed }` or `{ local, part?, type? }`.
+
+What a press does with that target is decided by `grappleAction` in
+`src/grapple-controls.js`: attach when free; while tethered, switch to a
+different target or let go when there is none (or it is the same anchor).
 
 ## Simulation boundary
 
@@ -112,10 +121,11 @@ and is not checked by the simulation.
 
 The traversal playground (`playground.html?dev=playground`) now shows the game's
 own numbers. `grappleTargetScores` in `src/diagnostics.js` runs the same
-candidates, score, reach limit and hysteresis as the game and returns each term
-(alignment, input, distance). The overlay lists one line per ring, marks the
-pick, colours the picked marker green and larger, and greys out rings that are
-out of sight or reach. Its pick goes through `chooseTarget` with no surface, so
+candidates, reach limit and aim cone as the game and returns, per ring,
+`offAim` (degrees from the camera forward), `inCone`, `eligible` and `picked`.
+The overlay lists one line per ring with its off-aim angle against the cone,
+marks the pick, colours the picked marker green and larger, and greys out rings
+that are out of sight or reach. Its pick goes through `chooseTarget` with no surface, so
 F attaches to the ring on the "F ->" line, this frame's pick, and to nothing
 when that line reads "nothing".
 
@@ -123,11 +133,13 @@ when that line reads "nothing".
 
 - `src/grapple-candidates.js`: candidates, line of sight, target validity.
 - `src/sim.js`: `anchor`, `grappleTarget`, `attach`, rope release in `step()`.
-- `src/targeting.js`: `chooseTarget` and `RING_AIM`; `scoreTerms` exposes the
-  weighted terms behind `scoreCandidate`.
+- `src/targeting.js`: `chooseTarget`, `inAim` and `AIM_CONE_DEGREES`;
+  `scoreTerms` exposes the weighted terms behind `scoreCandidate`.
+- `src/grapple-controls.js`: `grappleAction` (attach, switch, release, reel)
+  and the saved Toggle/Hold setting.
 - `test/grapple-candidates.test.js`, `test/grapple-los.test.js`,
   `test/grapple-target.test.js`, `test/grapple-choose.test.js`,
-  `test/diagnostics.test.js`.
+  `test/diagnostics.test.js`, `test/grapple-controls.test.js`.
 
 ## Known limits
 

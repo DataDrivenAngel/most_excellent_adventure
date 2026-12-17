@@ -574,11 +574,19 @@ function render() {
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
   $("helm").hidden = !!p.rope || !p.grounded || p.onIsland;
-  $("jump").hidden = !!p.rope;
+  $("sprint").hidden = !!p.rope;
+  $("jumpAction").textContent = p.rope ? "Let go" : "Jump / air jump";
   $("reel").hidden = !p.rope;
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
-  $("actionKey").textContent = p.rope ? "Space / F" : "F";
-  $("action").textContent = p.rope ? "Release" : "Grapple";
+  const next = grappleAction({
+    button: "grapple",
+    phase: "down",
+    tethered: !!p.rope,
+    current: p.rope ? p.rope.index : null,
+    target: selected,
+    mode: grappleMode,
+  });
+  $("action").textContent = { switch: "Switch", release: "Release" }[next] ?? "Grapple";
   $("status").textContent = p.climb
     ? "Climbing"
     : p.rope
