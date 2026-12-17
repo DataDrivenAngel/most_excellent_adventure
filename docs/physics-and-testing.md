@@ -15,9 +15,12 @@ model existed.
   part's mass by its material factor, and `parts.js` scales impact damage by its
   durability, so metal is heavier and tougher.
 - **Lift.** `lift.js` sums the fitted lift pods' capacity and compares it to the
-  loaded weight. Enough lift lets the pilot climb, hold or descend; an overloaded
-  hull sinks by the deficit and the pilot cannot arrest it. A hull with no pods
-  keeps the original hover behaviour.
+  loaded weight. Enough lift lets the pilot climb, hold or descend. The lift
+  limit is applied after the controller, so it binds the altitude hold and the
+  pilot alike: an overloaded hull sinks at no less than the deficit rate and can
+  never gain altitude. A commanded descent may sink faster. A hull with no pods
+  keeps the original hover behaviour and has no lift limit. A pod at zero health
+  breaks away, so a hull that loses its last pod returns to that free hover.
 - **Sail aerodynamics.** With a set wind and a raised mast, `aero.js` computes the
   apparent wind, angle of attack, lift and drag. `sim.js` splits the force into
   drive along the heading and leeway across it; the keel resists most of the
@@ -30,9 +33,15 @@ model existed.
 - **Energy.** With a power store fitted, engines draw charge and go dead when it
   empties; a generator burns fuel to recharge the store. With no store, engines
   are unlimited, exactly as before.
-- **Altitude trim.** When the pilot sets a hold altitude, the ship seeks it,
-  rate-limited by the climb rate and clamped to the flight band and the available
-  lift.
+- **Altitude hold.** When the pilot sets a hold altitude, the ship seeks it at up
+  to the climb rate, within the -12 m to 12 m flight band and the lift limit. A
+  lift command with magnitude larger than 0.05 always flies the ship by hand,
+  exactly as with the hold off. While the pilot does that, the hold target
+  follows the ship, so on release the hold re-captures where the ship is.
+  Altitude never changes by more than the climb rate in one tick. `setAltitudeTarget` clamps a target to
+  the band and switches the hold off for a non-finite value; `fly` re-checks the
+  stored target each tick. `ship.altitudeManual` is true while a lift command
+  overrides the hold, and false while moored.
 - **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
   height) can moor and hold the berth until cast off. A refused attempt changes
   nothing.
@@ -68,8 +77,25 @@ model existed.
   island is small: a player who walks off its edge comes back once and stands
   again.
 - **Breakaway.** A part driven to zero health detaches as a free body that
-  inherits the hull's velocity at its location, and a rope anchored to it is
-  released.
+  inherits the hull's velocity at its location. A rope anchored to it is
+  released, and a ladder climb on it ends that tick.
+- **Debris.** `debris.js` moves each free body once per tick with semi-implicit
+  Euler: a constant gravity of 22 m/s² (the player's fast-fall gravity; the
+  player uses 16 m/s² until falling faster than 5 m/s) and the player's terminal
+  fall speed of 24 m/s. Horizontal velocity stays as inherited. A body that
+  crosses an island top from above lands and rests there. A body that would
+  enter the rock from the side or below loses its horizontal speed and any climb
+  and drops down the cliff. A body that starts inside the rock (shed while the
+  hull is pressed into a cliff) falls out through the underside and never rests
+  inside or on top. Contact is checked at the end of each tick, so a body could
+  skip a sliver of rock thinner than one tick of travel. Bounds: 32 live bodies
+  (the oldest goes first), a 1200-tick lifetime and a kill plane at y = -40 m,
+  so a tick costs at most O(32). Debris does not collide with the ship, the
+  player or other debris and deals no damage, on purpose: that keeps the cost
+  bounded, rules out chain reactions and keeps the authoritative state small.
+  `test/debris.test.js` checks the fall against the closed-form result. A placed
+  part counts as broken when its health is not above 0 (including NaN or
+  missing), and the root part `hull` never detaches, at any health.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its

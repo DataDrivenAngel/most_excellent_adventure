@@ -1,9 +1,11 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
-import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
+import { makeDebrisView } from "./debris-view.js";
+import { formatHold, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
+import { impactLabel } from "./impact-label.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
@@ -20,6 +22,7 @@ import {
   moor,
   nearbyLadder,
   nearbyLedge,
+  setAltitudeTarget,
   step,
   toggleHelm,
   unmoor,
@@ -61,6 +64,7 @@ Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, updateParts, wheel, gull, lamp } = makeShip();
+const debrisView = makeDebrisView(scene);
 
 const yard = refit();
 const wind = makeWind(boat);
@@ -215,11 +219,11 @@ function setGauge(g, value, max) {
   g.meter.value = frac;
   g.value.textContent = `${Math.round(frac * 100)}%`;
 }
-// Discoverable hint for the altitude-trim keys, in the flight controls footer.
+// Discoverable hint for the altitude-hold keys, in the flight controls footer.
 const altHint = document.createElement("span");
 const altKbd = document.createElement("kbd");
-altKbd.textContent = "- / =";
-altHint.append(altKbd, " Altitude");
+altKbd.textContent = "- / = / 0";
+altHint.append(altKbd, " Altitude hold");
 $("flight").append(altHint);
 // Trial-run readout (elapsed trial time, docking speed). Read defensively each
 // frame; it stays hidden until the sailing-trial sim slice sets those fields.
@@ -251,12 +255,15 @@ function press(code) {
   if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
   if (code === "KeyT")
     state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
-  // Altitude trim (- / =): lower or raise the hold altitude the sim seeks. Seed
-  // from the current height when unset, then step by 5 m within the flight band.
+  // Altitude hold (- / =): lower or raise the hold altitude by 5 m, starting from
+  // the current altitude when the hold is off. The sim's setter keeps it in the
+  // flight band. 0 switches the hold off. Holding Space or Q flies by hand; the
+  // hold re-captures where the ship is on release.
   if (code === "Minus" || code === "Equal") {
-    const current = state.ship.altitudeTarget ?? state.ship.pos.y;
-    state.ship.altitudeTarget = clampAltitude(current + (code === "Equal" ? 5 : -5));
+    const current = state.ship.altitudeTarget ?? state.ship.altitude;
+    setAltitudeTarget(state, current + (code === "Equal" ? 5 : -5));
   }
+  if (code === "Digit0") setAltitudeTarget(state, null);
   // Moor (G) holds the ship at a nearby dock when slow enough; press again to cast off.
   if (code === "KeyG") {
     if (state.ship.moored) unmoor(state);
@@ -355,6 +362,7 @@ function render() {
   const { ship, player: p } = state;
   boat.position.copy(ship.pos);
   boat.rotation.set(ship.bank, ship.yaw, 0, "YXZ");
+  debrisView.sync(ship.debris);
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;
@@ -402,7 +410,7 @@ function render() {
     : ledge
       ? `${climbKey}Climb up`
       : ship.impact
-        ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+        ? impactLabel(ship.impact, ship.parts)
         : p.onIsland
           ? inscriptionAt(p.pos)
           : null;
@@ -549,7 +557,7 @@ function render() {
     const bmag = Math.hypot(bx, bz);
     const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
     const heading = headingToCompass(ship.yaw);
-    const hold = formatAltitudeTarget(ship.altitudeTarget ?? ship.pos.y);
+    const hold = formatHold(ship);
     $("length").textContent =
       ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
