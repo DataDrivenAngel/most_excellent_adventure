@@ -14,7 +14,15 @@ Where any of those documents describe a session layer, crew model, snapshot
 codec or command envelope, read it as **analysis and a suggestion for William,
 not a decision already made.**
 
-Verified against development tip `36eb34b` (167 tests green).
+[Multiplayer security requirements](../plans/multiplayer-security.md) are different: the
+*design* is William's, but the **Phase 8 security gate is binding on any design**
+— message size limits, the Origin check, `ws` ≥ 8.23.0, no client-supplied
+geometry points, transport tokens kept out of sim state. **Netcode merges only
+after it meets that gate.** The "suggestion for William" framing above applies to
+design choices, not to these requirements.
+
+Verified against the current dev tip (the guarantees below are re-checked each
+time this doc changes; do not rely on a pinned hash).
 
 ## What the simulation guarantees today
 
@@ -41,14 +49,21 @@ William can build on.
   are not.** `step` runs the command object through `sanitizeCommand`: `x`/`z`
   coerced to finite, `jump` to a strict boolean, `thrust`/`steer`/`lift`/`reel`
   clamped to `[-1, 1]`, and a `null`/non-object command normalized to a neutral
-  command (does not throw). This closed a live exploit (crafted command → ship at
-  hundreds of m/s, or `NaN` bricking position). **But many state changes happen
-  outside this boundary** and have their own, uneven validation: `toggleHelm`,
-  `moor`/`unmoor` (speed/distance checked), sail trim and reef (`sailControls`
-  clamps finite values to range and **fails closed** — furls the sail to zero
-  force — if either is non-finite, so an invalid trim cannot produce a full-sail
-  force), altitude-hold trim, dock repair, and `install`. A netcode command layer
-  must validate all of these, not only the movement/helm fields.
+  command (does not throw). This is **hardening**, not a closed cross-player
+  exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
+  bricking position) could only affect the player's own browser. **But many state
+  changes happen outside this boundary** and have their own, uneven validation:
+  `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
+  (`sailControls` clamps finite values to range and **fails closed** — furls the
+  sail to zero force — if either is non-finite, so an invalid trim cannot produce
+  a full-sail force), altitude-hold trim, dock repair, and `install`. Others trust
+  their arguments outright: `attach` throws on a parsed-JSON anchor
+  (`index.fixed.clone is not a function`) and will anchor to an arbitrary point in
+  empty air; `climbLadder`, `grabLedge` and grapple release are similar.
+  **Never call any out-of-band function with client-supplied data** — the server
+  validates and resolves (anchors, reach, seat) before touching sim state. A
+  netcode command layer must validate all of these, not only the movement/helm
+  fields.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
@@ -104,6 +119,9 @@ The team has opinions (in `boundaries.md` and ADR 0001) but these are **his
 calls**, not settled:
 
 - Authoritative-server vs lockstep; whether to use prediction + reconciliation.
+  The Phase 8 security requirements assume an **authoritative server**; choosing
+  lockstep or peer-to-peer needs a fresh security review, since the trust model
+  changes.
 - The snapshot/restore format and the stable ID scheme for ships, parts and
   anchors.
 - The command-envelope shape (crew identity, sequence number, intended tick) and
