@@ -68,15 +68,18 @@ test("an overloaded raft with cargo sinks while sailing in wind", () => {
     (t) => ({ thrust: t < 60 ? 0.5 : 0, steer: 0.3, lift: t < 90 ? 1 : -1 }),
     200,
   );
+  // Re-recorded when the lift limit became a cap on every controller: from tick
+  // 90 the pilot's full descent now sinks at the climb rate instead of only the
+  // deficit rate, so only the vertical numbers moved.
   assertShip(state, {
-    position: [3.0751368466197215, -1.0225720834525578, 0.5507239342567514],
-    velocity: [0.5633272796266564, -0.6636356275452711, 0.1230225188266832],
+    position: [3.0751368466197215, -3.762974577701325, 0.5507239342567514],
+    velocity: [0.5633272796266564, -3.0700169626127964, 0.1230225188266832],
     yaw: -0.8048960036614453,
     turn: -0.2583766432511816,
     bank: 0.017637521203942463,
     rollRate: -0.0020875649667626965,
     drive: 0.0005858985032736782,
-    altitude: -1.0879902413339886,
+    altitude: -4.9367352892148,
   });
 });
 
@@ -151,5 +154,40 @@ test("a finned raft in a quartering breeze turns with airflow-scaled rudder", ()
     rollRate: 0.0042620363387272965,
     drive: 0.0004559758505253456,
     altitude: 0,
+  });
+});
+
+test("the starter holds, flies by hand, ignores stick noise and re-captures", () => {
+  // Hold 4 m, climb by hand, a command inside the deadband, descend by hand,
+  // then let go. The hold re-captures at 6 m where the descent ended.
+  const lift = (t) => (t < 60 ? 0 : t < 120 ? 1 : t < 150 ? 0.03 : t < 180 ? -1 : 0);
+  const state = createState();
+  state.ship.altitudeTarget = 4;
+  toggleHelm(state);
+  const marks = {};
+  for (let t = 0; t < 300; t++) {
+    step(state, { thrust: 0.6, steer: t < 120 ? 0.3 : -0.2, lift: lift(t) });
+    if ([60, 120, 150, 180].includes(t + 1))
+      marks[t + 1] = [state.ship.altitude, state.ship.altitudeTarget, state.ship.altitudeManual];
+  }
+  const eight = 7.999999999999986;
+  const six = 5.999999999999993;
+  assert.deepEqual(marks, {
+    60: [4, 4, false],
+    120: [eight, eight, true],
+    150: [eight, eight, false],
+    180: [six, six, true],
+  });
+  assert.equal(state.ship.altitudeTarget, six);
+  assert.equal(state.ship.altitudeManual, false);
+  assertShip(state, {
+    position: [20.196948087834077, 5.5128100962625854, 7.683359988206107],
+    velocity: [6.039705438020423, 0.3893024019456905, 1.611950738604604],
+    yaw: -0.015729776269495448,
+    turn: 0.24993913235304838,
+    bank: -0.041311299606403756,
+    rollRate: -0.00030053239371864265,
+    drive: 0.5999996438895046,
+    altitude: six,
   });
 });

@@ -113,7 +113,8 @@ export function createState() {
       maxPower: 0,
       fuel: 0, // current fuel; a generator burns it to recharge the store
       maxFuel: 0,
-      altitudeTarget: null, // when set, the ship trims toward this altitude within lift
+      altitudeTarget: null, // when set, the ship holds this altitude within lift
+      altitudeManual: false, // true while a lift command overrides the hold
       trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
       dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
       trialRunning: false, // true between leaving a dock and the next mooring
@@ -379,6 +380,28 @@ function sailControls(ship) {
   };
 }
 
+// Lift commands at or below this magnitude leave an altitude hold engaged, so
+// analog stick noise cannot cancel it.
+const HOLD_DEADBAND = 0.05;
+// The flight band in metres: the ship's altitude demand and any hold target stay
+// inside it.
+export const ALTITUDE_FLOOR = -12;
+export const ALTITUDE_CEILING = 12;
+
+// Set the altitude hold, or switch it off. A finite number is stored clamped to
+// the flight band; null, undefined or any other value switches the hold off.
+// This is the one validated entry point for the hold, like moor/unmoor; fly()
+// still normalizes the target each tick for state restored from elsewhere.
+export function setAltitudeTarget(state, value) {
+  const { ship } = state;
+  if (!Number.isFinite(value)) {
+    ship.altitudeTarget = null;
+    ship.altitudeManual = false;
+    return;
+  }
+  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value));
+}
+
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   if (ship.moored) {
     // Moored to a dock: hold the berth, cancelling wind and gravity drift.
@@ -387,6 +410,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.setScalar(0);
     ship.pos.set(ship.moored.x, ship.moored.y, ship.moored.z);
     ship.turn = 0;
+    ship.altitudeManual = false; // nobody flies the altitude by hand at a berth
     return;
   }
   const handling = stats(ship.parts);
@@ -479,33 +503,42 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.x -= side * shed * crossx;
     ship.vel.z -= side * shed * crossz;
   }
+  // Altitude. A controller proposes this tick's change of altitude demand, then
+  // the lift limit constrains it, whichever controller made the proposal.
+  const rate = handling.climb * DT;
+  let target = ship.altitudeTarget ?? null;
+  // A corrupt target switches the hold off; a finite one is held in the band.
+  if (target !== null)
+    target = Number.isFinite(target)
+      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target))
+      : null;
+  // Control-wheel steering: a lift command outside the deadband always flies the
+  // ship by hand, exactly as with the hold off. With the hold off every command
+  // counts, so the deadband never changes plain manual flight. The manual term
+  // keeps the old operand order, not lift * rate, so it rounds exactly as before.
+  const manual = target === null || Math.abs(lift) > HOLD_DEADBAND;
+  let demand = manual
+    ? lift * handling.climb * DT
+    : Math.max(-rate, Math.min(rate, target - ship.altitude));
   const pods = liftPods(ship.parts);
-  const overloaded =
-    pods.length > 0 && !withinLiftLimit(liftCapacity(pods), loadWeight(handling.mass));
-  if (ship.altitudeTarget != null && !(overloaded && ship.altitudeTarget > ship.altitude)) {
-    // Target-altitude trim (opt-in): seek the set altitude, rate-limited by the
-    // climb rate and clamped to the hover range. It is clamped within available
-    // lift too - an overloaded hull cannot be trimmed to climb and instead sinks
-    // under the deficit branch below. Default (no target) runs the code as before.
-    const target = Math.max(-12, Math.min(12, ship.altitudeTarget));
-    const rate = handling.climb * DT;
-    ship.altitude += Math.max(-rate, Math.min(rate, target - ship.altitude));
-  } else if (pods.length === 0) {
-    // No lift pods fitted: original hover/altitude behaviour, unchanged.
-    ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-  } else {
+  // No lift pods fitted: the original free hover with no lift limit, unchanged.
+  if (pods.length > 0) {
     const capacity = liftCapacity(pods);
     const weight = loadWeight(handling.mass);
-    if (withinLiftLimit(capacity, weight)) {
-      // Enough lift to answer the pilot: climb, hold or descend on command.
-      ship.altitude = Math.max(-12, Math.min(12, ship.altitude + lift * handling.climb * DT));
-    } else {
-      // Overloaded: the lift deficit forces a descent the pilot cannot arrest,
-      // and a bigger shortfall sinks faster. remainingLift is negative here.
+    if (!withinLiftLimit(capacity, weight)) {
+      // Overloaded: the lift deficit forces a descent no controller can arrest,
+      // and a bigger shortfall sinks faster. A commanded descent may be faster
+      // still. remainingLift is negative here.
       const deficit = -remainingLift(capacity, weight) / weight; // fraction in (0, 1]
-      ship.altitude = Math.max(-12, ship.altitude - deficit * handling.climb * DT);
+      demand = Math.min(demand, -(deficit * handling.climb * DT));
     }
   }
+  ship.altitude = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, ship.altitude + demand));
+  // While the pilot flies by hand the hold follows, so letting go re-captures it
+  // at the altitude the ship reached instead of running back to the old target.
+  if (target !== null && manual) target = ship.altitude;
+  ship.altitudeTarget = target;
+  ship.altitudeManual = target !== null && manual;
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
   ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
@@ -521,6 +554,7 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
+  ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
   // A refit leaves the ship fully charged and fuelled (0/0 when no energy parts).

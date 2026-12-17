@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
-import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
+import { formatHold, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -20,6 +20,7 @@ import {
   moor,
   nearbyLadder,
   nearbyLedge,
+  setAltitudeTarget,
   step,
   toggleHelm,
   unmoor,
@@ -215,11 +216,11 @@ function setGauge(g, value, max) {
   g.meter.value = frac;
   g.value.textContent = `${Math.round(frac * 100)}%`;
 }
-// Discoverable hint for the altitude-trim keys, in the flight controls footer.
+// Discoverable hint for the altitude-hold keys, in the flight controls footer.
 const altHint = document.createElement("span");
 const altKbd = document.createElement("kbd");
-altKbd.textContent = "- / =";
-altHint.append(altKbd, " Altitude");
+altKbd.textContent = "- / = / 0";
+altHint.append(altKbd, " Altitude hold");
 $("flight").append(altHint);
 // Trial-run readout (elapsed trial time, docking speed). Read defensively each
 // frame; it stays hidden until the sailing-trial sim slice sets those fields.
@@ -251,12 +252,15 @@ function press(code) {
   if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
   if (code === "KeyT")
     state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
-  // Altitude trim (- / =): lower or raise the hold altitude the sim seeks. Seed
-  // from the current height when unset, then step by 5 m within the flight band.
+  // Altitude hold (- / =): lower or raise the hold altitude by 5 m, starting from
+  // the current altitude when the hold is off. The sim's setter keeps it in the
+  // flight band. 0 switches the hold off. Holding Space or Q flies by hand; the
+  // hold re-captures where the ship is on release.
   if (code === "Minus" || code === "Equal") {
-    const current = state.ship.altitudeTarget ?? state.ship.pos.y;
-    state.ship.altitudeTarget = clampAltitude(current + (code === "Equal" ? 5 : -5));
+    const current = state.ship.altitudeTarget ?? state.ship.altitude;
+    setAltitudeTarget(state, current + (code === "Equal" ? 5 : -5));
   }
+  if (code === "Digit0") setAltitudeTarget(state, null);
   // Moor (G) holds the ship at a nearby dock when slow enough; press again to cast off.
   if (code === "KeyG") {
     if (state.ship.moored) unmoor(state);
@@ -549,7 +553,7 @@ function render() {
     const bmag = Math.hypot(bx, bz);
     const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
     const heading = headingToCompass(ship.yaw);
-    const hold = formatAltitudeTarget(ship.altitudeTarget ?? ship.pos.y);
+    const hold = formatHold(ship);
     $("length").textContent =
       ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
