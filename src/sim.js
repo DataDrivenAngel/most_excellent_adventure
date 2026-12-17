@@ -5,6 +5,7 @@ import {
   custom,
   deckHeight,
   directions,
+  footings,
   incline,
   inSupport,
   moduleOf,
@@ -585,9 +586,6 @@ function station(ship, helm) {
   return helm ? new Vector3(-3.5, 0, 0.96) : new Vector3(-4.05, 0, 0.95);
 }
 
-// Deck pieces a player can stand on, as hull.js counts footing.
-const FOOTING = ["beam", "tile", "keel"];
-
 // The standing point (ship-local) on the deck square nearest `local`, or null
 // when the hull has none. Ties go to the lower part id, so the choice does not
 // depend on the order parts were added.
@@ -595,7 +593,7 @@ function nearestFooting(parts, local) {
   let best = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const [, p] of pieces(parts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    if (!FOOTING.includes(p.type)) continue;
+    if (!footings.includes(p.type)) continue;
     const point = new Vector3(p.x, p.y ?? 0, p.z);
     if (!supported(parts, point.x, point.z, point.y) || inSupport(parts, point)) continue;
     const distance = point.distanceToSquared(local);
