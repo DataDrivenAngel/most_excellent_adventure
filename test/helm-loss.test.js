@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cell, example, moduleOf, piece, supported } from "../src/hull.js";
-import { createState, deckLocal, install, step, toggleHelm } from "../src/sim.js";
+import {
+  createState,
+  deckLocal,
+  install,
+  setAltitudeTarget,
+  step,
+  toggleHelm,
+} from "../src/sim.js";
 import { dockLanding, docks, groundAt, islands, nearestDock } from "../src/terrain.js";
 
 // Round 10 Step 2: if a custom hull's helm tile breaks away while piloting, the
@@ -255,6 +262,32 @@ test("a deep fall with nothing to stand on never claims the ground", () => {
     assert.equal(floating, 0);
     assert.equal(s.player.grounded, false);
   });
+});
+
+// The pilot who loses the helm stops flying the altitude by hand on that tick.
+// A hold stays where the pilot left it and the ship keeps it, unpiloted; with
+// no hold the ship hovers where it is.
+test("a pilot flying the altitude by hand when the helm goes leaves the hold consistent", () => {
+  for (const hold of [true, false]) {
+    const s = piloted();
+    if (hold) setAltitudeTarget(s, 2);
+    for (let i = 0; i < 30; i++) step(s, { lift: 1 }); // by hand
+    assert.equal(s.ship.altitudeManual, hold);
+    s.ship.parts[HELM].health = 0;
+    step(s, { lift: 1 });
+    assert.equal(s.piloting, false);
+    assert.equal(s.ship.altitudeManual, false, `hold ${hold}: still flown by hand`);
+    const target = s.ship.altitudeTarget;
+    if (hold) assert.ok(Number.isFinite(target), `target ${target}`);
+    else assert.equal(target, null);
+    const altitude = s.ship.altitude;
+    for (let i = 0; i < 600; i++) {
+      step(s, { lift: 1 }); // nobody is at the helm, so the command does nothing
+      assert.equal(s.ship.altitudeManual, false);
+      assert.equal(s.ship.altitudeTarget, target);
+    }
+    assert.ok(Math.abs(s.ship.altitude - (hold ? target : altitude)) < 1e-9, `${s.ship.altitude}`);
+  }
 });
 
 test("a helm lost while nobody is piloting leaves the player alone", () => {
