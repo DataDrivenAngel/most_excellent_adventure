@@ -79,6 +79,11 @@ William can build on.
   `moor`. `fly` also normalizes the stored target each unmoored tick: a
   non-finite target becomes `null`, and one outside the band
   (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m and 12 m) becomes the band edge.
+- **Part health counts as 0 when it is not a finite number.** Every reading of
+  a part's health that feeds a number goes through `healthOf` in `hull.js`, so a
+  restored or client-supplied part with `NaN`, `Infinity`, `null`, no health or
+  a string health breaks and detaches instead of poisoning ship state. A JSON
+  round trip turns `NaN` and `Infinity` into `null`, which reads the same.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation

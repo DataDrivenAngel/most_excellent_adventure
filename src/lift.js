@@ -5,6 +5,8 @@
 // shortcut: lift part not yet in hull.js catalog or builder display; sim/builder
 // wiring is a follow-up once src/sim.js and src/game.js unlock.
 
+import { healthOf } from "./hull.js";
+
 // Lift-module type -> maximum upward force in newtons at full health.
 // These are the planned lift pods; a later slice adds them to the hull catalog.
 export const LIFT = {
@@ -22,9 +24,9 @@ export const LIFT = {
 export function liftCapacity(modules) {
   let total = 0;
   for (const m of modules) {
-    if (!Object.hasOwn(LIFT, m.type) || !Number.isFinite(m.health)) continue;
+    if (!Object.hasOwn(LIFT, m.type)) continue;
     const rated = LIFT[m.type];
-    const health = Math.max(0, Math.min(100, m.health));
+    const health = Math.max(0, Math.min(100, healthOf(m)));
     total += (rated * health) / 100;
   }
   return total;

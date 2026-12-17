@@ -4,7 +4,7 @@ import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
-import { catalog } from "./hull.js";
+import { catalog, healthOf } from "./hull.js";
 import { impactLabel } from "./impact-label.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
@@ -386,17 +386,17 @@ function render() {
   }
   updateParts(ship.parts, ship.spin);
   const hull = ship.parts.hull;
-  const percent = `${hull.health}%`;
+  const percent = `${healthOf(hull)}%`;
   if ($("percent").value !== percent) {
     $("percent").value = percent;
     $("health").style.setProperty("--hp", percent);
-    $("health").classList.toggle("low", hull.health < 40);
+    $("health").classList.toggle("low", healthOf(hull) < 40);
   }
   $("hullLabel").textContent = hull.type === "keel" ? "Keel" : "Hull";
   $("parts").disabled = !canRefit();
   $("parts").classList.toggle(
     "damaged",
-    Object.values(ship.parts).some((part) => part.health < 100),
+    Object.values(ship.parts).some((part) => healthOf(part) < 100),
   );
 
   const ladder = nearbyLadder(state);
@@ -510,7 +510,7 @@ function render() {
   $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
   const aimedPart = !state.piloting && typeof selected === "object" ? selected.part : null;
-  if (ship.moored && aimedPart && ship.parts[aimedPart]?.health < 100) {
+  if (ship.moored && aimedPart && ship.parts[aimedPart] && healthOf(ship.parts[aimedPart]) < 100) {
     $("guide").hidden = false;
     $("guide").textContent =
       `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;

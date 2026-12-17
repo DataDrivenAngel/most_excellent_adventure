@@ -6,6 +6,7 @@ import {
   deckHeight,
   directions,
   footings,
+  healthOf,
   incline,
   inSupport,
   moduleOf,
@@ -104,12 +105,12 @@ function showImpact(state, hit, dock) {
   const { ship } = state;
   // Plain copies of the struck part's type and post-strike health, because the
   // part may break and detach below while `part` (its id) still names it.
-  const { type, health } = ship.parts[hit.part];
+  const part = ship.parts[hit.part];
   ship.impact = {
     part: hit.part,
     speed: hit.speed,
-    type,
-    health,
+    type: part.type,
+    health: healthOf(part),
     dock,
     until: state.time + IMPACT_SHOW,
   };
@@ -150,7 +151,7 @@ function dockStrike(state) {
     if (hit.speed <= IMPACT_SPEED || hit.speed <= episode.struck) return;
     const part = ship.parts[hit.part];
     const extra = lossAt(part, hit.speed) - lossAt(part, episode.struck);
-    part.health = Math.max(0, part.health - extra);
+    part.health = Math.max(0, healthOf(part) - extra);
     episode.struck = hit.speed;
     showImpact(state, hit, hit.dock);
     return;
@@ -391,8 +392,8 @@ function hasMast(parts) {
 // Detach any placed piece that has broken: it leaves the hull as a free body
 // that inherits the hull's velocity at its own location, drops out of stats and
 // collision (it is deleted from ship.parts), and becomes a debris body (see
-// debris.js). Any health that is not a positive number counts as broken, so
-// a corrupt (NaN) health cannot pin a part on. Only grid-placed parts (those
+// debris.js). Any health that is not a positive number counts as broken (see
+// hull.js healthOf), so a corrupt (NaN) health cannot pin a part on. Only grid-placed parts (those
 // with an x) can detach, in sorted part-ID order so debris ids are stable. The
 // root part, id "hull", never detaches on any hull and at any health: it is the
 // hull's identity, and custom() reads it every tick. The starter's mast and
@@ -403,7 +404,7 @@ function detachBroken(state) {
   const { ship, player } = state;
   const broken = [];
   for (const [id, p] of Object.entries(ship.parts))
-    if (id !== "hull" && p.x !== undefined && !(p.health > 0)) broken.push(id);
+    if (id !== "hull" && p.x !== undefined && !(healthOf(p) > 0)) broken.push(id);
   for (const id of broken.sort()) {
     const p = ship.parts[id];
     const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));

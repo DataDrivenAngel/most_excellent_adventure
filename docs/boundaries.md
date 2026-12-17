@@ -139,7 +139,7 @@ These names are illustrative, not approved signatures. The physics stream docume
 
 The catalog and builder supply installed lift modules. `parts.js` supplies mass. `lift.js` computes capacity. `flight.js` or the physics adapter applies no more than that capacity.
 
-Callers must provide finite values. A non-finite health value currently propagates `NaN`, so the physics stream owns adding validation before network-derived or restored runtime records can reach this function.
+`liftCapacity` reads health through `healthOf` in `hull.js`, as every other health reading does: a non-finite or non-number health counts as 0, so a network-derived or restored record cannot turn capacity into `NaN`.
 
 ### Input traces: `src/trace.js`
 

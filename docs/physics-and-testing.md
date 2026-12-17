@@ -101,6 +101,12 @@ model existed.
   `test/debris.test.js` checks the fall against the closed-form result. A placed
   part counts as broken when its health is not above 0 (including NaN or
   missing), and the root part `hull` never detaches, at any health.
+- **Bad health.** Every reading of a part's health that feeds a number (thrust,
+  drag, turn, lift, damage, the HUD and yard percentages) goes through
+  `healthOf` in `hull.js`. A health that is not a finite number (NaN, Infinity,
+  null, missing or a string such as `"50"`) counts as 0, so it breaks the part
+  and never turns ship state into NaN. `test/bad-health.test.js` checks this on
+  the starter and the wide example hull.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its

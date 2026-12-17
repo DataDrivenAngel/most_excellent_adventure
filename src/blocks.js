@@ -1,4 +1,4 @@
-import { engines, pieces } from "./hull.js";
+import { engines, healthOf, pieces } from "./hull.js";
 import { Model } from "./shapes.js";
 
 export function fade(mesh, faded) {
@@ -135,7 +135,7 @@ export function blocks(boat) {
         }
         const blade = rotors.get(id);
         blade.position.set(p.x - 0.46, p.y - 0.32, p.z);
-        if (p.health) blade.rotation.x = spin;
+        if (healthOf(p)) blade.rotation.x = spin;
       }
       mesh.geometry = source.geometry;
       mesh.position.set(p.x, p.y, p.z);
@@ -150,11 +150,14 @@ export function blocks(boat) {
         mesh.position.y += 0.025;
       } else if (p.material === "metal") {
         // Metal parts read as cool, shiny steel and still darken as they take damage.
-        const wear = 0.55 + p.health * 0.0045;
+        const wear = 0.55 + healthOf(p) * 0.0045;
         mesh.material.color.setRGB(wear * 0.8, wear * 0.86, wear);
         mesh.material.metalness = 0.9;
         mesh.material.roughness = 0.35;
-      } else mesh.material.color.setRGB(1, 0.4 + p.health * 0.006, 0.4 + p.health * 0.006);
+      } else {
+        const wear = healthOf(p) * 0.006;
+        mesh.material.color.setRGB(1, 0.4 + wear, 0.4 + wear);
+      }
     }
   };
 }

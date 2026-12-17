@@ -64,6 +64,10 @@ export const materials = {
 export const materialOf = (p) =>
   Object.hasOwn(materials, p.material) ? materials[p.material] : materials.wood;
 export const massOf = (p) => catalog[p.type].mass * materialOf(p).factor;
+// A part's health wherever it feeds a number. Anything that is not a finite
+// number (NaN, Infinity, null, a missing field, a string) counts as 0, broken,
+// so a corrupt record can never turn ship state into NaN.
+export const healthOf = (p) => (Number.isFinite(p?.health) ? p.health : 0);
 export const directions = [
   [1, 0],
   [0, 1],
