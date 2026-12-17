@@ -570,7 +570,6 @@ function render() {
   markers.forEach((m, i) => {
     m.classList.toggle("active", i === selected);
   });
-  touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck");
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
   $("helm").hidden = !!p.rope || !p.grounded || p.onIsland;
@@ -586,7 +585,9 @@ function render() {
     target: selected,
     mode: grappleMode,
   });
-  $("action").textContent = { switch: "Switch", release: "Release" }[next] ?? "Grapple";
+  const grappleLabel = { switch: "Switch", release: "Release" }[next] ?? "Grapple";
+  $("action").textContent = grappleLabel;
+  touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck", grappleLabel);
   $("status").textContent = p.climb
     ? "Climbing"
     : p.rope

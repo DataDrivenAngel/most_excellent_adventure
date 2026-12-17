@@ -52,14 +52,21 @@ export function setupTouch(press, release) {
     ],
   };
   let current;
-  function show(mode) {
-    if (mode === current) return;
-    current = mode;
-    buttons.forEach((button, i) => {
-      const [key, label] = layouts[mode][i];
-      button.dataset.code = key;
-      button.textContent = label;
-    });
+  // grappleLabel names what the grapple button does now (Grapple, Switch or
+  // Release), so the rope layout's button is not stuck on "Release".
+  function show(mode, grappleLabel) {
+    if (mode !== current) {
+      current = mode;
+      buttons.forEach((button, i) => {
+        const [key, label] = layouts[mode][i];
+        button.dataset.code = key;
+        button.textContent = label;
+      });
+    }
+    for (const button of buttons) {
+      if (grappleLabel && button.dataset.code === "KeyF" && button.textContent !== grappleLabel)
+        button.textContent = grappleLabel;
+    }
   }
   return { axes, show };
 }
