@@ -133,14 +133,16 @@ const finite = (s) =>
     [v.x, v.y, v.z].every(Number.isFinite),
   );
 
-test("a broken root keel stays fitted and the ship keeps flying", () => {
+// A broken root founders the ship (see founder.test.js) instead of detaching.
+test("a broken root keel stays fitted and the ship founders", () => {
   for (const health of [0, -5]) {
     const s = brokenRoot(health);
     assert.equal(s.ship.parts.hull.health, health);
     assert.equal(s.ship.debris.length, 0, "no debris body for the root");
     assert.equal(s.ship.debrisNextId, 0);
+    assert.ok(s.ship.foundered, "the ship founders");
     toggleHelm(s);
-    assert.equal(s.piloting, true);
+    assert.equal(s.piloting, false, "a foundered ship cannot be taken to the helm");
     for (let i = 0; i < 600; i++) step(s, { thrust: 1, steer: 0.2 });
     assert.equal(s.ship.parts.hull.type, "keel");
     assert.ok(finite(s), `state not finite with root health ${health}`);

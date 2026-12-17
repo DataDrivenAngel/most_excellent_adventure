@@ -326,9 +326,11 @@ test("a strike raised within one episode costs no more than its peak implies", (
 });
 
 // At full thrust the ship settles near 11 m/s. It crosses the dock, runs on
-// clear of it, then reverses back through: two contacts, two impacts.
+// clear of it, then reverses back through: two contacts, two impacts. A metal
+// hull survives both, so the ship does not founder at the second.
 test("leaving the dock and coming back damages a second time", () => {
   const s = shipAt(dock.x - 20, dock.z, [11, 0, 0]);
+  s.ship.parts.hull.material = "metal";
   toggleHelm(s);
   assert.equal(hits(s, 220, { thrust: 1 }), 1); // turn back short of the far dock
   assert.ok(s.ship.pos.x > dock.x + 12, `should be well clear, at x ${s.ship.pos.x}`);

@@ -14,12 +14,13 @@ import {
   supported,
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
-import { damage, starter, stats } from "./parts.js";
+import { damage, repairPart, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockContact } from "./contact.js";
 import { spawnDebris, stepDebris } from "./debris.js";
+import { FOUNDER_DELAY, FOUNDER_GRAVITY, FOUNDER_TERMINAL } from "./founder.js";
 import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -80,6 +81,7 @@ function inBerth(ship, dock) {
 // dockStrike), never from pressing the key. Returns whether it moored.
 export function moor(state) {
   const { ship } = state;
+  if (ship.foundered) return false;
   const dock = nearestDock(ship.pos.x, ship.pos.z);
   if (!dock || !inBerth(ship, dock) || ship.vel.length() > MOOR_MAX_SPEED) return false;
   // Trial timing (roadmap sec 4): record the speed this trial arrived at and
@@ -92,6 +94,7 @@ export function moor(state) {
   // A berthed ship counts as touching its dock, so casting off and brushing
   // the dock on the way out is not a fresh strike.
   ship.dockContact = { dock: docks.indexOf(dock), clear: 0, struck: 0, berthed: true };
+  ship.lastDock = docks.indexOf(dock);
   return true;
 }
 
@@ -202,6 +205,9 @@ export function createState() {
       trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
       dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
       trialRunning: false, // true between leaving a dock and the next mooring
+      lastDock: 0, // index in docks of the last dock moored at; a founder recovers there
+      foundered: null, // { since, dock } while the root part is at 0 health, see founder
+      recoveredAt: null, // state.time of the last recovery from a founder, for the HUD
     },
     piloting: false,
     player: {
@@ -347,6 +353,7 @@ function climbStep(ship, player) {
 }
 
 export function toggleHelm(state) {
+  if (state.ship.foundered) return;
   if (state.player.grounded && !state.player.onIsland && !state.player.rope)
     state.piloting = !state.piloting;
 }
@@ -488,7 +495,7 @@ export const ALTITUDE_CEILING = 12;
 // still normalizes the target each tick for state restored from elsewhere.
 export function setAltitudeTarget(state, value) {
   const { ship } = state;
-  if (!Number.isFinite(value)) {
+  if (!Number.isFinite(value) || ship.foundered) {
     ship.altitudeTarget = null;
     ship.altitudeManual = false;
     return;
@@ -496,7 +503,7 @@ export function setAltitudeTarget(state, value) {
   ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value));
 }
 
-function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
+function fly(ship, time, input) {
   if (ship.moored) {
     // Moored to a dock: hold the berth, cancelling wind and gravity drift.
     // shortcut: a hard hold (snaps velocity to zero and re-seats the berth);
@@ -507,6 +514,8 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.altitudeManual = false; // nobody flies the altitude by hand at a berth
     return;
   }
+  // A foundered ship answers no control: engines, steering and lift are dead.
+  const { thrust = 0, steer = 0, lift = 0 } = ship.foundered ? {} : input;
   const handling = stats(ship.parts);
   ship.drive += (thrust - ship.drive) * DT * 2.8;
   ship.spin += (4 + ship.drive * 24) * DT;
@@ -580,8 +589,10 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
       const crossz = forward.x;
       const along = fx * forward.x + fz * forward.z;
       const cross = fx * crossx + fz * crossz;
-      const ax = along * forward.x + SAIL_LEEWAY * cross * crossx;
-      const az = along * forward.z + SAIL_LEEWAY * cross * crossz;
+      // A foundered ship's sail drives nothing; the wind still pushes it sideways.
+      const drive = ship.foundered ? 0 : along;
+      const ax = drive * forward.x + SAIL_LEEWAY * cross * crossx;
+      const az = drive * forward.z + SAIL_LEEWAY * cross * crossz;
       ship.vel.x += (ax / handling.mass) * DT;
       ship.vel.z += (az / handling.mass) * DT;
     }
@@ -634,7 +645,11 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   ship.altitudeTarget = target;
   ship.altitudeManual = target !== null && manual;
   const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
-  ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
+  // The hover spring is the ship's lift: it holds the hull at its altitude. A
+  // foundered ship has lost all lift, pods, hold and hover alike, so it falls
+  // under gravity, no faster than its terminal speed.
+  const rise = ship.foundered ? -FOUNDER_GRAVITY : 4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y;
+  ship.vel.y = Math.max(-FOUNDER_TERMINAL, ship.vel.y + rise * DT);
   ship.pos.addScaledVector(ship.vel, DT);
 }
 
@@ -691,13 +706,103 @@ function setDown(state) {
     p.onIsland = true;
     return;
   }
+  setOnDeck(state, deckLocal(ship, p.pos));
+}
+
+// Stand the player on the deck square nearest the ship-local point `local`,
+// moving with the deck. With none fitted they are left to fall.
+function setOnDeck(state, local) {
+  const { player: p, ship } = state;
   p.onIsland = false;
-  const footing = nearestFooting(ship.parts, deckLocal(ship, p.pos));
+  const footing = nearestFooting(ship.parts, local);
   p.grounded = footing !== null;
   if (footing) {
     p.pos.copy(deckWorld(ship, footing));
     p.vel.copy(velocityAt(ship, p.pos));
   }
+}
+
+// Stand the player at the ship's helm station, as a deep fall respawns them.
+function respawn(state) {
+  const { player: p, ship } = state;
+  p.pos.copy(deckWorld(ship, station(ship, false)));
+  p.vel.copy(ship.vel);
+  p.run.setScalar(0);
+  p.rope = null;
+  p.grounded = true;
+}
+
+// Founder: the root part is at 0 health, so the ship is lost. It answers no
+// control and falls (see fly) until recover brings it back. The pilot is put off
+// the helm and stays where they stand; parts stay fitted.
+function founder(state) {
+  const { ship } = state;
+  ship.foundered = { since: state.time, dock: ship.lastDock };
+  ship.moored = null;
+  ship.drive = 0;
+  state.piloting = false;
+  setAltitudeTarget(state, null);
+}
+
+// Recover a foundered ship at the dock it foundered after (ship.foundered.dock),
+// moored in its berth with every part repaired and the stores full, as a yard
+// Repair all and a refit would leave it. Parts that broke away stay lost. A
+// player aboard stays aboard at the helm station (the nearest deck square on a
+// hull without a helm); one ashore stays put; one in the air keeps falling under
+// the deep-fall rule. Any rope or climb ends.
+function recover(state) {
+  const { player: p, ship } = state;
+  const aboard = !p.onIsland && (p.grounded || p.climb !== null);
+  const local = deckLocal(ship, p.pos);
+  const dock = docks[ship.foundered.dock] ?? docks[0];
+  ship.foundered = null;
+  ship.recoveredAt = state.time;
+  for (const id of Object.keys(ship.parts)) repairPart(ship.parts, id);
+  refill(ship);
+  ship.debris = [];
+  ship.impact = null;
+  setAltitudeTarget(state, null);
+  ship.vel.setScalar(0);
+  ship.turn = 0;
+  ship.bank = 0;
+  ship.rollRate = 0;
+  ship.drive = 0;
+  if (dock) {
+    ship.pos.set(dock.x, dock.y, dock.z);
+    ship.yaw = 0;
+    ship.altitude = dock.y;
+    moor(state);
+  }
+  ship.trialTime = 0;
+  p.rope = null;
+  p.climb = null;
+  if (!aboard) return;
+  p.airJump = true;
+  if (custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
+    p.run.setScalar(0);
+    setOnDeck(state, local);
+  } else {
+    p.onIsland = false;
+    respawn(state);
+  }
+}
+
+// True once a foundered ship is due back: FOUNDER_DELAY seconds after it
+// foundered, or as soon as it has fallen to the altitude floor. Half a tick of
+// slack keeps the delay to an exact tick despite rounding in state.time.
+function recoveryDue(state) {
+  const { ship } = state;
+  const waited = state.time - ship.foundered.since;
+  return waited >= FOUNDER_DELAY - DT / 2 || ship.pos.y <= ALTITUDE_FLOOR;
+}
+
+// Fill the power store and fuel tanks to the fitted capacity (0/0 with none).
+function refill(ship) {
+  const energy = energyCapacity(ship.parts);
+  ship.maxPower = energy.maxPower;
+  ship.maxFuel = energy.maxFuel;
+  ship.power = energy.maxPower;
+  ship.fuel = energy.maxFuel;
 }
 
 export function install(state, parts, replace) {
@@ -710,11 +815,7 @@ export function install(state, parts, replace) {
   player.rope = null;
   player.climb = null;
   // A refit leaves the ship fully charged and fuelled (0/0 when no energy parts).
-  const energy = energyCapacity(parts);
-  ship.maxPower = energy.maxPower;
-  ship.maxFuel = energy.maxFuel;
-  ship.power = energy.maxPower;
-  ship.fuel = energy.maxFuel;
+  refill(ship);
   if (replace || state.piloting) {
     player.pos.copy(deckWorld(ship, station(ship, state.piloting)));
     player.run.setScalar(0);
@@ -783,6 +884,7 @@ export function step(state, input = {}) {
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
   state.time += DT;
+  if (ship.foundered && recoveryDue(state)) recover(state);
   // Advance the trial clock only while a run is under way (left a dock, not yet
   // re-moored). A ship that never docks keeps trialRunning false, so this is
   // inert and existing trials are unaffected.
@@ -799,6 +901,7 @@ export function step(state, input = {}) {
   // launch pose and velocity until the next tick integrates it.
   stepDebris(ship, DT);
   detachBroken(state);
+  if (!ship.foundered && !(healthOf(ship.parts.hull) > 0)) founder(state);
   // Helm-tile-lost recovery (roadmap sec 6): a custom hull whose helm tile
   // broke away cannot be steered, so the pilot leaves the helm and is set down
   // on something solid (see recoverPilot).
@@ -896,12 +999,6 @@ export function step(state, input = {}) {
   // A custom hull without a helm has no station to respawn at, so a deep fall
   // sets the player down as a helm loss does.
   if (local.y < -30 && custom(ship.parts) && !moduleOf(ship.parts, "helm")) setDown(state);
-  else if (local.y < -30) {
-    p.pos.copy(deckWorld(ship, station(ship, false)));
-    p.vel.copy(ship.vel);
-    p.run.setScalar(0);
-    p.rope = null;
-    p.grounded = true;
-  }
+  else if (local.y < -30) respawn(state);
   if (p.grounded) p.airJump = true;
 }
