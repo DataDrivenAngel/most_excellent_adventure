@@ -2,8 +2,8 @@
 // no wall clock, so the whole thing runs under `node --test`. The caller hands
 // this module plain numbers and part records; it returns forces in newtons.
 //
-// shortcut: lift part not yet in hull.js catalog or builder display; sim/builder
-// wiring is a follow-up once src/sim.js and src/game.js unlock.
+// hull.js lists the Lift and Light lift pods, sim.js applies the lift limit in
+// fly(), and lift-readout.js gives the builder's summary.
 
 // Lift-module type -> maximum upward force in newtons at full health.
 // These are the planned lift pods; a later slice adds them to the hull catalog.
