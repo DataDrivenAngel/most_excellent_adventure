@@ -191,6 +191,37 @@ test("a centre-line pass costs what its peak closing speed implies", () => {
   assert.equal(impacts.at(-1).speed, Math.max(...impacts.map((i) => i.speed)));
 });
 
+// The HUD tells a dock strike from an island one by ship.impact.dock.
+test("a dock strike names its dock on ship.impact and an island strike names none", () => {
+  const { impacts } = pass(2.7, 0.8);
+  assert.ok(impacts.length > 0);
+  for (const impact of impacts) assert.equal(impact.dock, 0);
+  const far = docks[1];
+  const s = shipAt(far.x - 14, far.z, [14, 0, 0]);
+  s.ship.pos.y = far.y;
+  let impact = null;
+  for (let i = 0; i < 120 && !impact; i++) {
+    step(s);
+    impact = s.ship.impact;
+  }
+  assert.equal(impact?.dock, 1);
+  const cliff = createState(); // full thrust into the practice island's cliff
+  cliff.ship.pos.set(1, -1, 0);
+  cliff.ship.altitude = -1;
+  cliff.ship.yaw = -Math.PI / 2;
+  assert.ok(moor(cliff));
+  unmoor(cliff);
+  toggleHelm(cliff);
+  let island = null;
+  for (let i = 0; i < 150 && !island; i++) {
+    step(cliff, { thrust: 1 });
+    island = cliff.ship.impact;
+  }
+  assert.ok(island, "the cliff should strike the hull");
+  assert.equal(island.dock, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(island)), island);
+});
+
 test("an impact shows on ship.impact and clears after its display time", () => {
   const s = shipAt(dock.x - 14, dock.z, [14, 0, 0]);
   let struckAt = null;
