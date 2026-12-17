@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { cell, example } from "../src/hull.js";
-import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
+import { createState, install, moor, mooringCheck, step, toggleHelm, unmoor } from "../src/sim.js";
+import { docks } from "../src/terrain.js";
 
 // The ship spawns moored. At the helm, thrust or lift beyond a small deadband
 // casts off inside step, through the same unmoor path as the G key, so a replay
@@ -159,4 +160,149 @@ test("a cast-off tick with debris in flight and a part breaking is deterministic
   const again = prepare();
   step(again, { thrust: 1 });
   assert.equal(json(again), json(byThrottle));
+});
+
+// A moor made while thrust or lift is still held must stick: the helm casts off
+// on a new command, never on one held over from the approach.
+
+// Under way at the helm, slow and inside the home berth, with a trial running.
+function arriving() {
+  const s = createState();
+  s.ship.wind.set(WIND.x, 0, WIND.z);
+  toggleHelm(s);
+  unmoor(s); // starts the trial clock, as leaving a dock does
+  for (let i = 0; i < 120; i++) step(s, {});
+  s.ship.pos.set(docks[0].x, docks[0].y, docks[0].z);
+  s.ship.vel.set(0.4, 0, 0);
+  return s;
+}
+
+const HELD = [
+  { thrust: 0.0500001 },
+  { thrust: 1 },
+  { thrust: -1 },
+  { lift: 0.0500001 },
+  { lift: 1 },
+  { lift: -1 },
+  { thrust: 1, lift: 1 },
+  { thrust: 0.06, lift: -0.06 },
+];
+
+test("a moor made with thrust or lift held stays moored and keeps the trial", () => {
+  for (const command of HELD) {
+    const held = arriving();
+    const released = arriving();
+    assert.equal(moor(held), true);
+    assert.equal(moor(released), true);
+    for (let i = 0; i < 30; i++) {
+      step(held, command);
+      step(released, {});
+    }
+    const label = JSON.stringify(command);
+    assert.notEqual(held.ship.moored, null, `${label} undid the moor`);
+    assert.equal(held.ship.trialRunning, false, label);
+    assert.equal(held.ship.trialTime, released.ship.trialTime, label);
+    assert.ok(held.ship.trialTime > 1.9, label);
+    assert.equal(held.ship.dockingSpeed, released.ship.dockingSpeed, label);
+  }
+});
+
+test("holding through 300 ticks stays moored; release one tick, then throttle casts off", () => {
+  for (const command of [{ thrust: 1 }, { lift: 1 }, { thrust: 1, lift: 1 }]) {
+    const s = arriving();
+    assert.equal(moor(s), true);
+    for (let i = 0; i < 300; i++) step(s, command);
+    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off while held`);
+    step(s, {});
+    assert.notEqual(s.ship.moored, null);
+    step(s, command);
+    assert.equal(s.ship.moored, null, `${JSON.stringify(command)} did not cast off`);
+    assert.equal(s.ship.trialRunning, true);
+  }
+});
+
+test("rising to a dock from below and pressing G with lift held keeps the berth", () => {
+  // The reviewer's flow: below the dock the guide says too low, the pilot rises,
+  // the check turns ok, and G is pressed with lift still down.
+  const s = arriving();
+  s.ship.pos.y = docks[0].y - 6;
+  s.ship.altitude = docks[0].y - 6;
+  s.ship.vel.setScalar(0);
+  assert.equal(mooringCheck(s).reason, "height");
+  let ticks = 0;
+  while (!mooringCheck(s).ok) {
+    step(s, { lift: 0.3 });
+    assert.ok(++ticks < 600, "the check never turned ok");
+  }
+  assert.equal(moor(s), true);
+  const time = s.ship.trialTime;
+  for (let i = 0; i < 120; i++) step(s, { lift: 0.3 });
+  assert.notEqual(s.ship.moored, null);
+  assert.equal(s.ship.trialTime, time);
+  assert.ok(time > 1);
+});
+
+test("the spawn berth casts off on the first thrust after a neutral helm tick", () => {
+  const s = createState();
+  s.ship.wind.set(WIND.x, 0, WIND.z);
+  assert.equal(moor(s), true);
+  for (let i = 0; i < 30; i++) step(s, {}); // standing on deck
+  toggleHelm(s);
+  step(s, {});
+  assert.notEqual(s.ship.moored, null);
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.moored, null);
+});
+
+test("taking the helm with W already held casts off on the first piloted tick", () => {
+  const s = createState();
+  assert.equal(moor(s), true);
+  for (let i = 0; i < 30; i++) step(s, { thrust: 1, z: -1 }); // walking with W down
+  assert.notEqual(s.ship.moored, null);
+  toggleHelm(s);
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.moored, null);
+});
+
+test("G casts off with input held, and the next ticks fly", () => {
+  const s = arriving();
+  assert.equal(moor(s), true);
+  for (let i = 0; i < 10; i++) step(s, { thrust: 1 });
+  unmoor(s);
+  const berth = s.ship.pos.clone();
+  for (let i = 0; i < 120; i++) step(s, { thrust: 1 });
+  assert.equal(s.ship.moored, null);
+  assert.ok(s.ship.pos.distanceTo(berth) > 1);
+});
+
+test("the cast-off arming survives a JSON round trip in each state", () => {
+  const armed = arriving();
+  moor(armed);
+  step(armed, {});
+  const disarmed = arriving();
+  moor(disarmed);
+  step(disarmed, { thrust: 1 });
+  assert.equal(armed.ship.castOffArmed, true);
+  assert.equal(disarmed.ship.castOffArmed, false);
+  assert.equal(createState().ship.castOffArmed, false);
+  for (const s of [armed, disarmed]) {
+    const copy = JSON.parse(json(s));
+    assert.equal(copy.ship.castOffArmed, s.ship.castOffArmed);
+  }
+});
+
+test("a state with no or a non-boolean arming reads as not armed until a neutral tick", () => {
+  for (const value of [undefined, 1, "true", null, Number.NaN]) {
+    const s = arriving();
+    moor(s);
+    if (value === undefined) delete s.ship.castOffArmed;
+    else s.ship.castOffArmed = value;
+    step(s, { thrust: 1 });
+    assert.notEqual(s.ship.moored, null, `${String(value)} read as armed`);
+    assert.equal(s.ship.castOffArmed, false);
+    step(s, {});
+    assert.equal(s.ship.castOffArmed, true);
+    step(s, { thrust: 1 });
+    assert.equal(s.ship.moored, null);
+  }
 });
