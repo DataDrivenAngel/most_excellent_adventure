@@ -29,10 +29,12 @@ test("a ship moored at a dock holds its berth despite wind and an altitude offse
   assert.ok(state.ship.vel.length() < 1e-9); // held still
 });
 
-test("mooring is rejected when the ship is moving too fast", () => {
+test("mooring is rejected when the ship is moving too fast, without damage", () => {
   const state = atDock({ vel: { x: 10 } });
   assert.equal(moor(state), false);
   assert.equal(state.ship.moored, null);
+  // A refused attempt is only refused; dock damage comes from contact.
+  for (const part of Object.values(state.ship.parts)) assert.equal(part.health, 100);
 });
 
 test("mooring is rejected when no dock is within reach", () => {

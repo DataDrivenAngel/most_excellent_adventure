@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { example, piece } from "../src/hull.js";
 import { stats } from "../src/parts.js";
-import { createState, DT, install, liftPods, step, toggleHelm } from "../src/sim.js";
+import { createState, DT, install, liftPods, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 
 // A lift pod knocked off by an island strike leaves the hull like any broken
 // part. The altitude hold must keep following lift's rules afterwards: the
@@ -16,6 +16,10 @@ function podStrike() {
   b.pos.set(1, -1, 0);
   b.altitude = -1;
   b.yaw = -Math.PI / 2; // bow toward the practice island, as in impact-detach.test.js
+  // Cast off from the home dock's berth as the game does, so driving out past
+  // the dock is no dock strike.
+  assert.ok(moor(s));
+  unmoor(s);
   for (const p of Object.values(b.parts)) if (p.type === "tile") p.health = 1;
   // A fragile pod on the bow corner that hits first, and a sound one at the stern
   // that holds the load on its own.
