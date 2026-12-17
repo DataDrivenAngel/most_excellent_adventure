@@ -142,3 +142,24 @@ test("the HUD reads the hold the sim flies through hold, manual and off", () => 
   step(s, {});
   assert.equal(gauges.formatHold(s.ship), "off");
 });
+
+test("formatHold reads off for a missing target even with a stale manual flag", () => {
+  // Only a restored or hand-written snapshot reaches this; the hold is off.
+  for (const altitudeTarget of [null, undefined, Number.NaN, "5"])
+    assert.equal(gauges.formatHold({ altitudeTarget, altitudeManual: true }), "off");
+});
+
+test("a negative zero target is stored as zero and round-trips exactly", () => {
+  const s = createState();
+  sim.setAltitudeTarget(s, -0);
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "stored -0");
+  toggleHelm(s);
+  step(s, {});
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "the hold tick kept -0");
+  const copy = JSON.parse(JSON.stringify(s.ship.altitudeTarget));
+  assert.ok(Object.is(copy, s.ship.altitudeTarget));
+  // A -0 written straight into state is normalized by the next tick as well.
+  s.ship.altitudeTarget = -0;
+  step(s, {});
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "fly kept a raw -0");
+});
