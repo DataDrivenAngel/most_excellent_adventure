@@ -3,12 +3,7 @@ import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
-import {
-  grappleAction,
-  loadGrappleMode,
-  parseGrappleMode,
-  saveGrappleMode,
-} from "./grapple-controls.js";
+import { grappleAction, loadGrappleMode } from "./grapple-controls.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -173,7 +168,9 @@ function settings() {
     return null;
   }
 }
-let grappleMode = loadGrappleMode(settings());
+// Toggle unless a saved choice says Hold. There is no settings screen yet (the
+// UI is due a rework), so nothing in the game writes this key.
+const grappleMode = loadGrappleMode(settings());
 let reelIn = false;
 // Right click, F and the touch Grapple button. A ring marker tap passes its
 // ring index; otherwise the target is this frame's aimed choice.
@@ -208,11 +205,6 @@ function releaseButtons() {
   grapple("up");
   primary("up");
 }
-$("grappleMode").value = grappleMode;
-$("grappleMode").onchange = (e) => {
-  grappleMode = parseGrappleMode(e.target.value);
-  saveGrappleMode(settings(), grappleMode);
-};
 function openYard() {
   if (!canRefit()) return;
   if (document.pointerLockElement) document.exitPointerLock();

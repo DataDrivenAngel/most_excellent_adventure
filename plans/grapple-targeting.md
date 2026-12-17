@@ -138,7 +138,8 @@ when that line reads "nothing".
 - `src/targeting.js`: `chooseTarget`, `inAim` and `AIM_CONE_DEGREES`;
   `scoreTerms` exposes the weighted terms behind `scoreCandidate`.
 - `src/grapple-controls.js`: `grappleAction` (attach, switch, release, reel)
-  and the saved Toggle/Hold setting.
+  and the Toggle/Hold mode (Toggle unless `localStorage` says Hold; no
+  settings screen yet).
 - `test/grapple-candidates.test.js`, `test/grapple-los.test.js`,
   `test/grapple-target.test.js`, `test/grapple-choose.test.js`,
   `test/diagnostics.test.js`, `test/grapple-controls.test.js`.

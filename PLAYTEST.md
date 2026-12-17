@@ -44,10 +44,9 @@ Mouse: drag to orbit. Left click the scene for free mouse look. Right click
 grapples with or without free mouse look; left click reels in while on a rope.
 On a touchscreen, use the left stick to move and the buttons on the right.
 
-The pause panel (Escape) has a **Grapple** setting. **Toggle** (the default): a
-press grapples and the next press lets go. **Hold**: the rope lasts while you
-hold the button and lets go when you release it. The setting is saved in this
-browser.
+The grapple works as a toggle: a press grapples and the next press lets go. A
+Hold mode (the rope lasts while the button is held) is built but has no setting
+on screen yet.
 
 ## 1. Move and traverse
 
@@ -80,8 +79,6 @@ browser.
 - Let go with **Space**, **F** or right click. Look for: you keep your momentum.
 - Jump, air jump, grapple, then let go. Look for: one more air jump is
   available after each grapple, and only one.
-- Set **Grapple: Hold** in the pause panel. Look for: the rope lasts only while
-  right click or F is held, and the setting survives a page reload.
 
 ## 3. Climb ladders and ledges
 

@@ -86,7 +86,7 @@ browser side reads the simulation state and draws it.
   whether a target is still valid before the grapple fires at it
   (`isTargetValid`).
 - `src/grapple-controls.js` — what a grapple or primary button press does
-  (`grappleAction`: attach, switch, release, reel in) and the saved Toggle/Hold
+  (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
   setting. Client only; the sim never sees the setting.
 
 ### Rendering and UI side (browser)
