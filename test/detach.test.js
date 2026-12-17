@@ -54,3 +54,45 @@ test("a healthy hull sheds nothing and keeps all its parts", () => {
   assert.equal(ship.debris.length, 0);
   assert.deepEqual(Object.keys(ship.parts).sort(), keys);
 });
+
+// Audit finding 5: a detached piece must keep moving as free debris. It falls
+// under gravity, leaves the list once it drops below the world, and is stored as
+// plain data. The starter ship hovers at the origin, clear of every island, so
+// the piece shed here falls through open sky.
+function shed() {
+  const s = createState();
+  install(s, example(false), true);
+  s.ship.parts[cell(3, 1)].health = 0;
+  step(s);
+  return s;
+}
+
+test("detached debris falls over the following ticks", () => {
+  const s = shed();
+  const launch = s.ship.debris[0].y;
+  for (let i = 0; i < 60; i++) step(s);
+  const body = s.ship.debris[0];
+  // One second of free fall drops about 11 m; the hull itself only bobs.
+  assert.ok(body.y < launch - 10, `debris did not fall: ${JSON.stringify(body)}`);
+});
+
+test("debris that falls below the world is removed", () => {
+  const s = shed();
+  for (let i = 0; i < 600; i++) step(s);
+  assert.equal(s.ship.debris.length, 0);
+});
+
+test("debris state is plain serializable data", () => {
+  const s = shed();
+  for (let i = 0; i < 5; i++) step(s);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.ship.debris)), s.ship.debris);
+});
+
+test("installing a hull clears debris and restarts the id counter", () => {
+  const s = shed();
+  install(s, example(false), true);
+  assert.deepEqual(s.ship.debris, []);
+  s.ship.parts[cell(3, 1)].health = 0;
+  step(s);
+  assert.equal(s.ship.debris[0].id, 0);
+});
