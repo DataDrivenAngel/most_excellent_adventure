@@ -67,11 +67,19 @@ export function pickTarget(candidates, currentId = null, opts = {}) {
 // off to the side is never grabbed. Tune by feel.
 export const AIM_CONE_DEGREES = 8;
 
+// A ring dead centre can measure an alignment a rounding step above 1.
+const ALIGN_SLACK = 1e-9;
+
 // Whether one ring candidate may be grappled: visible, in reach and inside the
-// aim cone.
+// aim cone. A distance below zero or an alignment outside [-1, 1] is not a
+// measurement, so it is not aimed at.
 export function inAim(c, opts = {}) {
   const cone = Math.cos(((opts.aimConeDegrees ?? AIM_CONE_DEGREES) * Math.PI) / 180);
-  return c.visible === true && c.distance <= (opts.maxRange ?? MAX_RANGE) && c.align >= cone;
+  const { distance, align } = c;
+  if (!Number.isFinite(distance) || distance < 0 || distance > (opts.maxRange ?? MAX_RANGE))
+    return false;
+  if (!Number.isFinite(align) || align > 1 + ALIGN_SLACK || align < cone) return false;
+  return c.visible === true;
 }
 
 // A plain copy of a finite { x, y, z }, or null.
@@ -93,8 +101,11 @@ function plainSurface(target) {
   const local = point(target.local);
   if (!local) return null;
   const copy = { local };
-  if (target.part !== undefined) copy.part = target.part;
-  if (target.type !== undefined) copy.type = target.type;
+  for (const key of ["part", "type"]) {
+    if (target[key] === undefined) continue;
+    if (typeof target[key] !== "string") return null;
+    copy[key] = target[key];
+  }
   return copy;
 }
 

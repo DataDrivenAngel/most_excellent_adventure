@@ -11,6 +11,8 @@ const ring = (over) => ({ id: 0, align: 1, inputDir: 0, distance: 5, visible: tr
 test("a ring with an impossible distance or alignment is not aimed at", () => {
   assert.equal(inAim(ring({})), true);
   assert.equal(inAim(ring({ distance: 0 })), true);
+  // A real dead-centre aim can measure a rounding step above 1.
+  assert.equal(inAim(ring({ align: 1 + 1e-12 })), true);
   for (const distance of [-5, -0.001, Number.NaN, undefined, "5", null]) {
     assert.equal(inAim(ring({ distance })), false, `distance ${String(distance)}`);
   }
