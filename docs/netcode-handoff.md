@@ -122,8 +122,10 @@ William can build on.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
   body, broken parts detach in sorted part-ID order, and `install` clears
   `ship.debris` but keeps the counter, so an id never names two bodies within
-  one state's lifetime; a counter that is not a non-negative integer (missing
-  from a restored state) is reset to 0 there. At most 32 bodies live at once (the oldest is evicted), each lives
+  one state's lifetime. One rule repairs the counter, both where an id is
+  allocated and on refit: if `debrisNextId` is not a safe non-negative integer
+  (`Number.isSafeInteger`), it becomes one more than the largest id among the
+  bodies in `ship.debris`, or 0 when there are none. At most 32 bodies live at once (the oldest is evicted), each lives
   1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.

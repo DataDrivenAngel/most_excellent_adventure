@@ -16,7 +16,7 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockImpact } from "./contact.js";
-import { spawnDebris, stepDebris } from "./debris.js";
+import { repairDebrisId, spawnDebris, stepDebris } from "./debris.js";
 import { ceilingAt, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -617,10 +617,10 @@ export function install(state, parts, replace) {
   ship.parts = parts;
   ship.impact = null;
   // A refit clears the bodies but keeps the id counter, so an id never names
-  // two bodies within one state's lifetime. A missing or corrupt counter (a
-  // restored state) restarts at 0, so ids stay non-negative integers.
+  // two bodies within one state's lifetime; a corrupt counter is repaired by
+  // the same rule as at allocation.
   ship.debris = [];
-  if (!Number.isInteger(ship.debrisNextId) || ship.debrisNextId < 0) ship.debrisNextId = 0;
+  repairDebrisId(ship);
   ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
