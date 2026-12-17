@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cell, piece } from "../src/hull.js";
+import { cell, example, piece, placementError } from "../src/hull.js";
 import { liftCapacity, loadWeight, remainingLift } from "../src/lift.js";
 import { starter, stats } from "../src/parts.js";
 import { createState, DT, liftPods, step, toggleHelm } from "../src/sim.js";
@@ -145,6 +145,27 @@ test("overloaded means altitude strictly falls until the floor, for any controll
         if (before > FLOOR)
           assert.ok(s.ship.altitude < before, `fraction ${fraction} ${target}/${lift} tick ${i}`);
       }
+    }
+  }
+});
+
+test("a custom hull with an overloaded light lift pod loses altitude every second", () => {
+  // example() is a custom keel hull; one Light lift pod (8000 N) cannot carry it.
+  const parts = example();
+  const pod = piece("liftLight", 0, 2);
+  assert.equal(placementError(parts, pod), "");
+  parts[cell(0, 2)] = pod;
+  assert.ok(deficitStep(parts) > 0);
+  for (const [target, lift] of [
+    [12, 0],
+    [null, 1],
+    [null, 0],
+  ]) {
+    const s = helm(structuredClone(parts), target);
+    for (let second = 0; second < 5; second++) {
+      const before = s.ship.altitude;
+      for (let i = 0; i < 60; i++) sinkTick(s, lift);
+      assert.ok(s.ship.altitude < before, `${target}/${lift} second ${second}`);
     }
   }
 });
