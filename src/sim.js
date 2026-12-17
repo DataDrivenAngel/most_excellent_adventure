@@ -305,19 +305,22 @@ function hasMast(parts) {
   return parts.mast?.type === "mast" || moduleOf(parts, "sail") !== undefined;
 }
 
-// Detach any placed piece that has broken (health <= 0): it leaves the hull as a
-// free body that inherits the hull's velocity at its own location, drops out of
-// stats and collision (it is deleted from ship.parts), and becomes a debris body
-// (see debris.js). Broken pieces detach in sorted part-ID order so debris ids are
-// stable. The starter's fixed hull/mast/engine mounts have no grid position and
-// never detach here, so a ship with nothing broken is unchanged.
+// Detach any placed piece that has broken: it leaves the hull as a free body
+// that inherits the hull's velocity at its own location, drops out of stats and
+// collision (it is deleted from ship.parts), and becomes a debris body (see
+// debris.js). Any health that is not a positive number counts as broken, so
+// a corrupt (NaN) health cannot pin a part on. Broken pieces detach in sorted
+// part-ID order so debris ids are stable. The root part, id "hull", is the hull's
+// identity (custom() reads it every tick) and never detaches at any health. The
+// starter's fixed hull/mast/engine mounts have no grid position and never detach
+// here either, so a ship with nothing broken is unchanged.
 // shortcut: the debris is a point body, not a re-simulated rigid section, and
 // nothing rebuilds hull connectivity for the pieces it leaves behind.
 function detachBroken(state) {
   const { ship, player } = state;
   const broken = [];
   for (const [id, p] of Object.entries(ship.parts))
-    if (p.x !== undefined && p.health <= 0) broken.push(id);
+    if (id !== "hull" && p.x !== undefined && !(p.health > 0)) broken.push(id);
   for (const id of broken.sort()) {
     const p = ship.parts[id];
     const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));
