@@ -493,7 +493,9 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     target = Number.isFinite(target) ? Math.max(-12, Math.min(12, target)) : null;
   // Control-wheel steering: a lift command outside the deadband always flies the
   // ship by hand, exactly as with the hold off. With the hold off every command
-  // counts, so the deadband never changes plain manual flight.
+  // counts, so the deadband never changes plain manual flight. The manual term
+  // keeps the old operand order, not lift * rate, so its rounding and the
+  // golden traces stay bit-identical.
   const manual = target === null || Math.abs(lift) > HOLD_DEADBAND;
   let demand = manual
     ? lift * handling.climb * DT
