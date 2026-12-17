@@ -52,7 +52,7 @@ The boundaries were audited on `bbb80fc` and revalidated on `91203a2`, which inc
 | Ship pose and velocities | Simulation or physics adapter | Authoritative snapshot |
 | Drive, altitude demand and handling state | Flight model | Authoritative snapshot |
 | Installed parts and runtime health | Hull and parts domain | Authoritative configuration |
-| Impact part and normal speed | Contact adapter | Event and UI |
+| Impact part, normal speed, struck part type and health after the strike, expiry time | Contact adapter | Event and UI |
 | Player pose, velocity and traversal flags | Traversal | Authoritative player state |
 | Engine animation phase | Renderer-facing simulation value | Cosmetic |
 

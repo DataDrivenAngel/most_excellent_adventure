@@ -38,14 +38,14 @@ model existed.
   lift command with magnitude larger than 0.05 always flies the ship by hand,
   exactly as with the hold off. While the pilot does that, the hold target
   follows the ship, so on release the hold re-captures where the ship is.
-  Altitude never changes by more than the climb rate in one tick. `setAltitudeTarget` clamps a target to
-  the band and switches the hold off for a non-finite value; `fly` re-checks the
-  stored target each tick. `ship.altitudeManual` is true while a lift command
+  Altitude never changes by more than the climb rate in one tick.
+  `setAltitudeTarget` clamps a target to the band and switches the hold off for
+  a non-finite value; `fly` re-checks the stored target each tick. `ship.altitudeManual` is true while a lift command
   overrides the hold, and false while moored.
 - **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
   off.
-- **Breakaway.** A part driven to zero health detaches as a free body that
-  inherits the hull's velocity at its location. A rope anchored to it is
+- **Breakaway.** A placed part driven to zero health detaches as a free body
+  that inherits the hull's velocity at its location. A rope anchored to it is
   released, and a ladder climb on it ends that tick.
 - **Debris.** `debris.js` moves each free body once per tick with semi-implicit
   Euler: a constant gravity of 22 m/s² (the player's fast-fall gravity; the
@@ -131,10 +131,7 @@ registry that returns 401 for these packages; the public registry installs them
 cleanly.
 
 `npm run check` runs Biome (`biome check src test bench`) and then the tests
-(`node --test`). Both must pass. The suite stands at 165 tests at head
-`f9410f4`, up from 101 at `91203a2` as rounds 2 to 9 added the material, lift,
-sail, cargo, fin, energy, altitude-trim, mooring and breakaway models and their
-tests. The count grows with each feature; treat the live `node --test` summary
-as the current figure. Continuous integration runs the same `npm run check` on
+(`node --test`). Both must pass. The suite grows with each feature, so this page
+gives no count: run `node --test` and read the `tests` line of its summary. Continuous integration runs the same `npm run check` on
 every push and pull request (`.github/workflows/check.yml`) and also confirms the
 vendored Three.js files match the installed package.

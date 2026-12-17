@@ -34,7 +34,8 @@ browser side reads the simulation state and draws it.
   deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
   mooring to a dock (`moor`, `unmoor`), and passenger contact with the moving
   deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
-  altitude-trim autopilot, and sheds a broken part as free debris.
+  altitude hold, which manual lift overrides and the lift limit binds, and sheds
+  a broken placed part as free debris.
 - `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
   body and `stepDebris` moves every body one tick: gravity, a terminal speed,
   landing on island tops, a cap, a lifetime and a kill plane. Debris does not
@@ -68,10 +69,11 @@ browser side reads the simulation state and draws it.
   buoy, and `compareSailPlacements` to rank two sail placements in one wind.
 - `src/lift-readout.js` — the builder's remaining-lift summary (`liftStatus`),
   bridging `lift.js`, `hull.js` and `parts.js`.
-- `src/gauges.js` — HUD gauge and altitude-trim maths (`gaugeFill`,
-  `clampAltitude`, `formatAltitudeTarget`).
+- `src/gauges.js` — HUD gauge and hold-readout maths (`gaugeFill`, `formatHold`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
+- `src/impact-label.js` — the island-strike HUD text (`impactLabel`), read from
+  the plain fields of `ship.impact`, so it still works after the part breaks away.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
@@ -120,8 +122,9 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef`, `ship.altitudeTarget` and the mooring state
-directly, rather than passing them through the `step` input object. The
+`ship.sailTrim`, `ship.reef` and the mooring state directly, and set the altitude
+hold through `setAltitudeTarget` (clamped to the flight band; a non-finite value
+switches the hold off), rather than passing them through the `step` input object. The
 simulation never imports `game.js` or the renderer. Input always flows in as
 plain data, and state always flows out as plain data.
 

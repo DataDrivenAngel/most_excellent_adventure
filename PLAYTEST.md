@@ -145,7 +145,7 @@ engines idle.
 
 - Fly or sail the hull into a cliff above about 3 m/s. Look for: the struck part
   takes damage. Hull damage adds drag, mast damage slows steering, engine damage
-  cuts thrust. The contact guide names the part and its health.
+  cuts thrust. The contact guide names the part and its health after the strike.
 - **Per-part health:** open **B -> Build** and hover the grid. Look for: each
   placed part shows its own health percentage.
 - **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
@@ -153,9 +153,10 @@ engines idle.
 - **Breakaway:** keep ramming a placed part (not the fixed core) until its health
   reaches zero. Look for: the section detaches and falls away as a tumbling box
   that keeps the hull's speed, and a rope anchored to that part releases so you
-  fly free rather than staying tied to a vanished point. A piece that falls onto
-  an island lies flat on the ground and disappears about 20 s after it broke
-  off. A piece that falls past every island disappears once it is well below
+  fly free rather than staying tied to a vanished point. The contact guide reads
+  `lost` for that part, for example `Island contact · Deck lost`. A piece that
+  falls onto an island lies flat on the ground and disappears about 20 s after
+  it broke off. A piece that falls past every island disappears once it is well below
   the lowest island. Debris passes through the ship and the player and does no
   damage; that is intended.
 

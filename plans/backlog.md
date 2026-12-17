@@ -6,7 +6,7 @@
 
 **First target** — Milestone 1, the solo round trip, approved by the CEO. It turns the roadmap's longer-term goal into a single-player test under powered flight: fly to a dock, change the design, and feel the difference on the way home. Later milestones reuse its docks, trial record and trace. Hector has not yet confirmed the milestone order.
 
-Status reflects `hector/autonomous-development` at `0eb9349`. Netcode is William Angel's to build ([netcode handoff](../docs/netcode-handoff.md)), so the team's work here is single-player and keeping the sim compatible with his netcode.
+Status was checked against `hector/autonomous-development` at `0eb9349`. The moored-start, lift-module and target-altitude rows and the stream plan were rechecked at `156ab19`. Still pending, because their fixes are not merged: the dock-impact and helm-loss rows. Netcode is William Angel's to build ([netcode handoff](../docs/netcode-handoff.md)), so the team's work here is single-player and keeping the sim compatible with his netcode.
 
 ## Why docks come first
 
@@ -25,19 +25,19 @@ Status values: **Open**, **Math only** (pure module and tests, not applied in `s
 | Pri | Item | Roadmap | Status |
 | --- | --- | --- | --- |
 | P0 | Record a golden ship-motion trace before the physics stream changes `sim.js`. Replay it at 30 and 120 render frames per second. | Phase 0 | Done. `shipMotionTrace` in `src/trace.js` covers thrust, turning, banking, altitude and coasting. The game now starts with a steady wind, but the trace and the other headless tests start with zero wind, so they do not cover the default play state. A helm trace of the outbound trip is open. |
-| P0 | Keep the idle starter ship in place under the steady wind. | Roadmap rule: keep the starter craft playable in every commit | In review (`hector/moored-spawn`, Lead Engineer). Without it, the parked starter ship drifts 115 m in five minutes. The branch starts and resets moored at the home dock, and thrust or lift at the helm casts off, which is the only way to leave on touch. Product approved the behaviour. It still needs a conflict fix in `game.js` and one browser play check. |
+| P0 | Keep the idle starter ship in place under the steady wind. | Roadmap rule: keep the starter craft playable in every commit | Done (`aaf00b7`). Without it, the parked starter ship drifts 115 m in five minutes. The game starts and resets moored at the home dock (`moor` in `game.js`). While moored, `fly` holds the berth and ignores thrust and lift, so only G casts off (`test/mooring.test.js`, `test/altitude-override.test.js`). Touch players cannot cast off yet (next row). |
 | P1 | Moor at a dock on touch. | Phase 3 | Open. Mooring and casting off need the G key, so touch players cannot leave the home dock or moor at the destination dock, and cannot finish the round trip. |
 | P2 | Extract `fly` into `src/flight.js` without changing behavior. | [Boundaries](../docs/boundaries.md) | Optional readability refactor, not a gate (`b84dded`). `hector/sim-foundation` is parked. Gameplay physics may go straight into `sim.js`. |
 | P0 | Display a meter grid and two docks: a home dock near spawn and a destination dock on an existing island. | Phases 0 and 10 | Partly done. `docks` in `src/terrain.js` holds two berths: one at spawn and one off the far island at (30, 6). Each is a point and a 4 m radius only. Nothing marks either dock in the scene, so a player cannot find the destination. There is no meter grid and no dock collider. |
 | P0 | Add a low-speed mooring action near the dock. | Phase 3 | Done. G moors within 4 m of a dock below 2 m/s and casts off again. The ship snaps to a hard hold, with no mooring line. |
 | P0 | Return to build mode while moored. | Phase 3 | Done. The shipyard opens whenever the ship is moored. |
-| P0 | Add a lift module with a maximum upward force. | Phase 2 | Partly done. Lift pods are in the catalog, and `fly` makes an overloaded ship descend. Ships without pods keep the old unlimited hover. The builder places Lift and Light lift pods. Non-finite health and prototype keys now count as zero lift (`58049bc`). |
+| P0 | Add a lift module with a maximum upward force. | Phase 2 | Partly done. Lift pods are in the catalog, and the builder places Lift and Light lift pods. On a hull with pods, `fly` applies the lift limit after whichever controller proposed the altitude change (hold, manual or neutral), so an overloaded ship always loses altitude, faster with a bigger shortfall (`3f13b5d`, `test/lift-limit.test.js`). Ships without pods keep the old unlimited hover. Non-finite health and prototype keys count as zero lift (`58049bc`). |
 | P0 | Display remaining lift capacity in the builder. | Phase 2 | Done. The builder shows capacity against loaded weight and marks an overload (`src/lift-readout.js`). |
 | P0 | Launch a custom hull and enforce its lift limit. | Phase 2 | Done. The builder warns about an overload and an overloaded ship sinks in flight. Apply stays allowed, so a player can feel the overload. |
 | P0 | Add a cargo crate whose contents contribute mass. | Phase 5 | Done. The builder places a crate with set quantities of ore, timber and water, and the contents add to ship mass. Blueprints do not save crate contents. That is intended: cargo is load, and the hull plan keeps load out of the design file. |
 | P1 | Record time and docking speed for each trial. | Phase 4, used here for powered trials | Done (`3d4ff2d`, `test/trial-timing.test.js`). The sim tracks `trialTime`, `dockingSpeed` and `trialRunning`: the clock starts on leaving a dock and stops with the arrival speed on berth. |
 | P1 | Show heading and vertical speed. | Phase 3 | Done (`8de7123`). The helm readout shows compass heading and climb rate, with speed, trim, reef, leeway and speed made good. The builder can also take the helm directly. |
-| P1 | Adjust target altitude within available lift. | Phase 3 | Open |
+| P1 | Adjust target altitude within available lift. | Phase 3 | Done (`3f13b5d`, `b72390f`). `-` and `=` move the hold 5 m within the -12 m to 12 m band through `setAltitudeTarget`, `0` switches it off, and Space or Q fly by hand until released. The lift limit binds the hold (`test/altitude-setter.test.js`, `test/altitude-override.test.js`, `test/lift-limit.test.js`). |
 | P1 | Attribute a dock impact to the struck part. | Phase 5 | Done (`5e8cebd`, `test/dock-impact.test.js`). `contact.js` attributes a dock impact to the nearest struck part, like an island strike (a sphere at the dock point, not the pier mesh). |
 | P1 | Verify that spreading ballast increases rotational inertia. | Phase 2 | Done (`test/inertia.test.js`) |
 | P2 | Compare wood and metal panels by mass and durability. | Phase 5 | Partly done. Material is applied to mass and impact damage (`massOf` and `materialOf` in `parts.js`). The builder has a Wood or Metal picker, shows each part's mass and shades metal parts. It does not show durability or compare the two side by side. |
@@ -124,6 +124,6 @@ At most four code streams run at once. Since `b84dded`, [boundaries](../docs/bou
 
 | Milestone | Streams |
 | --- | --- |
-| 1 | The moored start (`hector/moored-spawn`). Docks: visible dock markers and the meter grid, reading `docks` from `terrain.js`, then dock colliders. Touch mooring. A helm trace of the outbound trip, run with the steady wind. |
-| 2 | Apparent-wind display and fin tuning. A trial record of time and docking speed. |
+| 1 | Docks: visible dock markers and the meter grid, reading `docks` from `terrain.js`, then dock colliders. Touch mooring. A helm trace of the outbound trip, run with the steady wind. |
+| 2 | Apparent-wind display and fin tuning. |
 | 3 | William's netcode. The team supports it with sim fixes and runs the two-browser play test. |
