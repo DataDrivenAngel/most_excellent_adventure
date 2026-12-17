@@ -44,10 +44,11 @@ William can build on.
   command (does not throw). This closed a live exploit (crafted command → ship at
   hundreds of m/s, or `NaN` bricking position). **But many state changes happen
   outside this boundary** and have their own, uneven validation: `toggleHelm`,
-  `moor`/`unmoor` (speed/distance checked), sail trim and reef (clamped where the
-  force model reads them, in `sailControls`), altitude-hold trim, dock repair,
-  and `install`. A netcode command layer must validate all of these, not only the
-  movement/helm fields.
+  `moor`/`unmoor` (speed/distance checked), sail trim and reef (`sailControls`
+  clamps finite values to range and **fails closed** — furls the sail to zero
+  force — if either is non-finite, so an invalid trim cannot produce a full-sail
+  force), altitude-hold trim, dock repair, and `install`. A netcode command layer
+  must validate all of these, not only the movement/helm fields.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
