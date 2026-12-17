@@ -99,7 +99,9 @@ be read as having pre-committed their design.
 - **No wire format / snapshot codec.** The live aggregate from `createState()`
   is an in-memory offline fixture, not a network format: it holds Three.js
   `Vector3` instances (ship and player pose and velocity, `ship.wind`), and a
-  ladder climb holds a reference to a live part object. `ship.debris` is plain
+  ladder climb holds a reference to a live part object. `player.climb` is
+  always present: `null` when not climbing. A climb ends on the tick its
+  ladder detaches, so it never refers to a part that has left the ship. `ship.debris` is plain
   data and needs no conversion. There is no plain-data `snapshot()`/`restore()`
   pair. Earlier notes that one was merged were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is

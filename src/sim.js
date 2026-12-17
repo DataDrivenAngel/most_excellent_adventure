@@ -129,6 +129,7 @@ export function createState() {
       onIsland: false,
       airJump: true,
       rope: null,
+      climb: null, // ladder or ledge climb in progress, see climbLadder and grabLedge
     },
   };
 }
@@ -330,6 +331,9 @@ function detachBroken(state) {
     // tethered to a vanished point. Their current (finite) velocity is kept, so
     // they simply fly free from where they were. shortcut: no snap impulse.
     if (player.rope?.index?.part === id) player.rope = null;
+    // A ladder climb holds the ladder record itself; end it the same way, so the
+    // player does not keep climbing a ladder that has left the ship.
+    if (player.climb?.p === p) player.climb = null;
   }
 }
 
