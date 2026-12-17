@@ -94,11 +94,12 @@ export function moor(state) {
 
 function strike(state, hit) {
   damage(state.ship.parts, hit);
-  showImpact(state, hit);
+  showImpact(state, hit, null);
 }
 
-function showImpact(state, hit) {
-  state.ship.impact = { part: hit.part, speed: hit.speed, until: state.time + IMPACT_SHOW };
+// `dock` is the struck dock's index, null for an island.
+function showImpact(state, hit, dock) {
+  state.ship.impact = { part: hit.part, speed: hit.speed, dock, until: state.time + IMPACT_SHOW };
 }
 
 // Health a strike at `speed` takes from an undamaged copy of `part`, by
@@ -138,7 +139,7 @@ function dockStrike(state) {
     const extra = lossAt(part, hit.speed) - lossAt(part, episode.struck);
     part.health = Math.max(0, part.health - extra);
     episode.struck = hit.speed;
-    showImpact(state, hit);
+    showImpact(state, hit, hit.dock);
     return;
   }
   if (!episode) return;
