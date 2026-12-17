@@ -399,7 +399,8 @@ export function setAltitudeTarget(state, value) {
     ship.altitudeManual = false;
     return;
   }
-  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value));
+  // + 0 turns -0 into 0, so the stored target survives a JSON round trip.
+  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value)) + 0;
 }
 
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
@@ -510,7 +511,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   // A corrupt target switches the hold off; a finite one is held in the band.
   if (target !== null)
     target = Number.isFinite(target)
-      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target))
+      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target)) + 0
       : null;
   // Control-wheel steering: a lift command outside the deadband always flies the
   // ship by hand, exactly as with the hold off. With the hold off every command
