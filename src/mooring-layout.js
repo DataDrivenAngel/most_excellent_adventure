@@ -10,6 +10,10 @@ import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 // How far (m) inside the island's rim a post stands, so its foot is on the top
 // surface and not on the cliff lip.
 const POST_INSET = 1;
+// The nearest rim point is often a rim vertex, which sits on the seam between
+// two ground wedges where groundAt's ray can miss both. Keep the post at least
+// this fraction of a rim segment away from either end.
+const SEAM_MARGIN = 0.25;
 // Post height (m) above the ground; the line ties off at the top.
 export const POST_HEIGHT = 2.2;
 // Ship-local tie points on the starter hull, which has no placed parts: bow,
@@ -27,8 +31,9 @@ export const STARTER_CLEATS = [
 
 const finite = (...values) => values.every(Number.isFinite);
 
-// The point of the dock island's rim nearest the dock, pulled POST_INSET toward
-// the island centre, on the ground there. Works for any dock with an island.
+// The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
+// segment ends), pulled POST_INSET toward the island centre, on the ground
+// there. Works for any dock with an island.
 export function dockPost(index) {
   if (!Number.isInteger(index) || index < 0 || index >= docks.length) return null;
   const dock = docks[index];
@@ -54,7 +59,8 @@ export function dockPost(index) {
 function closestOnSegment(px, pz, ax, az, bx, bz) {
   const dx = bx - ax;
   const dz = bz - az;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+  const along = ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz);
+  const t = Math.max(SEAM_MARGIN, Math.min(1 - SEAM_MARGIN, along));
   return { x: ax + t * dx, z: az + t * dz };
 }
 
