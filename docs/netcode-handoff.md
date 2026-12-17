@@ -80,8 +80,8 @@ William can build on.
   and 12 m) becomes the band edge.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
-  the ship has a helm to command (a custom hull with its helm tile gone does
-  not) and the sanitized `thrust` or `lift` command is larger than 0.05 in
+  the ship has a helm to command (a custom hull whose helm part is missing,
+  or has a `health` that is not a positive number, does not) and the sanitized `thrust` or `lift` command is larger than 0.05 in
   magnitude (the altitude hold's deadband), `step` calls `unmoor` before that
   tick's trial clock and flight. Steering alone does not cast off. The G key
   still calls `unmoor` out of band and always casts off.
