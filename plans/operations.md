@@ -63,22 +63,29 @@ run on `main` and re-run it.
 `walk`, `fly`) and prints mean, p50, p95, p99 and max milliseconds per tick as JSON.
 Options: `--ticks N`, `--warmup N`, `--out FILE`.
 
-`bench/baseline-win32-x64-node24.json` is the baseline recorded on tip `267f6f6` (Ryzen 5 PRO 230, Node 24.16). Compare only against reports from the same machine and Node version.
+`bench/baseline-win32-x64-node24.json` is one representative run recorded on dev tip `e92a022`
+(Ryzen 5 PRO 230, Node 24.16, 189 tests). Compare only against reports from the same machine and
+Node version. It is the run whose idle mean was closest to the median of the 12 below, so it
+carries the same noise as any single run. Use the table, not the file, as the reference.
 
-Run-to-run noise (12 runs of 20,000 ticks on tip `267f6f6`, same machine, mean ms per tick):
+Run-to-run spread (12 runs of 20,000 ticks, same machine, mean ms per tick):
 
 | Scenario | min | median | max | coefficient of variation |
 |---|---|---|---|---|
-| idle | 0.0077 | 0.0086 | 0.0182 | 32% |
-| walk | 0.0080 | 0.0088 | 0.0177 | 28% |
-| fly | 0.0043 | 0.0048 | 0.0142 | 47% |
+| idle | 0.0103 | 0.0135 | 0.0537 | 68% |
+| walk | 0.0110 | 0.0125 | 0.0310 | 38% |
+| fly | 0.0069 | 0.0090 | 0.0192 | 41% |
 
-A single run can be 2x the median, so one run cannot show a regression. The apparent 40% slowdown
-between `88895b0` and `267f6f6` was noise: the minimums match. Use the median of at least 10 runs
-and the minimum as the reference, and call a change real only when the median moves by more than
-the spread above (roughly 2x). The `fly` scenario is the fastest because piloting returns early.
-The sim uses under 0.1% of a 60 Hz frame (16.67 ms) in every scenario. The saved JSON file is one
-representative run and carries the same noise. The p99 column ranges 0.008 to 0.094 ms across runs.
+The p99 per tick ranged 0.016 to 0.063 ms across runs. The same measurement on `267f6f6` (earlier
+physics, 67 tests) gave medians of 0.0086, 0.0088 and 0.0048 ms and minimums of 0.0077, 0.0080 and
+0.0043 ms. Medians rose 1.4x to 1.9x and minimums rose 34% to 60%. The minimums are the steadier
+number, and they rose in all three scenarios, so a small real increase from the added physics is
+likely. It is still tiny: the busiest scenario uses about 0.08% of a 60 Hz frame (16.67 ms).
+
+A single run can be 2x the median or more (the idle maximum above is 4x), so one run cannot show a
+regression. Use the median of at least 10 runs and the minimum as the reference, and call a change
+real only when both move by more than the spread above. The `fly` scenario is the fastest because
+piloting returns early.
 The benchmark measures the headless sim only. Rendering cost
 (draw calls, frame time in a browser) is not measured yet and needs a browser-based harness.
 
