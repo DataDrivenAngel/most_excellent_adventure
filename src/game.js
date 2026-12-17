@@ -607,6 +607,8 @@ function render() {
   const grappleLabel = { switch: "Switch", release: "Release" }[next] ?? "Grapple";
   $("action").textContent = grappleLabel;
   touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck", grappleLabel);
+  // Unlocked, a left click takes mouse look instead of reeling.
+  $("reelKey").textContent = document.pointerLockElement === canvas ? "Left click / Q" : "Q";
   $("status").textContent = p.climb
     ? "Climbing"
     : p.rope

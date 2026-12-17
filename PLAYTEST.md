@@ -25,7 +25,7 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | Shift | Sprint on a deck or an island (hold) | — |
 | Space | Jump, air jump, or let go of the rope | Climb |
 | Right click / F | Grapple, switch to a new target, or let go | — |
-| Left click | Reel in while on a rope (hold) | — |
+| Left click | With free mouse look on: reel in while on a rope (hold) | — |
 | Q / E | Reel in / pay out the rope | Descend (Q) |
 | E | Take the helm (on deck, untethered) | Leave the helm |
 | C | Climb a ladder or pull up a deck ledge | — |
@@ -41,7 +41,10 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | Escape | Pause / release the cursor | Pause |
 
 Mouse: drag to orbit. Left click the scene for free mouse look. Right click
-grapples with or without free mouse look; left click reels in while on a rope.
+grapples with or without free mouse look. With free mouse look on, left click
+reels in while on a rope; without it, a left click turns free mouse look on.
+Clicking a ring marker with the mouse acts like clicking the scene behind it;
+only a touch tap grapples the marker's ring.
 On a touchscreen, use the left stick to move and the buttons on the right.
 
 The grapple works as a toggle: a press grapples and the next press lets go. A
@@ -69,9 +72,15 @@ on screen yet.
   you swing from it.
 - A grapple ring is picked only while the reticle is on it (within 8 degrees).
   Look for: aiming beside a ring grapples the surface you aim at, not the ring.
-- **Hold left click** (or **Q**) to reel in, **E** pays out. Steer across the
-  rope with **W A S D**. Look for: steering adds a gentle swing, not a launch;
-  a long pump settles instead of growing without end.
+- With free mouse look on, **hold left click** (or **Q**) to reel in; **E**
+  pays out. Look for: the footer shows **Left click / Q** only while free mouse
+  look is on.
+- Steer across the rope with **W A S D**, on an island anchor and on a ring of
+  a coasting ship. Look for: steering adds a gentle swing, not a launch; a long
+  pump settles instead of growing without end; forward and aft feel the same
+  on a moving ship.
+- Touch: on a rope, aim at a new target. Look for: the grapple button reads
+  **Switch**, and **Release** when aimed at nothing.
 - While on a rope, aim at a different target and right click. Look for: the
   rope moves straight to the new target with no release in between. The footer
   says **Switch**. Right click while aiming at nothing (or the same anchor) lets
