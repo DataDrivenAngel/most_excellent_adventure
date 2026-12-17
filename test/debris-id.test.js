@@ -34,3 +34,23 @@ test("the debris id counter survives a JSON round trip after a refit", () => {
   assert.equal(restored.debrisNextId, s.ship.debrisNextId);
   assert.ok(restored.debrisNextId > 0);
 });
+
+test("a refit repairs a missing or corrupt id counter, so ids stay integers", () => {
+  for (const bad of [undefined, Number.NaN, -1, 1.5, "3"]) {
+    const s = createState();
+    if (bad === undefined) delete s.ship.debrisNextId;
+    else s.ship.debrisNextId = bad;
+    install(s, example(false), true);
+    const first = breakTile(s, cell(0, 1));
+    const second = breakTile(s, cell(0, -1));
+    assert.ok(Number.isInteger(first) && first >= 0, `${String(bad)}: first id ${first}`);
+    assert.ok(Number.isInteger(second) && second > first, `${String(bad)}: second id ${second}`);
+  }
+});
+
+test("a refit keeps a valid id counter", () => {
+  const s = createState();
+  s.ship.debrisNextId = 7;
+  install(s, example(false), true);
+  assert.equal(s.ship.debrisNextId, 7);
+});
