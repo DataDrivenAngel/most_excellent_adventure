@@ -24,6 +24,10 @@ const bow = new Vector3(1, 0, 0);
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
+// Steering acceleration (m/s^2) on a rope, across the line. Like free air it
+// fades to nothing once the player moves 10 m/s the way they steer, so pumping
+// builds a swing without building speed without bound.
+export const TETHER_STEER = 6;
 const HEAD = 1.95;
 // Effective sail area in m^2 for the aero force model.
 const SAIL_AREA = 12;
@@ -697,7 +701,8 @@ export function step(state, input = {}) {
       // Pump across the tether, without pushing outward against a taut line.
       const radial = p.pos.clone().addScaledVector(up, chest).sub(anchor(ship, p.rope.index));
       if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
-      p.vel.addScaledVector(move, DT * 14);
+      const along = p.vel.dot(move);
+      p.vel.addScaledVector(move, DT * Math.min(TETHER_STEER, Math.max(0, 10 - along) * 3));
     } else {
       // Limit steering acceleration without removing inherited swing or ship speed.
       const along = p.vel.dot(move);
