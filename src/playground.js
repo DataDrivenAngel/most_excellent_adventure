@@ -5,11 +5,17 @@
 
 import * as T from "../vendor/three.module.min.js";
 import { grappleTargetScores, groundInfo } from "./diagnostics.js";
+import { isTargetValid } from "./grapple-candidates.js";
 import { anchor, attach, createState, DT, hooks, step } from "./sim.js";
 import { islands } from "./terrain.js";
 import { replay, sampleTrace } from "./trace.js";
 
 const up = new T.Vector3(0, 1, 0);
+// Anchor marker colours: the ring F fires at, a ring that could be picked, and
+// a ring that is out of view, out of sight or out of reach.
+const TARGET_COLOR = 0x2fd16b;
+const ELIGIBLE_COLOR = 0xff5a3c;
+const BLOCKED_COLOR = 0x8a8f99;
 
 // Fan-triangulate the island faces (triangles and quads) into one mesh.
 function meshFromFaces(islandList, pick, color, opacity = 1) {
@@ -101,24 +107,16 @@ export function start(canvas, overlay) {
   const keys = new Set();
   let jump = false;
   let drag = null;
+  // The ring F fires at, kept like game.js keeps its selection: the frame's pick
+  // replaces it, and it is dropped once it goes out of reach or sight.
+  let held = null;
   function toggleRope() {
     const p = state.player;
     if (p.rope) {
       p.rope = null;
       return;
     }
-    // Pick the anchor best aligned with where the camera looks.
-    const dir = camera.getWorldDirection(new T.Vector3());
-    let best = -Infinity;
-    let index = 0;
-    for (let i = 0; i < hooks.length; i++) {
-      const dot = anchor(state.ship, i).sub(camera.position).normalize().dot(dir);
-      if (dot > best) {
-        best = dot;
-        index = i;
-      }
-    }
-    attach(state, index);
+    if (isTargetValid(state, held)) attach(state, held);
   }
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -169,12 +167,16 @@ export function start(canvas, overlay) {
     replayResult = `replay Δ30=${d30.toExponential(1)} Δ120=${d120.toExponential(1)}`;
   }
 
-  function update() {
+  // Movement input in world space, the same stick-to-world mapping as the game.
+  function worldInput() {
     const x = T.MathUtils.clamp((keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0), -1, 1);
     const z = T.MathUtils.clamp((keys.has("KeyS") ? 1 : 0) - (keys.has("KeyW") ? 1 : 0), -1, 1);
+    return { x: x * Math.cos(yaw) + z * Math.sin(yaw), z: z * Math.cos(yaw) - x * Math.sin(yaw) };
+  }
+
+  function update() {
     step(state, {
-      x: x * Math.cos(yaw) + z * Math.sin(yaw),
-      z: z * Math.cos(yaw) - x * Math.sin(yaw),
+      ...worldInput(),
       jump,
       reel: (keys.has("KeyE") ? 1 : 0) - (keys.has("KeyQ") ? 1 : 0),
     });
@@ -183,10 +185,24 @@ export function start(canvas, overlay) {
 
   const num = (n) => n.toFixed(2);
   const vec = (v) => `${num(v.x)}, ${num(v.y)}, ${num(v.z)}`;
+  const term = (n) => `${n < 0 ? "" : "+"}${num(n)}`;
+  const yes = (b) => (b ? "yes" : "no ");
+  // One candidate per line: total, weighted terms, the gates, and the pick.
+  function scoreLine(e) {
+    const mark = e.picked ? "  <- pick" : e.id === held ? "  <- held" : "";
+    return (
+      `  ${e.label}  ${num(e.score)} = align ${term(e.terms.align)} input ${term(e.terms.input)}` +
+      ` dist ${term(e.terms.distance)} (${num(e.distance)} m) sticky ${term(e.sticky)}` +
+      `  view ${yes(e.inView)} sight ${yes(e.inSight)} ok ${yes(e.eligible)}${mark}`
+    );
+  }
   function drawOverlay(renderDt, simSteps) {
     const p = state.player;
     const ground = groundInfo(p.pos.x, p.pos.z);
-    const scores = grappleTargetScores(state, camera);
+    if (held !== null && !isTargetValid(state, held)) held = null;
+    const scores = grappleTargetScores(state, camera, { input: worldInput(), held });
+    const pick = scores.find((e) => e.picked);
+    if (pick) held = pick.id;
     contactDot.visible = !!ground;
     normalLine.visible = !!ground;
     if (ground) {
@@ -196,9 +212,16 @@ export function start(canvas, overlay) {
         ground.point.clone().addScaledVector(ground.normal, 1.5),
       ]);
     }
-    const anchors = hooks.map((_, i) => anchor(state.ship, i));
     anchorMarkers.forEach((m, i) => {
-      m.position.copy(anchors[i]);
+      const entry = scores.find((e) => e.id === i);
+      m.visible = !!entry;
+      if (!entry) return;
+      m.position.copy(entry.anchor);
+      const target = entry.id === held;
+      m.material.color.setHex(
+        target ? TARGET_COLOR : entry.eligible ? ELIGIBLE_COLOR : BLOCKED_COLOR,
+      );
+      m.scale.setScalar(target ? 1.6 : 1);
     });
     rope.visible = !!p.rope;
     if (p.rope) {
@@ -216,10 +239,9 @@ export function start(canvas, overlay) {
       `grounded   ${p.grounded}   onIsland ${p.onIsland}   airJump ${p.airJump}`,
       `surface n  ${ground ? vec(ground.normal) : "—"}`,
       `contact    ${ground ? vec(ground.point) : "—"}`,
-      `anchor 0   ${vec(anchors[0])}`,
-      `anchor 1   ${vec(anchors[1])}`,
       `rope       ${p.rope ? `len ${num(p.rope.length)} m  tension(pull) ${num(p.rope.pull)}` : "—"}`,
-      `grapple scores  ${scores.length ? scores.map((s) => num(s.score)).join(", ") : "(hook empty)"}`,
+      `grapple    F -> ${held === null ? "nothing" : `ring ${held}`}`,
+      ...scores.map(scoreLine),
       "",
       `sim time   ${num(state.time)} s   sim steps/frame ${simSteps}`,
       `frame      ${(renderDt * 1000).toFixed(1)} ms   ~${Math.round(1 / renderDt)} fps`,
@@ -246,6 +268,7 @@ export function start(canvas, overlay) {
     const back = new T.Vector3(0, 0, 1).applyEuler(camera.rotation);
     camera.position.copy(eye).addScaledVector(back, 7);
     body.position.copy(p.pos).addScaledVector(up, 0.9);
+    camera.updateMatrixWorld();
     drawOverlay(renderDt, simSteps);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

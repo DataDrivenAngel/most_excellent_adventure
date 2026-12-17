@@ -21,13 +21,24 @@ export const WEIGHTS = { align: 1, input: 0.25, distance: 0.35 };
 // clearly better aim still wins.
 export const STICKY = 0.05;
 
+// The weighted terms a candidate's score adds up, before the visibility and
+// range gate. The playground shows them as the score breakdown.
+export function scoreTerms(c, weights = WEIGHTS, maxRange = MAX_RANGE) {
+  const align = (c.align + 1) / 2; // [-1,1] -> [0,1]
+  const input = Math.max(0, c.inputDir); // only a matching push helps
+  const near = 1 - c.distance / maxRange; // [0,1] in reach, nearer is higher
+  return {
+    align: weights.align * align,
+    input: weights.input * input,
+    distance: weights.distance * near,
+  };
+}
+
 // A single candidate's score, or -Infinity when it cannot be chosen at all.
 export function scoreCandidate(c, weights = WEIGHTS, maxRange = MAX_RANGE) {
   if (!c.visible || !(c.distance <= maxRange)) return Number.NEGATIVE_INFINITY;
-  const align = (c.align + 1) / 2; // [-1,1] -> [0,1]
-  const input = Math.max(0, c.inputDir); // only a matching push helps
-  const near = 1 - c.distance / maxRange; // [0,1], nearer is higher
-  return weights.align * align + weights.input * input + weights.distance * near;
+  const terms = scoreTerms(c, weights, maxRange);
+  return terms.align + terms.input + terms.distance;
 }
 
 // Choose one candidate id, or null when none is in reach and visible.
