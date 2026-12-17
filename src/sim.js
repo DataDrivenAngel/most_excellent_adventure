@@ -5,19 +5,22 @@ import {
   custom,
   deckHeight,
   directions,
+  footings,
   incline,
   inSupport,
   moduleOf,
+  pieces,
   supported,
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
 import { damage, starter, stats } from "./parts.js";
+import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide, dockImpact } from "./contact.js";
+import { collide, dockContact } from "./contact.js";
 import { repairDebrisId, spawnDebris, stepDebris } from "./debris.js";
-import { ceilingAt, docks, groundAt, nearestDock } from "./terrain.js";
+import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
@@ -35,6 +38,15 @@ const SAIL_LEEWAY = 0.35;
 // (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
 const MOOR_MAX_SPEED = 2;
 const MOOR_MAX_RISE = 4;
+// Closing speed (m/s) above which a contact counts as an impact and shows on
+// the HUD; parts.damage only removes health above 3 m/s.
+const IMPACT_SPEED = 1;
+// Seconds an impact stays on ship.impact for the HUD.
+const IMPACT_SHOW = 1.5;
+// Ticks the hull must stay clear of a dock, outside its berth, before touching
+// it again counts as a new impact. Hysteresis, so jitter at the sensor edge
+// cannot repeat the damage.
+const DOCK_REARM_TICKS = 30;
 // How far above the feet (m) a deck ledge may be and still be grabbed.
 const LEDGE_REACH = 1.7;
 // Rudder authority rises with apparent airflow and saturates at RUDDER_FULL
@@ -93,20 +105,20 @@ function berthCheck(ship) {
   };
 }
 
+// True when the ship's origin is inside a dock's berth: within its radius
+// horizontally and close enough in altitude.
+function inBerth(ship, dock) {
+  const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
+  return reach <= dock.r && Math.abs(ship.pos.y - dock.y) <= MOOR_MAX_RISE;
+}
+
 // Try to moor to the nearest dock, deciding through the mooring check; then the
-// ship holds that berth until unmoored. Returns whether it moored.
+// ship holds that berth until unmoored. A refused attempt changes nothing: dock
+// damage comes from contact (see dockStrike), never from pressing the key.
+// Returns whether it moored.
 export function moor(state) {
   const { ship } = state;
   const check = berthCheck(ship);
-  const dock = check.dock === null ? null : docks[check.dock];
-  if (check.reason === "fast") {
-    // Came in too hot to berth: a dock impact (roadmap sec 5). Attribute the
-    // damage to the part nearest the dock, like an island strike, then refuse
-    // the moor so the pilot must slow down and try again.
-    const hit = dockImpact(ship, dock);
-    if (hit && hit.speed > 1) damage(ship.parts, hit);
-    return false;
-  }
   if (!check.ok) return false;
   // Trial timing (roadmap sec 4): record the speed this trial arrived at and
   // stop the clock as the ship berths.
@@ -118,7 +130,77 @@ export function moor(state) {
   ship.castOffArmed = false;
   ship.vel.setScalar(0);
   ship.turn = 0;
+  // A berthed ship counts as touching its dock, so casting off and brushing
+  // the dock on the way out is not a fresh strike.
+  ship.dockContact = { dock: check.dock, clear: 0, struck: 0, berthed: true };
   return true;
+}
+
+function strike(state, hit) {
+  damage(state.ship.parts, hit);
+  showImpact(state, hit, null);
+}
+
+// `dock` is the struck dock's index, null for an island.
+function showImpact(state, hit, dock) {
+  const { ship } = state;
+  // Plain copies of the struck part's type and post-strike health, because the
+  // part may break and detach below while `part` (its id) still names it.
+  const { type, health } = ship.parts[hit.part];
+  ship.impact = {
+    part: hit.part,
+    speed: hit.speed,
+    type,
+    health,
+    dock,
+    until: state.time + IMPACT_SHOW,
+  };
+}
+
+// Health a strike at `speed` takes from an undamaged copy of `part`, by
+// parts.damage.
+function lossAt(part, speed) {
+  const probe = { part: { ...part, health: 100 } };
+  damage(probe, { part: "part", speed });
+  return 100 - probe.part.health;
+}
+
+// Dock contact, one strike per contact episode, sized by the episode's peak.
+// The dock is a contact sensor, not a solid: nothing pushes the hull out,
+// because a ship must be able to sit in its berth. Each tick the touching
+// sphere driven hardest into the dock is the hit. The first hit faster than
+// IMPACT_SPEED strikes that part; a later tick of the same episode that drives
+// a part in harder raises the strike to that speed, and the part loses only
+// the extra health the higher speed implies. So a graze that opens the episode
+// cannot hide the ram that follows, and jitter cannot add damage beyond what
+// the peak implies. `struck` is the closing speed struck so far (0 for none).
+// A moored ship takes nothing, and an episode opened by mooring (berthed)
+// never strikes. The episode (ship.dockContact) lasts while the hull touches
+// the dock or sits in its berth, and ends after DOCK_REARM_TICKS ticks clear
+// of both.
+function dockStrike(state) {
+  const { ship } = state;
+  const hit = dockContact(ship);
+  let episode = ship.dockContact;
+  if (hit) {
+    if (episode?.dock !== hit.dock) {
+      episode = { dock: hit.dock, clear: 0, struck: 0, berthed: false };
+      ship.dockContact = episode;
+    }
+    episode.clear = 0;
+    if (ship.moored || episode.berthed) return;
+    if (hit.speed <= IMPACT_SPEED || hit.speed <= episode.struck) return;
+    const part = ship.parts[hit.part];
+    const extra = lossAt(part, hit.speed) - lossAt(part, episode.struck);
+    part.health = Math.max(0, part.health - extra);
+    episode.struck = hit.speed;
+    showImpact(state, hit, hit.dock);
+    return;
+  }
+  if (!episode) return;
+  const dock = docks[episode.dock];
+  if (dock && inBerth(ship, dock)) episode.clear = 0;
+  else if (++episode.clear >= DOCK_REARM_TICKS) ship.dockContact = null;
 }
 
 // Release a moored ship so it answers wind, lift and the pilot again. Leaving a
@@ -148,6 +230,8 @@ export function createState() {
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
+      // { dock, clear, struck, berthed } while touching or berthed at docks[dock], see dockStrike
+      dockContact: null,
       debris: [], // plain free bodies shed from broken sections, see debris.js
       debrisNextId: 0, // id the next debris body takes
       power: 0, // current charge; maxPower 0 means no store fitted (engines unlimited)
@@ -183,17 +267,52 @@ function deckWorld(ship, point) {
   return point.clone().applyAxisAngle(bow, ship.bank).applyAxisAngle(up, ship.yaw).add(ship.pos);
 }
 
+// The world point of a grapple target, or null for a ring when a custom hull
+// has no sail module to hang it from. Pass targets through grappleTarget first.
 export function anchor(ship, index = 0) {
-  if (index.fixed) return index.fixed.clone();
+  if (index.fixed) return new Vector3(index.fixed.x, index.fixed.y, index.fixed.z);
   if (index.local) {
     const part = ship.parts[index.part];
-    return deckWorld(ship, part?.x !== undefined ? index.local.clone().add(part) : index.local);
+    const local = new Vector3(index.local.x, index.local.y, index.local.z);
+    return deckWorld(ship, part?.x !== undefined ? local.add(part) : local);
   }
   if (custom(ship.parts)) {
     const mast = moduleOf(ship.parts, "sail");
+    if (!mast) return null;
     return deckWorld(ship, new Vector3(0, 3.6, index === 0 ? 1.9 : -1.9).add(mast));
   }
   return deckWorld(ship, hooks[index]);
+}
+
+// A copy of a point as plain { x, y, z }, or null unless all three are finite.
+function finitePoint(v) {
+  if (!v || typeof v !== "object") return null;
+  const { x, y, z } = v;
+  return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? { x, y, z } : null;
+}
+
+// The sim's grapple boundary. Returns the target as fresh plain data, or null
+// when it names nothing that exists on this ship right now. A target is a ring
+// index, { fixed } (a world point) or { local, part } (a point in the part's
+// frame; with no part, in the frame of the fixed starter hull, the only hull
+// with part-less geometry). Deterministic and camera-free, so a server can
+// resolve a client's request with it. Reach is checked by attach.
+export function grappleTarget(ship, target) {
+  if (Number.isInteger(target)) {
+    const mounted = !custom(ship.parts) || moduleOf(ship.parts, "sail") !== undefined;
+    // + 0 turns -0 into 0, which is what a JSON round trip stores.
+    return target >= 0 && target < hooks.length && mounted ? target + 0 : null;
+  }
+  if (!target || typeof target !== "object") return null;
+  if (Object.hasOwn(target, "fixed")) {
+    const fixed = finitePoint(target.fixed);
+    return fixed && { fixed };
+  }
+  const local = finitePoint(target.local);
+  if (!local) return null;
+  if (target.part === undefined) return custom(ship.parts) ? null : { local };
+  if (typeof target.part !== "string" || !Object.hasOwn(ship.parts, target.part)) return null;
+  return { local, part: target.part };
 }
 
 function velocityAt(ship, point) {
@@ -313,14 +432,15 @@ export function toggleHelm(state) {
 }
 
 export function attach(state, index = 0) {
-  if (state.player.climb || state.piloting || (!hooks[index] && !index.fixed && !index.local))
-    return;
+  if (state.player.climb || state.piloting) return;
   const { ship, player } = state;
-  const offset = player.pos.clone().sub(anchor(ship, index));
+  const target = grappleTarget(ship, index);
+  if (target === null) return;
+  const offset = player.pos.clone().sub(anchor(ship, target));
   offset.y += chest;
   const length = offset.length();
-  if (length > 24) return;
-  player.rope = { index, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
+  if (!(length <= MAX_RANGE)) return;
+  player.rope = { index: target, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
   if (player.grounded) {
     if (player.onIsland) player.vel.setScalar(0);
     else player.vel.copy(velocityAt(ship, player.pos));
@@ -612,6 +732,62 @@ function station(ship, helm) {
   return helm ? new Vector3(-3.5, 0, 0.96) : new Vector3(-4.05, 0, 0.95);
 }
 
+// The standing point (ship-local) on the deck square nearest `local`, or null
+// when the hull has none. Ties go to the lower part id, so the choice does not
+// depend on the order parts were added.
+function nearestFooting(parts, local) {
+  let best = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const [, p] of pieces(parts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!footings.includes(p.type)) continue;
+    const point = new Vector3(p.x, p.y ?? 0, p.z);
+    if (!supported(parts, point.x, point.z, point.y) || inSupport(parts, point)) continue;
+    const distance = point.distanceToSquared(local);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = point;
+    }
+  }
+  return best;
+}
+
+// Take the pilot off a helm that is gone and set them down (see setDown).
+// Nobody flies the altitude by hand once the pilot is gone; a hold stays set
+// and the ship keeps it unpiloted.
+function recoverPilot(state) {
+  state.piloting = false;
+  state.ship.altitudeManual = false;
+  setDown(state);
+}
+
+// Set the player down where something holds them up: on the nearest dock's
+// island first, else on the nearest deck square still fitted. With neither,
+// they keep their pose and velocity and fall under normal physics; grounded is
+// never set without a surface under them.
+function setDown(state) {
+  const { player: p, ship } = state;
+  p.run.setScalar(0);
+  p.rope = null;
+  p.climb = null;
+  p.airJump = true;
+  const dock = nearestDock(ship.pos.x, ship.pos.z);
+  const landing = dock ? dockLanding(dock) : null;
+  if (landing) {
+    p.pos.set(landing.x, landing.y, landing.z);
+    p.vel.setScalar(0);
+    p.grounded = true;
+    p.onIsland = true;
+    return;
+  }
+  p.onIsland = false;
+  const footing = nearestFooting(ship.parts, deckLocal(ship, p.pos));
+  p.grounded = footing !== null;
+  if (footing) {
+    p.pos.copy(deckWorld(ship, footing));
+    p.vel.copy(velocityAt(ship, p.pos));
+  }
+}
+
 export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
@@ -723,31 +899,18 @@ export function step(state, input = {}) {
   const deckPoint = deckLocal(ship, p.pos);
   fly(ship, state.time, piloting ? command : {});
   const contact = collide(ship);
-  if (contact && contact.speed > 1) {
-    damage(ship.parts, contact);
-    // Plain copies of the struck part's type and post-strike health, because the
-    // part may break and detach below while `part` (its id) still names it.
-    const { type, health } = ship.parts[contact.part];
-    ship.impact = { ...contact, type, health, until: state.time + 1.5 };
-  }
+  if (contact && contact.speed > IMPACT_SPEED) strike(state, contact);
+  dockStrike(state);
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   // Existing debris moves first, so a piece shed this tick keeps its exact
   // launch pose and velocity until the next tick integrates it.
   stepDebris(ship, DT);
   detachBroken(state);
-  // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
-  // breaks away while piloting, the pilot can no longer steer, so fall back to
-  // the nearest dock instead of being stranded on a helmless deck. Respawn there
-  // with a finite (zero) velocity and no rope/climb so nothing is left dangling.
+  // Helm-tile-lost recovery (roadmap sec 6): a custom hull whose helm tile
+  // broke away cannot be steered, so the pilot leaves the helm and is set down
+  // on something solid (see recoverPilot).
   if (piloting && custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
-    state.piloting = false;
-    p.run.setScalar(0);
-    p.rope = null;
-    p.climb = null;
-    p.vel.setScalar(0);
-    p.grounded = true;
-    const dock = nearestDock(ship.pos.x, ship.pos.z);
-    if (dock) p.pos.set(dock.x, dock.y, dock.z); // shortcut: snap to the dock point
+    recoverPilot(state);
     return;
   }
   if (p.climb) return climbStep(ship, p);
@@ -757,6 +920,9 @@ export function step(state, input = {}) {
     p.vel.copy(velocityAt(ship, p.pos));
     return;
   }
+  // A rope whose anchor is gone (the roped part or a ring's sail mount broke
+  // away) lets go and keeps the player's velocity, so nothing reads a lost anchor.
+  if (p.rope && grappleTarget(ship, p.rope.index) === null) p.rope = null;
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
     // Accelerate relative to the surface. A directional jump gets an immediate push.
@@ -800,7 +966,7 @@ export function step(state, input = {}) {
     const line = p.rope;
     const rate = reel || (line.pull > 0 ? -1 : 0);
     line.pull -= DT;
-    line.length = Math.max(1.2, Math.min(24, line.length + rate * DT * 5));
+    line.length = Math.max(1.2, Math.min(MAX_RANGE, line.length + rate * DT * 5));
     const point = anchor(ship, line.index);
     constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
@@ -837,7 +1003,10 @@ export function step(state, input = {}) {
     p.run.y = 0;
     p.run.clampLength(0, 7);
   }
-  if (local.y < -30) {
+  // A custom hull without a helm has no station to respawn at, so a deep fall
+  // sets the player down as a helm loss does.
+  if (local.y < -30 && custom(ship.parts) && !moduleOf(ship.parts, "helm")) setDown(state);
+  else if (local.y < -30) {
     p.pos.copy(deckWorld(ship, station(ship, false)));
     p.vel.copy(ship.vel);
     p.run.setScalar(0);

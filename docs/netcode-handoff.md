@@ -53,15 +53,22 @@ William can build on.
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
   bricking position) could only affect the player's own browser. **But many state
   changes happen outside this boundary** and have their own, uneven validation:
-  `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
+  `toggleHelm`, `moor`/`unmoor` (speed/distance checked; a refused `moor`
+  changes nothing, and dock damage is decided by contact inside `step`), sail
+  trim and reef
   (`sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
   a full-sail force), `setAltitudeTarget` (a finite number is clamped to the
   -12 m to 12 m flight band; `null`, a non-finite or a non-number value switches
-  the hold off), dock repair, and `install`. Others trust
-  their arguments outright: `attach` throws on a parsed-JSON anchor
-  (`index.fixed.clone is not a function`) and will anchor to an arbitrary point in
-  empty air; `climbLadder`, `grabLedge` and grapple release are similar.
+  the hold off), dock repair, and `install`. `attach`
+  resolves its target through `grappleTarget` (a ring index with its mount
+  present, a finite `{ fixed }` world point, a finite `{ local }` point on an
+  own-key part, or, on the starter hull only, a finite part-less `{ local }`
+  point in the hull's frame) and refuses anything past rope reach, so
+  parsed-JSON targets work and garbage is a no-op. It still accepts any finite world point in reach,
+  including empty air, and does not check line of sight. Others trust their
+  arguments outright: `climbLadder`, `grabLedge` and grapple release are
+  similar.
   **Never call any out-of-band function with client-supplied data** — the server
   validates and resolves (anchors, reach, seat) before touching sim state. A
   netcode command layer must validate all of these, not only the movement/helm
@@ -132,9 +139,11 @@ William can build on.
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
-  or `{ part, speed, type, health, until }`: `type` is the struck part's catalog
-  type id and `health` its health just after the strike (0 when it broke).
-  `part` stays the id and may name a part that has already broken away.
+  or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
+  catalog type id and `health` its health just after the strike (0 when it
+  broke). `dock` is the struck dock's index in `terrain.js` `docks`, or `null`
+  for an island strike. `part` stays the id and may name a part that has
+  already broken away.
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -154,14 +163,23 @@ be read as having pre-committed their design.
   ladder climb holds a reference to a live part object. `player.climb` is
   always present: `null` when not climbing. A climb ends on the tick its
   ladder detaches, so it never refers to a part that has left the ship. `ship.debris` is plain
-  data and needs no conversion. There is no plain-data `snapshot()`/`restore()`
-  pair. Earlier notes that one was merged were incorrect — it is not in the tree.
+  data and needs no conversion. A grapple rope is already plain data:
+  `player.rope.index` is a ring index or a `{ fixed }` / `{ local, part }`
+  object of plain numbers and a part id, copied at attach time. There is no
+  plain-data `snapshot()`/`restore()` pair. Earlier notes that one was merged
+  were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, and
-  the debris id counter `debrisNextId`,
-  without which a restored state would reuse ids. (Two parked branches,
+  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, the
+  debris id counter `debrisNextId`, without which a restored state would reuse
+  ids, and the dock contact episode
+  `ship.dockContact` (`null` or `{ dock, clear, struck, berthed }`: `dock` is an
+  index into `terrain.js` `docks`, `clear` counts whole ticks clear of that dock
+  and its berth, `struck` is the closing speed in m/s struck so far in the
+  episode, 0 for none, and `berthed` is true when mooring opened the episode,
+  which then never strikes). The episode is plain data. Without it, a restored
+  ship touching a dock takes a second strike. (Two parked branches,
   `sim-foundation` commit 1 and `netcode-snapshot`, each prototype a codec and
   each hit this same gap — useful as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative

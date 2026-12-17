@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cell, example, piece } from "../src/hull.js";
-import { createState, install, step, toggleHelm } from "../src/sim.js";
+import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 
 // Characterization of the analytic flight model. Together with the helm trace in
 // trace.test.js it covers the paths that trace does not: wind-driven sail force,
@@ -28,9 +28,14 @@ function assertShip(state, expected) {
   assert.equal(ship.impact, null);
 }
 
+// Each run casts off from the spawn berth at the home dock, as the game does.
+// Mooring a ship at rest changes no flight state, and a ship leaving its berth
+// does not strike that dock, so these runs stay about flight, not dock contact.
 function fly(setup, input, ticks) {
   const state = createState();
   setup(state);
+  assert.ok(moor(state));
+  unmoor(state);
   toggleHelm(state);
   for (let t = 0; t < ticks; t++) step(state, input(t));
   return state;
