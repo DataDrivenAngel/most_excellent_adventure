@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Every probe result below still holds. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Rows marked **Fixed** have been closed in `src/` since, with tests; the other rows were not rechecked. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -18,11 +18,11 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 
 | Probe | Result | Requirement |
 | --- | --- | --- |
-| Helm `thrust: 50` for 10 s | 548 m/s. An honest `thrust: 1` reaches 11 m/s. `fly()` does not clamp thrust, steer or lift. | A2 |
-| `NaN` or `±Infinity` in `x`, `z`, `thrust` or `steer`, or `NaN` in `lift` | Positions become `NaN`, then `step()` throws a `TypeError` in `terrain.js` within 1 to 3 ticks. Walking input fails on the first tick. | A2, M4 |
-| `reel: 50` on a rope | Line pays out 50 times faster, within the 1.2 to 24 m limits. `NaN` reel is ignored because `reel \|\| …` treats it as 0. | A2 |
+| Helm `thrust: 50` for 10 s | **Fixed.** Was 548 m/s against 11 m/s for an honest `thrust: 1`. `step()` now clamps `thrust`, `steer` and `lift` to [-1, 1] in `sanitizeCommand` (`test/input-clamp.test.js`). | A2 |
+| `NaN` or `±Infinity` in `x`, `z`, `thrust` or `steer`, or `NaN` in `lift` | **Fixed.** Positions used to become `NaN` and `step()` threw within 1 to 3 ticks. `sanitizeCommand` now turns non-finite fields into 0 (`test/input-clamp.test.js`). | A2, M4 |
+| `reel: 50` on a rope | **Fixed.** The line used to pay out 50 times faster. `sanitizeCommand` now clamps `reel` to [-1, 1] and turns `NaN` into 0. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
-| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | Each returns `NaN`. `materials[...]`, `LIFT[...]` and `ITEMS[...]` return inherited values. The limit checks fail closed, but `NaN` spreads into any sum. Blueprint version 2 saves `material`, and `assemble()` rejects unknown materials, so saved designs reach `materials` only with valid keys. Crate `contents` is not saved yet. | B6 |
+| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | **Fixed.** Each used to return `NaN`. The `materials`, `LIFT` and `ITEMS` lookups now use `Object.hasOwn`, so these keys weigh as wood or count as zero (`test/parts.test.js`, `test/lift.test.js`, `test/cargo.test.js`). Blueprint version 2 saves `material`, and `assemble()` rejects unknown materials, so saved designs reach `materials` only with valid keys. Crate `contents` is not saved yet. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
 | `assemble()` on a 121-part design (7.7 KB) | 4.6 ms per call. | B3 |
 | `assemble()` on a 355-part design (22.6 KB) | 50.8 to 57.8 ms per call across runs, about 3 ticks at 60 Hz. | B3 |
@@ -55,7 +55,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 ### Authority and helm input
 
 - **A1** Clients send intents only: movement axes, jump, reel, helm axes, helm requests and a grapple target ID. The server ignores any client pose, velocity, health, damage, time or step size.
-- **A2** Reject non-finite values in `x`, `z`, `thrust`, `steer`, `lift` and `reel` before calling `step()`. Clamp `thrust`, `steer`, `lift` and `reel` to [-1, 1]. Scale the `x`/`z` vector down to length 1, keeping its direction, rather than clamping each axis: after camera rotation, honest diagonal input reaches about 1.41 on one axis. The network validator rejects a message with a non-finite field. The sim may also turn non-finite values into 0 as a second layer. Today `step()` clamps only the length of the `x`/`z` vector, which does not stop `NaN`. Include `x` and `z` in the finite check, not only the helm and reel fields. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
+- **A2** Reject non-finite values in `x`, `z`, `thrust`, `steer`, `lift` and `reel` before calling `step()`. Clamp `thrust`, `steer`, `lift` and `reel` to [-1, 1]. Scale the `x`/`z` vector down to length 1, keeping its direction, rather than clamping each axis: after camera rotation, honest diagonal input reaches about 1.41 on one axis. The network validator rejects a message with a non-finite field. The sim may also turn non-finite values into 0 as a second layer. `step()` now turns non-finite fields, including `x` and `z`, into 0 and clamps the helm and reel fields, so the sim layer is in place; the network validator must still reject such messages. Clamping inside `fly()` as well is a sound second layer. That is the Lead Engineer's decision.
 - **A3** One pilot per ship. The server holds the helm lease and accepts helm input only from its holder. Today `toggleHelm()` flips one shared `state.piloting`, so the sim needs per-crew state first.
 - **A4** Each input carries a sequence number that strictly increases per connection. Drop repeats and old numbers. Apply at most one input per player per tick, so flooding inputs cannot add extra steps. Hold at most 30 queued inputs (0.5 s).
 - **A5** The server steps the sim on its own clock, never on client timestamps.
@@ -100,7 +100,7 @@ Log every tick longer than 16.7 ms with its cause.
 - **B3** A 355-part design takes 50.8 ms to validate. Before Phase 9, either validate outside the tick loop in a worker thread or make `assemble()` faster, and keep the submission limit above. Measure again on the server host.
 - **B4** Build commands carry the server's blueprint revision. The server assigns revisions. A stale revision gets a fresh blueprint.
 - **B5** Edit permission is server state: one crew member, while moored. Reject and count other edits.
-- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. The builder passes its material choice through `cleanMaterial()` in `src/ui-input.js`, and blueprint version 2 checks `material` with `typeof` and `Object.hasOwn`. `materialOf()`, `LIFT` and `ITEMS` are still unguarded. When crate `contents` or other new fields join the saved or shared format, the validator must reject unknown keys and non-finite or negative quantities.
+- **B6** Look up every data-keyed table with `Object.hasOwn`, as `assemble()` already does for `type` and engines. This covers `materials` in `hull.js`, `LIFT` in `lift.js` and `ITEMS` in `cargo.js`. The builder passes its material choice through `cleanMaterial()` in `src/ui-input.js`, and blueprint version 2 checks `material` with `typeof` and `Object.hasOwn`. `materialOf()`, `LIFT` and `ITEMS` now use `Object.hasOwn` too. When crate `contents` or other new fields join the saved or shared format, the validator must reject unknown keys and non-finite or negative quantities.
 
 ## Phase 11 gate: persistence
 
