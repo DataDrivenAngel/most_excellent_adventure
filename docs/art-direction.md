@@ -113,7 +113,7 @@ The interactive cyan stays `#53FFD8` at dusk (lighting-invariant, see 5.0).
 
 - HUD is minimal and diegetic where possible: wind dial on the helm, altitude and speed on a ring gauge.
 - Style: thin ring lines, warm off-white text, brass accents, flat fills.
-- Font: use **Outfit**, already vendored at `vendor/Outfit.ttf` with `vendor/Outfit-LICENSE.txt` (SIL OFL 1.1). No new font is added. Fonts are vendored, never loaded from a CDN, for availability, privacy and supply-chain control. Any future font follows the same pattern plus a provenance entry with source, license and SHA-256.
+- Font: use **Outfit**, already vendored at `vendor/Outfit.woff2` with `vendor/Outfit-LICENSE.txt` (SIL OFL 1.1). No new font is added. Fonts are vendored, never loaded from a CDN, for availability, privacy and supply-chain control. Any future font follows the same pattern plus a provenance entry with source, license and SHA-256.
 - Contrast must meet WCAG AA for text on both sky and fog backgrounds.
 
 ## 8. Performance and feasibility constraints
