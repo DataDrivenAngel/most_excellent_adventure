@@ -108,8 +108,12 @@ flags any new commit whose author or committer email is not in
   and it should land only after the author-email source is fixed so honest
   pushes pass.
 - **Baseline:** `BASELINE_SHA` floors the checked range at a fixed dev commit so
-  pre-existing history this check cannot fix does not fail every run. Raise it
-  only in a reviewed change that names the commits it newly exempts.
+  pre-existing history this check cannot fix does not fail every run. It is
+  `e92a022`; commits at or below it are not checked, on purpose (fixing them
+  would need a force-push of published history, which the project does not do).
+  Raise it only in a reviewed change that names the commits it newly exempts.
+  - **Raise log** (non-allowed author/committer commits each raise newly exempts; addresses not recorded):
+    - `1f65279` → `e92a022`: 20 of 53 newly-exempt commits carry a non-allowed address — `ec731f5 e1d6b12 86167b7 7696e53 e193f36 426d7f5 a294c56 3751dbf 8de7123 35b6c7c dcb8286 542b8b9 4800b7f 9b524dd 7b51870 657dbc0 7798cc4 5e8cebd 837a6f2 3d4ff2d`. Earlier raises exempted `a90b55e`, `f963043` and older.
 - **Allowed list:** `.github/allowed-emails.txt` is a reviewed allowlist, never
   derived from history, read from the base commit so a change cannot approve its
   own addresses. Failures name only the commit and field, never the address.
