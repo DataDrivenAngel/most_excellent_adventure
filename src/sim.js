@@ -701,10 +701,12 @@ export function step(state, input = {}) {
   // and flight, so the result matches pressing G and then flying. Steering
   // alone stays moored. A command held since the moor does not count: the
   // cast-off arms on a neutral helm tick or a tick with nobody at the helm.
+  // A custom hull with no helm tile has nobody to command it.
   if (ship.moored) {
     const held =
       Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND;
-    if (piloting && held && ship.castOffArmed === true) unmoor(state);
+    const helmless = custom(ship.parts) && !moduleOf(ship.parts, "helm");
+    if (piloting && held && ship.castOffArmed === true && !helmless) unmoor(state);
     else ship.castOffArmed = !piloting || !held;
   }
   state.time += DT;
