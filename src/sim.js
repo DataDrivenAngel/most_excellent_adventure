@@ -383,6 +383,24 @@ function sailControls(ship) {
 // Lift commands at or below this magnitude leave an altitude hold engaged, so
 // analog stick noise cannot cancel it.
 const HOLD_DEADBAND = 0.05;
+// The flight band in metres: the ship's altitude demand and any hold target stay
+// inside it.
+export const ALTITUDE_FLOOR = -12;
+export const ALTITUDE_CEILING = 12;
+
+// Set the altitude hold, or switch it off. A finite number is stored clamped to
+// the flight band; null, undefined or any other value switches the hold off.
+// This is the one validated entry point for the hold, like moor/unmoor; fly()
+// still normalizes the target each tick for state restored from elsewhere.
+export function setAltitudeTarget(state, value) {
+  const { ship } = state;
+  if (!Number.isFinite(value)) {
+    ship.altitudeTarget = null;
+    ship.altitudeManual = false;
+    return;
+  }
+  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value));
+}
 
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   if (ship.moored) {
@@ -392,6 +410,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
     ship.vel.setScalar(0);
     ship.pos.set(ship.moored.x, ship.moored.y, ship.moored.z);
     ship.turn = 0;
+    ship.altitudeManual = false; // nobody flies the altitude by hand at a berth
     return;
   }
   const handling = stats(ship.parts);
@@ -490,7 +509,9 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   let target = ship.altitudeTarget ?? null;
   // A corrupt target switches the hold off; a finite one is held in the band.
   if (target !== null)
-    target = Number.isFinite(target) ? Math.max(-12, Math.min(12, target)) : null;
+    target = Number.isFinite(target)
+      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target))
+      : null;
   // Control-wheel steering: a lift command outside the deadband always flies the
   // ship by hand, exactly as with the hold off. With the hold off every command
   // counts, so the deadband never changes plain manual flight. The manual term
@@ -512,7 +533,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
       demand = Math.min(demand, -(deficit * handling.climb * DT));
     }
   }
-  ship.altitude = Math.max(-12, Math.min(12, ship.altitude + demand));
+  ship.altitude = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, ship.altitude + demand));
   // While the pilot flies by hand the hold follows, so letting go re-captures it
   // at the altitude the ship reached instead of running back to the old target.
   if (target !== null && manual) target = ship.altitude;

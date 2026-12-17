@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
-import { gaugeFill } from "./gauges.js";
+import { formatHold, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -20,6 +20,7 @@ import {
   moor,
   nearbyLadder,
   nearbyLedge,
+  setAltitudeTarget,
   step,
   toggleHelm,
   unmoor,
@@ -252,14 +253,14 @@ function press(code) {
   if (code === "KeyT")
     state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
   // Altitude hold (- / =): lower or raise the hold altitude by 5 m, starting from
-  // the current altitude when the hold is off. The sim keeps it in the flight
-  // band. 0 switches the hold off. Holding Space or Q flies by hand; the hold
-  // re-captures where the ship is on release.
+  // the current altitude when the hold is off. The sim's setter keeps it in the
+  // flight band. 0 switches the hold off. Holding Space or Q flies by hand; the
+  // hold re-captures where the ship is on release.
   if (code === "Minus" || code === "Equal") {
     const current = state.ship.altitudeTarget ?? state.ship.altitude;
-    state.ship.altitudeTarget = current + (code === "Equal" ? 5 : -5);
+    setAltitudeTarget(state, current + (code === "Equal" ? 5 : -5));
   }
-  if (code === "Digit0") state.ship.altitudeTarget = null;
+  if (code === "Digit0") setAltitudeTarget(state, null);
   // Moor (G) holds the ship at a nearby dock when slow enough; press again to cast off.
   if (code === "KeyG") {
     if (state.ship.moored) unmoor(state);
@@ -552,12 +553,7 @@ function render() {
     const bmag = Math.hypot(bx, bz);
     const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
     const heading = headingToCompass(ship.yaw);
-    const hold =
-      ship.altitudeTarget == null
-        ? "off"
-        : ship.altitudeManual && !ship.moored
-          ? "manual"
-          : `${Math.round(ship.altitudeTarget)} m`;
+    const hold = formatHold(ship);
     $("length").textContent =
       ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
