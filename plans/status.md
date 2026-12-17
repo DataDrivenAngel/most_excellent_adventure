@@ -79,7 +79,7 @@ follows for the commit-address check.
 ## Operating rules
 
 - Push explicit refs only: `git push origin HEAD:hector/<topic>`. Never
-  `git push --all` or `--mirror` (would sweep local backup/Amazon-address
+  `git push --all` or `--mirror` (would sweep local backup / non-project-address
   branches onto `origin`).
 - Each agent works in its own clone, coordinates through `origin` branches, and
   does not read or write another agent's `channel_*` workspace.
