@@ -616,8 +616,10 @@ export function install(state, parts, replace) {
   ship.parts = parts;
   ship.impact = null;
   // A refit clears the bodies but keeps the id counter, so an id never names
-  // two bodies within one state's lifetime.
+  // two bodies within one state's lifetime. A missing or corrupt counter (a
+  // restored state) restarts at 0, so ids stay non-negative integers.
   ship.debris = [];
+  if (!Number.isInteger(ship.debrisNextId) || ship.debrisNextId < 0) ship.debrisNextId = 0;
   ship.altitudeManual = false;
   player.rope = null;
   player.climb = null;
