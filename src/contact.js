@@ -170,7 +170,7 @@ export function dockImpact(ship, dock) {
 
 // The first dock, in list order, that the hull touches, as { dock, part, speed }
 // with `dock` its index in terrain.js docks, or null. sim.step calls this every
-// tick and decides whether a touch is a new impact.
+// tick and decides what each touch strikes.
 export function dockContact(ship) {
   const reach =
     pieces(ship.parts).reduce(

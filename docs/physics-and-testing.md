@@ -39,20 +39,34 @@ model existed.
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can
-  sit in its berth. A contact that begins faster than 1 m/s strikes the part
-  driven hardest into the dock and shows on `ship.impact`, as an island strike
-  does. Health is lost only above 3 m/s. One contact episode strikes once. The
-  episode lasts while the hull touches the dock or sits in its berth, and ends
-  after 30 ticks clear of both. Mooring opens an episode, so casting off is not a
-  new strike. A moored ship is never struck. Known limit: the strike speed is the
-  closing speed on the first tick of contact, so a grazing first touch counts as
-  a gentle one.
+  sit in its berth. Each tick, the touching sphere driven hardest into the dock
+  is the hit. The first hit faster than 1 m/s strikes that part and shows on
+  `ship.impact`, as an island strike does, with `dock` set to the dock's index.
+  Health is lost only above 3 m/s. One contact episode is one strike, sized by
+  the episode's peak closing speed: when a later tick drives a part in harder,
+  the strike is raised to that speed and the part loses only the extra health.
+  So a graze that opens the episode cannot hide the ram that follows, and
+  jitter adds nothing. While the peak rises, health can drop on more than one
+  tick of the same strike. The episode lasts while the hull touches the dock or
+  sits in its berth, and ends after 30 ticks clear of both. A moored ship is
+  never struck.
+- **Berth hold.** Mooring opens an episode that never strikes, so casting off
+  and leaving under full power costs nothing. This is on purpose for now, and it
+  has a cost: a ship that casts off, stays in the berth and rams the dock takes
+  no dock damage until it has left the berth for 30 ticks. A test pins this, so
+  changing it is a deliberate choice. Real dock colliders and berth geometry are
+  follow-up work.
 - **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
   the pilot leaves the helm. The sim sets them down on the dock's island at
   `dockLanding(dock)` for the nearest dock: the first point toward the island's
-  centre with a metre of island top all around. With no landing, they go to the
+  centre with 1.5 m of island top all around. With no landing, they go to the
   nearest deck square on the ship. With neither, they keep their pose and fall
   under normal physics.
+- **Deep fall.** A player more than 30 m below the deck respawns at the helm
+  station. A custom hull whose helm is gone has no station, so it uses the same
+  recovery as a helm loss. Grounded is never set over empty air. The practice
+  island is small: a player who walks off its edge comes back once and stands
+  again.
 - **Breakaway.** A part driven to zero health detaches as a free body that
   inherits the hull's velocity at its location, and a rope anchored to it is
   released.

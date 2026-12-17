@@ -135,8 +135,9 @@ engines idle.
 - **Too fast:** come into a dock above 2 m/s and press **G** several times.
   Look for: the ship does not moor and takes no damage from the key presses.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
-  for: one strike on the part that hit it, shown in the contact guide. Staying
-  in contact or brushing the dock again before you leave its berth adds no more
+  for: one strike on the part that hit it, shown in the contact guide. Fly past
+  with the dock beside an engine: the engine takes the strike. Staying in
+  contact or brushing the dock again before you leave its berth adds no more
   damage. Casting off from a berth and leaving under full power takes none.
   (The dock has no model yet; the strike point is the dock point itself.)
 
@@ -155,7 +156,8 @@ engines idle.
   to a vanished point.
 - **Helm loss:** on a custom hull, break the helm tile while at the helm. Look
   for: you leave the helm and stand on the nearest dock's island, near the dock,
-  and you stay there and can walk. The ship carries on without you.
+  and you stay there and can walk. The ship carries on without you. Walk off
+  the island's edge: you fall, then stand on the island again.
 
 ## When something feels wrong
 

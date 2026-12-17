@@ -98,10 +98,14 @@ be read as having pre-committed their design.
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget`, the trial fields (`trialTime`, `dockingSpeed`,
   `trialRunning`), and the dock contact episode `ship.dockContact`
-  (`null` or `{ dock, clear }`: `dock` is an index into `terrain.js` `docks`,
-  `clear` counts whole ticks clear of that dock and its berth). The episode is
-  plain data. Without it, a restored ship touching a dock takes a second
-  strike. (Two parked branches, `sim-foundation` commit 1 and
+  (`null` or `{ dock, clear, struck, berthed }`: `dock` is an index into
+  `terrain.js` `docks`, `clear` counts whole ticks clear of that dock and its
+  berth, `struck` is the closing speed in m/s struck so far in the episode, 0
+  for none, and `berthed` is true when mooring opened the episode, which then
+  never strikes). The episode is plain data. Without it, a restored ship
+  touching a dock takes a second strike. `ship.impact` (`null` or
+  `{ part, speed, dock, until }`) carries `dock`, the struck dock's index, or
+  `null` for an island strike. (Two parked branches, `sim-foundation` commit 1 and
   `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
   as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative
