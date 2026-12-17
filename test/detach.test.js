@@ -4,10 +4,12 @@ import { cell, example } from "../src/hull.js";
 import { stats } from "../src/parts.js";
 import { createState, install, step } from "../src/sim.js";
 
+const speedGap = (a, b) => Math.hypot(a.vx - b.vx, a.vy - b.vy, a.vz - b.vz);
+
 // Round 8 Step 2: a broken section detaches. When a placed piece reaches health
 // 0 it leaves the hull as a free body inheriting the hull's velocity at its
-// location, drops out of stats, and is recorded on ship.debris. A hull with
-// nothing broken is unchanged. Deterministic.
+// location, drops out of stats, and becomes a plain body on ship.debris. A hull
+// with nothing broken is unchanged. Deterministic.
 
 test("a broken piece detaches, inherits the local velocity, and leaves stats", () => {
   const s = createState();
@@ -28,7 +30,7 @@ test("a broken piece detaches, inherits the local velocity, and leaves stats", (
   assert.ok(stats(ship.parts).mass < beforeMass); // no longer in the ship's mass
   // Inherited velocity is taken at each piece's location, so the mirrored pieces
   // (opposite sides of a turning hull) carry different velocities.
-  assert.ok(ship.debris[0].vel.distanceTo(ship.debris[1].vel) > 1e-6);
+  assert.ok(speedGap(ship.debris[0], ship.debris[1]) > 1e-6);
 });
 
 test("a detached body inherits the ship velocity exactly when not rotating", () => {
@@ -42,7 +44,8 @@ test("a detached body inherits the ship velocity exactly when not rotating", () 
   step(s);
   // With no rotation the velocity at any point is the ship's own velocity.
   assert.equal(ship.debris.length, 1);
-  assert.ok(ship.debris[0].vel.distanceTo(ship.vel) < 1e-9);
+  const { x: vx, y: vy, z: vz } = ship.vel;
+  assert.ok(speedGap(ship.debris[0], { vx, vy, vz }) < 1e-9);
 });
 
 test("a healthy hull sheds nothing and keeps all its parts", () => {

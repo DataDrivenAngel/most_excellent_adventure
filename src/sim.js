@@ -16,6 +16,7 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockImpact } from "./contact.js";
+import { spawnDebris, stepDebris } from "./debris.js";
 import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -108,7 +109,8 @@ export function createState() {
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
-      debris: [], // free bodies shed from broken sections, see detachBroken
+      debris: [], // plain free bodies shed from broken sections, see debris.js
+      debrisNextId: 0, // id the next debris body takes
       power: 0, // current charge; maxPower 0 means no store fitted (engines unlimited)
       maxPower: 0,
       fuel: 0, // current fuel; a generator burns it to recharge the store
@@ -305,18 +307,21 @@ function hasMast(parts) {
 
 // Detach any placed piece that has broken (health <= 0): it leaves the hull as a
 // free body that inherits the hull's velocity at its own location, drops out of
-// stats and collision (it is deleted from ship.parts), and is recorded on
-// ship.debris. The starter's fixed hull/mast/engine mounts have no grid position
-// and never detach here, so a ship with nothing broken is unchanged.
-// shortcut: the debris is a simple free body { type, pos, vel, t }, not a
-// re-simulated rigid section; nothing re-tests it against terrain or rebuilds
-// hull connectivity for the pieces it leaves behind.
+// stats and collision (it is deleted from ship.parts), and becomes a debris body
+// (see debris.js). Broken pieces detach in sorted part-ID order so debris ids are
+// stable. The starter's fixed hull/mast/engine mounts have no grid position and
+// never detach here, so a ship with nothing broken is unchanged.
+// shortcut: the debris is a point body, not a re-simulated rigid section, and
+// nothing rebuilds hull connectivity for the pieces it leaves behind.
 function detachBroken(state) {
   const { ship, player } = state;
-  for (const [id, p] of Object.entries(ship.parts)) {
-    if (p.x === undefined || p.health > 0) continue;
+  const broken = [];
+  for (const [id, p] of Object.entries(ship.parts))
+    if (p.x !== undefined && p.health <= 0) broken.push(id);
+  for (const id of broken.sort()) {
+    const p = ship.parts[id];
     const world = deckWorld(ship, new Vector3(p.x, p.y ?? 0, p.z));
-    ship.debris.push({ type: p.type, pos: world, vel: velocityAt(ship, world), t: state.time });
+    spawnDebris(ship, p.type, world, velocityAt(ship, world));
     delete ship.parts[id];
     // Release a rope anchored to the part that just broke, so the player is not
     // tethered to a vanished point. Their current (finite) velocity is kept, so
@@ -521,6 +526,8 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
+  ship.debris = [];
+  ship.debrisNextId = 0;
   player.rope = null;
   player.climb = null;
   // A refit leaves the ship fully charged and fuelled (0/0 when no energy parts).
@@ -611,6 +618,9 @@ export function step(state, input = {}) {
     ship.impact = { ...contact, until: state.time + 1.5 };
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
+  // Existing debris moves first, so a piece shed this tick keeps its exact
+  // launch pose and velocity until the next tick integrates it.
+  stepDebris(ship, DT);
   detachBroken(state);
   // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
   // breaks away while piloting, the pilot can no longer steer, so fall back to
