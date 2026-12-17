@@ -56,10 +56,14 @@ William can build on.
   `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
   (`sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
-  a full-sail force), altitude-hold trim, dock repair, and `install`. Others trust
-  their arguments outright: `attach` throws on a parsed-JSON anchor
-  (`index.fixed.clone is not a function`) and will anchor to an arbitrary point in
-  empty air; `climbLadder`, `grabLedge` and grapple release are similar.
+  a full-sail force), altitude-hold trim, dock repair, and `install`. `attach`
+  resolves its target through `grappleTarget` (a ring index with its mount
+  present, a finite `{ fixed }` world point, or a finite `{ local }` point on
+  an own-key part) and refuses anything past rope reach, so parsed-JSON targets
+  work and garbage is a no-op. It still accepts any finite world point in reach,
+  including empty air, and does not check line of sight. Others trust their
+  arguments outright: `climbLadder`, `grabLedge` and grapple release are
+  similar.
   **Never call any out-of-band function with client-supplied data** — the server
   validates and resolves (anchors, reach, seat) before touching sim state. A
   netcode command layer must validate all of these, not only the movement/helm
@@ -90,8 +94,11 @@ be read as having pre-committed their design.
 - **No wire format / snapshot codec.** The live aggregate from `createState()`
   is an in-memory offline fixture, not a network format: it holds Three.js
   `Vector3` instances (including in `ship.debris`), and a ladder climb holds a
-  reference to a live part object. There is no plain-data `snapshot()`/`restore()`
-  pair. Earlier notes that one was merged were incorrect — it is not in the tree.
+  reference to a live part object. A grapple rope is already plain data:
+  `player.rope.index` is a ring index or a `{ fixed }` / `{ local, part }`
+  object of plain numbers and a part id, copied at attach time. There is no
+  plain-data `snapshot()`/`restore()` pair. Earlier notes that one was merged
+  were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget`, and the trial fields (`trialTime`, `dockingSpeed`,
