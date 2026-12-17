@@ -80,24 +80,24 @@ William can build on.
   and 12 m) becomes the band edge.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
-  the ship has a helm to command (a custom hull whose helm part is missing,
-  or has a `health` that is not a positive number, does not) and the sanitized `thrust` or `lift` command is larger than 0.05 in
-  magnitude (the altitude hold's deadband), `step` calls `unmoor` before that
-  tick's trial clock and flight. Steering alone does not cast off. The G key
-  still calls `unmoor` out of band and always casts off.
-- **The helm casts off on a new command, not a held one.**
-  `ship.castOffArmed` (boolean) is set `false` by a successful `moor`, so keys
-  held while mooring cannot undo the berth on the next tick. A moored tick
-  sets it `true` when nobody is at the helm, or when the helm command's thrust
-  and lift are both inside the deadband; a piloted moored tick with thrust or
-  lift held that does not cast off sets it `false`, whether the flag was not
-  armed or the ship had no working helm (so an armed, helmless, held tick
-  disarms it). `toggleHelm` sets it `true`
-  when it seats the pilot, because taking the helm is a new command: a pilot
-  who takes the helm with W already down casts off on the first tick.
-  `createState` starts it `false`; `install` keeps it. Only the value `true`
-  counts as armed, so a restored state without the field, or with a
-  non-boolean, stays moored until one neutral tick.
+  the ship has a helm to command (a custom hull whose helm part is missing, or
+  has a `health` that is not a positive number, does not) and the sanitized
+  `thrust` or `lift` command is larger than 0.05 in magnitude (the altitude
+  hold's deadband), `step` calls `unmoor` before that tick's trial clock and
+  flight. Steering alone does not cast off. The G key still calls `unmoor` out
+  of band and always casts off.
+- **The helm casts off on a new command, not a held one.** `ship.castOffArmed`
+  (boolean) is set `false` by a successful `moor`, so keys held while mooring
+  cannot undo the berth on the next tick. A moored tick sets it `true` when
+  nobody is at the helm, or when the helm command's thrust and lift are both
+  inside the deadband; a piloted moored tick with thrust or lift held that
+  does not cast off sets it `false`, whether the flag was not armed or the
+  ship had no working helm (so an armed, helmless, held tick disarms it).
+  `toggleHelm` sets it `true` when it seats the pilot, because taking the helm
+  is a new command: a pilot who takes the helm with W already down casts off
+  on the first tick. `createState` starts it `false`; `install` keeps it. Only
+  the value `true` counts as armed, so a restored state without the field, or
+  with a non-boolean, stays moored until one neutral tick.
 - **One mooring rule, exported.** `mooringCheck(state)` reads state only and
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
