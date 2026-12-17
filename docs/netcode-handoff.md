@@ -77,6 +77,12 @@ be read as having pre-committed their design.
   `Vector3` instances (including in `ship.debris`), and a ladder climb holds a
   reference to a live part object. There is no plain-data `snapshot()`/`restore()`
   pair. Earlier notes that one was merged were incorrect — it is not in the tree.
+  A codec must also carry non-obvious scalar state beyond pose/velocity that is
+  easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
+  `altitudeTarget`, and the trial fields (`trialTime`, `dockingSpeed`,
+  `trialRunning`). (Two parked branches, `sim-foundation` commit 1 and
+  `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
+  as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative
   server, no `ws` or other transport, no connection or session records, no
   reconnect tokens.
