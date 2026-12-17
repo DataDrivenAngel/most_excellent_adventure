@@ -64,6 +64,15 @@ William can build on.
   validates and resolves (anchors, reach, seat) before touching sim state. A
   netcode command layer must validate all of these, not only the movement/helm
   fields.
+- **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget`
+  (a number in metres, or `null` for hold off) and the sanitized `lift` command.
+  A command larger than 0.05 overrides the hold, and the target then follows the
+  ship, so release re-captures the hold in place. `ship.altitudeManual` (boolean)
+  is true on a tick where that override happened; it is derived from the last
+  command, set false by `createState` and `install`, and left unchanged while
+  moored. A non-finite target is stored back as `null`, and a target outside
+  -12 m to 12 m as the band edge. Setting or clearing the target is still an
+  out-of-band write from `game.js`.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
@@ -94,7 +103,7 @@ be read as having pre-committed their design.
   pair. Earlier notes that one was merged were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
-  `altitudeTarget`, and the trial fields (`trialTime`, `dockingSpeed`,
+  `altitudeTarget` and `altitudeManual`, and the trial fields (`trialTime`, `dockingSpeed`,
   `trialRunning`). (Two parked branches, `sim-foundation` commit 1 and
   `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
   as prior art, not as a chosen format.)

@@ -15,9 +15,12 @@ model existed.
   part's mass by its material factor, and `parts.js` scales impact damage by its
   durability, so metal is heavier and tougher.
 - **Lift.** `lift.js` sums the fitted lift pods' capacity and compares it to the
-  loaded weight. Enough lift lets the pilot climb, hold or descend; an overloaded
-  hull sinks by the deficit and the pilot cannot arrest it. A hull with no pods
-  keeps the original hover behaviour.
+  loaded weight. Enough lift lets the pilot climb, hold or descend. The lift
+  limit is applied after the controller, so it binds the altitude hold and the
+  pilot alike: an overloaded hull sinks at no less than the deficit rate and can
+  never gain altitude. A commanded descent may sink faster. A hull with no pods
+  keeps the original hover behaviour and has no lift limit. A pod at zero health
+  breaks away, so a hull that loses its last pod returns to that free hover.
 - **Sail aerodynamics.** With a set wind and a raised mast, `aero.js` computes the
   apparent wind, angle of attack, lift and drag. `sim.js` splits the force into
   drive along the heading and leeway across it; the keel resists most of the
@@ -30,9 +33,13 @@ model existed.
 - **Energy.** With a power store fitted, engines draw charge and go dead when it
   empties; a generator burns fuel to recharge the store. With no store, engines
   are unlimited, exactly as before.
-- **Altitude trim.** When the pilot sets a hold altitude, the ship seeks it,
-  rate-limited by the climb rate and clamped to the flight band and the available
-  lift.
+- **Altitude hold.** When the pilot sets a hold altitude, the ship seeks it at up
+  to the climb rate, within the -12 m to 12 m flight band and the lift limit. A
+  lift command larger than 0.05 always flies the ship by hand, exactly as with
+  the hold off. While the pilot does that, the hold target follows the ship, so
+  on release the hold re-captures where the ship is. Altitude never changes by
+  more than the climb rate in one tick. A non-finite target switches the hold off.
+  `ship.altitudeManual` is true while a lift command overrides the hold.
 - **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
   off.
 - **Breakaway.** A part driven to zero health detaches as a free body that
