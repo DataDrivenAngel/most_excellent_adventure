@@ -58,6 +58,27 @@ function closing(ship, d) {
 // Health a wooden part loses to a strike at `speed` (parts.damage).
 const loss = (speed) => (speed > 3 ? Math.round((speed - 3) * 12) : 0);
 
+// Health the dock rule should take, derived from the closing speed (see
+// closing) after each tick, null for no contact: contact ticks group into
+// episodes that end after 30 ticks clear of the dock, and each episode costs
+// loss() at its fastest closing speed. Runs here stay outside every berth.
+const REARM_TICKS = 30;
+function expectedLoss(closings) {
+  let total = 0;
+  let peak = 0;
+  let clear = REARM_TICKS;
+  for (const speed of closings) {
+    if (speed !== null) {
+      clear = 0;
+      peak = Math.max(peak, speed);
+    } else if (++clear === REARM_TICKS) {
+      total += loss(peak);
+      peak = 0;
+    }
+  }
+  return total + loss(peak);
+}
+
 // A piloted full-thrust pass along +x with the dock `dz` m off the centre line
 // (positive is to starboard) and the ship `rise` m above the dock. Records the
 // peak closing speed and part, the ticks that cost health and every impact.
@@ -299,12 +320,21 @@ test("an impact shows on ship.impact and clears after its display time", () => {
 // every tick: only the first tick of the episode strikes.
 test("lingering in contact for many ticks damages once", () => {
   const s = shipAt(dock.x - 5, dock.z, [5, 0, 0]);
-  const count = hits(s, 300, {}, () => {
+  const closings = [];
+  const count = hits(s, 300, {}, (i) => {
+    if (i > 0) closings.push(closing(s.ship, dock)?.speed ?? null); // the last tick's
     s.ship.pos.set(dock.x - 5, dock.y, dock.z);
     s.ship.vel.set(5, 0, 0);
   });
+  closings.push(closing(s.ship, dock)?.speed ?? null);
   assert.equal(count, 1);
   assert.equal(s.ship.dockContact.dock, 0);
+  assert.ok(
+    closings.every((c) => c > 3),
+    "pressed in above the damage speed every tick",
+  );
+  const c = Math.max(...closings);
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(c));
 });
 
 // Pressed into the dock at a closing speed that rises, falls and rises again:
@@ -348,12 +378,22 @@ test("jitter at the sensor edge does not multiply damage", () => {
     [40, 3],
   ]) {
     const s = shipAt(dock.x - 12, dock.z);
+    const closings = [];
     const count = hits(s, 240, {}, (i) => {
+      if (i > 0) closings.push(closing(s.ship, dock)?.speed ?? null); // the last tick's
       const inside = Math.floor(i / period) % 2 === 1;
       s.ship.pos.set(dock.x - (inside ? 5 : 12), dock.y, dock.z);
       s.ship.vel.set(5, 0, 0);
     });
+    closings.push(closing(s.ship, dock)?.speed ?? null);
     assert.equal(count, expected, `period ${period}`);
+    // Periods 1 and 5 are one episode and lose one strike's loss() at its
+    // peak; period 40 re-arms between visits and loses its three strikes.
+    assert.equal(
+      totalHealth(s.ship.parts),
+      400 - expectedLoss(closings),
+      `period ${period} health`,
+    );
   }
 });
 

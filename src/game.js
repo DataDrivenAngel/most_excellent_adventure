@@ -2,6 +2,7 @@ import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
+import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog, healthOf } from "./hull.js";
@@ -18,7 +19,6 @@ import {
   createState,
   DT,
   grabLedge,
-  hooks,
   moor,
   nearbyLadder,
   nearbyLedge,
@@ -28,7 +28,7 @@ import {
   unmoor,
 } from "./sim.js";
 import { sky } from "./sky.js";
-import { pickTarget } from "./targeting.js";
+import { chooseTarget } from "./targeting.js";
 import { setupTouch } from "./touch.js";
 import { formatTrial } from "./trial-format.js";
 import { makeWind } from "./wind.js";
@@ -154,12 +154,17 @@ function pause(value) {
   );
 }
 const markers = [$("marker"), $("port")];
+// The grapple target F fires at: a ring index, { local, part, type } on the
+// ship, { fixed } on an island, or null when nothing valid is held.
 let selected = 0;
 function toggleRope(index) {
   if (paused) return;
   const active = state.player.rope;
   if (active && (index === undefined || index === active.index)) state.player.rope = null;
-  else attach(state, index ?? selected);
+  else {
+    const target = index ?? selected;
+    if (isTargetValid(state, target)) attach(state, target);
+  }
 }
 function openYard() {
   if (!canRefit()) return;
@@ -437,9 +442,9 @@ function render() {
   const glove = hands(state);
   camera.updateMatrixWorld();
   updateSky(camera.position, state.time);
-  const point = anchor(ship, p.rope?.index);
   line.visible = !!p.rope;
   if (p.rope) {
+    const point = anchor(ship, p.rope.index);
     const end = outside
       ? arm.localToWorld(new T.Vector3(0, -0.55, 0))
       : glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
@@ -459,57 +464,44 @@ function render() {
     }
     line.instanceMatrix.needsUpdate = true;
   }
-  // Prefer a ring when aiming directly at it. Score every visible ring on camera
-  // aim, input direction and distance, and keep the held ring unless another clearly
-  // beats it, so near-equal rings do not flicker (see src/targeting.js).
-  const direction = camera.getWorldDirection(new T.Vector3());
-  const held = typeof selected === "number" ? selected : null;
   // Movement input in world space, matching update()'s stick-to-world mapping.
   const ix = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
   const iz = T.MathUtils.clamp(keys.has("KeyS") - keys.has("KeyW") + touch.axes.z, -1, 1);
-  const inputX = ix * Math.cos(yaw) + iz * Math.sin(yaw);
-  const inputZ = iz * Math.cos(yaw) - ix * Math.sin(yaw);
-  const inputLen = Math.hypot(inputX, inputZ);
-  const eye = p.pos.clone().addScaledVector(up, 0.85);
-  const candidates = [];
-  let best = -Infinity;
-  for (let i = 0; i < hooks.length; i++) {
+  const input = {
+    x: ix * Math.cos(yaw) + iz * Math.sin(yaw),
+    z: iz * Math.cos(yaw) - ix * Math.sin(yaw),
+  };
+  const candidates = grappleCandidates(state, camera, input);
+  candidates.forEach((c, i) => {
     const marker = markers[i];
-    const world = anchor(ship, i);
-    const align = world.clone().sub(camera.position).normalize().dot(direction);
-    if (align > best) best = align;
-    const projected = world.project(camera);
-    const visible =
-      !state.piloting &&
-      Math.abs(projected.z) <= 1 &&
-      Math.abs(projected.x) <= 1 &&
-      Math.abs(projected.y) <= 1;
-    marker.hidden = !visible;
-    marker.style.left = `${(projected.x + 1) * 50}%`;
-    marker.style.top = `${(1 - projected.y) * 50}%`;
-    // How well the stick points at the ring, flat on the ground plane.
-    const flat = Math.hypot(world.x - eye.x, world.z - eye.z);
-    const inputDir =
-      inputLen > 0 && flat > 0
-        ? ((world.x - eye.x) * inputX + (world.z - eye.z) * inputZ) / (flat * inputLen)
-        : 0;
-    candidates.push({ id: i, align, inputDir, distance: world.distanceTo(eye), visible });
-  }
-  const ring = pickTarget(candidates, held);
-  if (ring !== null) selected = ring;
+    marker.hidden = !c.visible;
+    if (!c.screen) return;
+    marker.style.left = `${(c.screen.x + 1) * 50}%`;
+    marker.style.top = `${(1 - c.screen.y) * 50}%`;
+  });
+  // F fires at this frame's choice between the rings and the surface under the
+  // reticle (chooseTarget in src/targeting.js). Only the held ring's hysteresis
+  // carries over from the last frame, so F never fires at a stale pick.
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
-  if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {
+  let surfaceHit = null;
+  if (hit) {
+    const distance = hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85));
     if (hit.object.parent === boat) {
       const part = hit.object.userData.part;
-      const local = boat.worldToLocal(hit.point);
+      const local = boat.worldToLocal(hit.point.clone());
       if (part) local.sub(ship.parts[part]);
-      selected = { local, part };
-    } else selected = { fixed: hit.point };
+      surfaceHit = {
+        target: { local, part, type: part ? ship.parts[part].type : undefined },
+        distance,
+      };
+    } else surfaceHit = { target: { fixed: hit.point }, distance };
   }
-  $("reticle").classList.toggle("ready", typeof selected === "object" && !state.piloting);
+  selected = chooseTarget({ candidates, held: selected, surfaceHit });
+  const surface = selected !== null && typeof selected === "object" && !state.piloting;
+  $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
-  const aimedPart = !state.piloting && typeof selected === "object" ? selected.part : null;
+  const aimedPart = surface ? selected.part : null;
   if (ship.moored && aimedPart && ship.parts[aimedPart] && healthOf(ship.parts[aimedPart]) < 100) {
     $("guide").hidden = false;
     $("guide").textContent =
