@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cell, piece } from "../src/hull.js";
 import { starter } from "../src/parts.js";
-import { createState, step, toggleHelm } from "../src/sim.js";
+import { createState, liftPods, step, toggleHelm } from "../src/sim.js";
 
 // Step 2 wiring: with lift pods installed, vertical motion depends on installed
 // lift capacity vs weight. With no pods the ship keeps its original hover model.
@@ -47,4 +47,24 @@ test("an overloaded hull descends even at full lift input", () => {
 test("the starter has no lift pods and keeps the original climb", () => {
   // No pods: the original hover model still answers the lift input.
   assert.ok(pilot(null, 1, 0) > 1);
+});
+
+test("liftPods ignores a part whose type is an inherited key", () => {
+  // A client-supplied part type that is an Object.prototype member
+  // ("constructor", "toString", "__proto__") must not count as a lift pod.
+  // The old `LIFT[p.type] !== undefined` check passed for those and wrongly
+  // flipped the ship out of free hover into zero-capacity lift control.
+  const real = liftedHull(); // exactly one genuine "lift" pod
+  assert.equal(liftPods(real).length, 1);
+
+  for (const bogus of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
+    const parts = starter();
+    parts[cell(0, 2)] = piece(bogus, 0, 2);
+    assert.deepEqual(liftPods(parts), [], `type "${bogus}" was counted as a pod`);
+  }
+
+  // A genuine pod beside a bogus part: only the real one counts.
+  const mixed = liftedHull();
+  mixed[cell(0, -2)] = piece("constructor", 0, -2);
+  assert.equal(liftPods(mixed).length, 1);
 });

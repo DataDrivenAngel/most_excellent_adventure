@@ -347,11 +347,16 @@ function finCount(parts) {
 }
 
 // Installed lift pods as { type, health }, read from the ship's parts. An empty
-// list means no pods fitted, and fly keeps the original hover behaviour.
-function liftPods(parts) {
+// list means no pods fitted, and fly keeps the original hover behaviour. Guard
+// the lookup with `Object.hasOwn` so a client-supplied part type that is an
+// inherited key ("constructor", "toString", "__proto__") is not counted as a
+// pod: `LIFT[p.type] !== undefined` would be true for those and wrongly flip the
+// ship out of free hover into zero-capacity lift-pod control. Matches the
+// `Object.hasOwn` guard in lift.js `liftCapacity`.
+export function liftPods(parts) {
   const pods = [];
   for (const p of Object.values(parts)) {
-    if (LIFT[p.type] !== undefined) pods.push({ type: p.type, health: p.health });
+    if (Object.hasOwn(LIFT, p.type)) pods.push({ type: p.type, health: p.health });
   }
   return pods;
 }
