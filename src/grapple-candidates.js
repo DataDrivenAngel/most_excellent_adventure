@@ -88,6 +88,9 @@ export function isTargetValid(state, target) {
   return typeof resolved !== "number" || lineOfSight(ship, sightEye(player), point);
 }
 
+// An input component clamped to [-1, 1]; 0 when not a finite number.
+const unit = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(-1, v)) : 0);
+
 // One record per spar ring, in ring order, for targeting.js and the HUD:
 //   id       ring index
 //   point    the ring in world space as plain { x, y, z }, or null with no mount
@@ -104,8 +107,8 @@ export function grappleCandidates(state, camera, input = { x: 0, z: 0 }) {
   const direction = camera.getWorldDirection(new Vector3());
   const eye = grappleEye(player);
   const sight = sightEye(player);
-  const ix = Number.isFinite(input?.x) ? input.x : 0;
-  const iz = Number.isFinite(input?.z) ? input.z : 0;
+  const ix = unit(input?.x);
+  const iz = unit(input?.z);
   const inputLen = Math.hypot(ix, iz);
   return hooks.map((_, id) => {
     const world = anchor(ship, id);

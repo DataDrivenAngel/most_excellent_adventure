@@ -173,7 +173,8 @@ function finitePoint(v) {
 export function grappleTarget(ship, target) {
   if (Number.isInteger(target)) {
     const mounted = !custom(ship.parts) || moduleOf(ship.parts, "sail") !== undefined;
-    return target >= 0 && target < hooks.length && mounted ? target : null;
+    // + 0 turns -0 into 0, which is what a JSON round trip stores.
+    return target >= 0 && target < hooks.length && mounted ? target + 0 : null;
   }
   if (!target || typeof target !== "object") return null;
   if (Object.hasOwn(target, "fixed")) {
