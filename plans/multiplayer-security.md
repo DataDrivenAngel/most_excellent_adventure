@@ -1,6 +1,6 @@
 # Multiplayer security requirements
 
-Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Rows marked **Fixed** have been closed in `src/` since, with tests; the other rows were not rechecked. Owner: Security Director. Status: advisory.
+Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Rows marked **Fixed** have been closed in `src/` since, with tests; the other rows were not rechecked after `91203a2`. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
 
@@ -22,7 +22,7 @@ Measured with a probe script against the current `src/` on Node 24. The script i
 | `NaN` or `±Infinity` in `x`, `z`, `thrust` or `steer`, or `NaN` in `lift` | **Fixed.** Positions used to become `NaN` and `step()` threw within 1 to 3 ticks. `sanitizeCommand` now turns non-finite fields into 0 (`test/input-clamp.test.js`). | A2, M4 |
 | `reel: 50` on a rope | **Fixed.** The line used to pay out 50 times faster. `sanitizeCommand` now clamps `reel` to [-1, 1] and turns `NaN` into 0. | A2 |
 | `attach()` with an anchor from `JSON.parse` | Throws `TypeError: index.fixed.clone is not a function`. In a tick loop this stops the session for everyone. | M3, M4, A7 |
-| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | **Fixed.** Each used to return `NaN`. The `materials`, `LIFT` and `ITEMS` lookups now use `Object.hasOwn`, so these keys weigh as wood or count as zero (`test/parts.test.js`, `test/lift.test.js`, `test/cargo.test.js`). Blueprint version 2 saves `material`, and `assemble()` rejects unknown materials, so saved designs reach `materials` only with valid keys. Crate `contents` is not saved yet. | B6 |
+| `massOf()`, `liftCapacity()` and `crateMass()` with the key `"constructor"`, `"toString"` or `"__proto__"` | **Fixed** with the key as `material`, crate `item` or lift pod `type`. Each used to return `NaN`. The `materials`, `LIFT` and `ITEMS` lookups now use `Object.hasOwn`, so these keys weigh as wood or count as zero (`test/parts.test.js`, `test/lift.test.js`, `test/cargo.test.js`). Blueprint version 2 saves `material`, and `assemble()` rejects unknown materials, so saved designs reach `materials` only with valid keys. Crate `contents` is not saved yet. **Open:** with the key as a part `type`, `massOf()` still returns `NaN` (`massOf({ type: "constructor" })`); only `assemble()` checks `type` against `catalog`. | B6 |
 | Resubmit a blueprint of a ship with every part at 5 health | Every part returns at 100 health. `assemble()` rebuilds health, so a resubmitted design is a free repair. | B2 |
 | `assemble()` on a 121-part design (7.7 KB) | 4.6 ms per call. | B3 |
 | `assemble()` on a 355-part design (22.6 KB) | 50.8 to 57.8 ms per call across runs, about 3 ticks at 60 Hz. | B3 |

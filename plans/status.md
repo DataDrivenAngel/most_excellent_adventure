@@ -35,8 +35,8 @@ Durable states (merged / superseded / parked / in-flight), not tip hashes.
 
 | Branch | Content state | Note |
 | --- | --- | --- |
-| `sim-input-clamp`, `devops-ci-bench`, `security-multiplayer`, `architecture-boundaries`, `blueprint-material-persist`, `cargo-mass`, `part-materials`, `builder-ui`, `round4-physics` | **Merged, deleted** | Content is on dev. The branches no longer exist on `origin`. |
-| `fix-lift-nan`, `physics-inertia-test` | **Superseded, deleted** | The same fixes landed on dev under other commits. |
+| `sim-input-clamp`, `devops-ci-bench`, `security-multiplayer`, `architecture-boundaries`, `blueprint-material-persist`, `cargo-mass`, `part-materials`, `builder-ui`, `round4-physics` | **Merged, deleted** | Content is on dev. The branches no longer exist on `origin`. `sim-input-clamp` was refined on dev by `9845b0a` (null and non-object guard) and `4414e61` (field tests, exported `sanitizeCommand`). `devops-ci-bench` landed through integration commit `5199d1a`. `architecture-boundaries` includes `ec731f5`, one of the non-project-address commits in the identity cleanup below. |
+| `fix-lift-nan`, `physics-inertia-test` | **Superseded, deleted** | The same fixes landed on dev under other commits; the connected equal-mass ballast inertia test landed as `e92a022`. |
 | `qa-wind-trace` | **Superseded, deleted** | `test/trace.test.js` on dev replays a fixed-wind sail trace at 30, 60 and 120 fps. |
 | `sail-force` | **Superseded, deleted** | Sail force landed in `fly()` in `src/sim.js`, using the maths in `src/aero.js`. There is no `src/sail.js`. Sail-centre torque is still open. |
 | `sim-foundation` | **Parked** | Stream A commits 1-2 add `src/snapshot.js` + `src/commands.js` = the netcode seam = William's. Commit 3 (clamping) already merged. Not merged regardless of identity/review. Prior art for William's handoff. |
