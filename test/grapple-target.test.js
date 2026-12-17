@@ -185,3 +185,43 @@ test("a surface target is stale once out of reach; garbage is never valid", () =
     assert.equal(isTargetValid(s, junk), false, `accepted ${JSON.stringify(junk)}`);
   }
 });
+
+test("a ring target goes stale exactly once as the ship drifts out of reach", () => {
+  const s = createState();
+  s.player.pos.set(1, 0, 12); // on the practice island
+  s.player.onIsland = true;
+  const history = [];
+  for (let i = 0; i < 600; i++) {
+    s.ship.vel.x = 6; // hold a steady drift against the hull's drag
+    step(s);
+    history.push(isTargetValid(s, 0));
+  }
+  assert.equal(history[0], true);
+  assert.equal(history.at(-1), false);
+  const flips = history.filter((v, i) => i > 0 && v !== history[i - 1]).length;
+  assert.equal(flips, 1);
+});
+
+test("a rope from a parsed-JSON target swings exactly like one from vectors", () => {
+  const pose = (s) => [...s.player.pos.toArray(), ...s.player.vel.toArray(), s.player.rope?.length];
+  const a = airborne(createState());
+  const b = airborne(createState());
+  const fixed = new Vector3(-2, 6, 3);
+  attach(a, { fixed });
+  attach(b, JSON.parse(JSON.stringify({ fixed })));
+  assert.deepEqual(b.player.rope, a.player.rope);
+  for (let t = 0; t < 120; t++) {
+    step(a, { x: 1, reel: -0.5 });
+    step(b, { x: 1, reel: -0.5 });
+    assert.deepEqual(pose(b), pose(a), `diverged at tick ${t + 1}`);
+  }
+  assert.ok(a.player.rope);
+});
+
+test("a ring rope on an intact custom hull holds over many ticks", () => {
+  const s = airborne(customShip());
+  attach(s, 1);
+  for (let i = 0; i < 120; i++) step(s, { reel: -1 });
+  assert.equal(s.player.rope?.index, 1);
+  assert.ok(s.player.pos.toArray().every(Number.isFinite));
+});
