@@ -206,6 +206,8 @@ kbd {
   text-align: left;
 }
 #resume { margin: 0 0 6px; min-width: 100px; min-height: 32px; }
+#grappleSetting { display: block; margin: 0 0 10px; }
+#grappleMode { margin-left: 6px; min-height: 24px; font: inherit; }
 #reticle, .hook {
   position: absolute;
   border-radius: 50%;

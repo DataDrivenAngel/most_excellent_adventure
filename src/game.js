@@ -2,6 +2,12 @@ import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { clampAltitude, formatAltitudeTarget, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
+import {
+  grappleAction,
+  loadGrappleMode,
+  parseGrappleMode,
+  saveGrappleMode,
+} from "./grapple-controls.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -141,6 +147,7 @@ function pause(value) {
   if (paused && document.pointerLockElement) document.exitPointerLock();
   jump = false;
   keys.clear();
+  releaseButtons();
   $("alert").hidden = !paused;
   $("pause").setAttribute("aria-label", paused ? "Resume" : "Pause");
   $("pause").title = paused ? "Resume (Esc)" : "Pause (Esc)";
@@ -150,18 +157,58 @@ function pause(value) {
   );
 }
 const markers = [$("marker"), $("port")];
-// The grapple target F fires at: a ring index, { local, part, type } on the
-// ship, { fixed } on an island, or null when nothing valid is held.
+// The grapple target the grapple button fires at: a ring index,
+// { local, part, type } on the ship, { fixed } on an island, or null when
+// nothing valid is aimed at.
 let selected = 0;
-function toggleRope(index) {
-  if (paused) return;
-  const active = state.player.rope;
-  if (active && (index === undefined || index === active.index)) state.player.rope = null;
-  else {
-    const target = index ?? selected;
-    if (isTargetValid(state, target)) attach(state, target);
+// Reading localStorage can itself throw (blocked storage), so ask defensively.
+function settings() {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null;
   }
 }
+let grappleMode = loadGrappleMode(settings());
+let reelIn = false;
+// Right click, F and the touch Grapple button. A ring marker tap passes its
+// ring index; otherwise the target is this frame's aimed choice.
+function grapple(phase, index) {
+  if (paused && phase === "down") return;
+  const rope = state.player.rope;
+  const target = index ?? selected;
+  const action = grappleAction({
+    button: "grapple",
+    phase,
+    tethered: !!rope,
+    current: rope ? rope.index : null,
+    target: isTargetValid(state, target) ? target : null,
+    mode: grappleMode,
+  });
+  if (action === "attach" || action === "switch") attach(state, target);
+  if (action === "release") state.player.rope = null;
+}
+// Left click: reel in while held on a rope.
+function primary(phase) {
+  if (paused && phase === "down") return;
+  const action = grappleAction({ button: "primary", phase, tethered: !!state.player.rope });
+  reelIn = action === "reel-in";
+  if (action === "primary") onPrimaryAction();
+}
+// Left click off the rope. Reserved for mining, which is not built yet.
+function onPrimaryAction() {}
+let mouseHeld = 0;
+// A Hold-mode rope and a held reel end when the window loses the buttons.
+function releaseButtons() {
+  mouseHeld = 0;
+  grapple("up");
+  primary("up");
+}
+$("grappleMode").value = grappleMode;
+$("grappleMode").onchange = (e) => {
+  grappleMode = parseGrappleMode(e.target.value);
+  saveGrappleMode(settings(), grappleMode);
+};
 function openYard() {
   if (!canRefit()) return;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -244,7 +291,7 @@ setInterval(showTime, 10000);
 $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
 markers.forEach((m, i) => {
-  m.onclick = () => toggleRope(i);
+  m.onclick = () => grapple("down", i);
 });
 function press(code) {
   if (code === "KeyB") return openYard();
@@ -282,7 +329,8 @@ function press(code) {
   if (code === "Space" && !state.piloting) {
     if (state.player.rope) {
       jump = false;
-      return toggleRope();
+      state.player.rope = null;
+      return;
     }
     jump = true;
   }
@@ -293,35 +341,53 @@ function press(code) {
       pitch = -0.07;
     }
   }
-  if (code === "KeyF") toggleRope();
+  if (code === "KeyF") grapple("down");
   keys.add(code);
 }
+function release(code) {
+  keys.delete(code);
+  if (code === "KeyF") grapple("up");
+}
 $("climbLadder").onclick = () => press("KeyC");
-const touch = setupTouch(press, (code) => keys.delete(code));
+const touch = setupTouch(press, release);
 window.addEventListener("keydown", (e) => {
   if (yard.dialog.open) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (!e.repeat) press(e.code);
 });
-window.addEventListener("keyup", (e) => keys.delete(e.code));
-window.addEventListener("blur", () => keys.clear());
+window.addEventListener("keyup", (e) => release(e.code));
+window.addEventListener("blur", () => {
+  keys.clear();
+  releaseButtons();
+});
 // Drag also works when the browser doesn't allow pointer lock.
 function look(dx, dy) {
   if (paused) return;
   yaw -= dx * 0.004;
   pitch = T.MathUtils.clamp(pitch - dy * 0.004, -1.52, 1.52);
 }
+// A second mouse button pressed or released while another is held arrives as
+// pointermove, not pointerdown or pointerup, so compare the held buttons.
+// Right (2) grapples with or without pointer lock; left (1) is the primary
+// button only under pointer lock, since unlocked it looks and takes the lock.
+function mouseButtons(e) {
+  if (e.pointerType !== "mouse") return;
+  const changed = e.buttons ^ mouseHeld;
+  mouseHeld = e.buttons;
+  if (changed & 2) grapple(e.buttons & 2 ? "down" : "up");
+  if (changed & 1) primary(e.buttons & 1 && document.pointerLockElement === canvas ? "down" : "up");
+}
+canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
   if (paused) return;
-  if (document.pointerLockElement === canvas) {
-    toggleRope();
-    return;
-  }
+  mouseButtons(e);
+  if (document.pointerLockElement === canvas || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, moved: false };
 };
 canvas.onpointermove = (e) => {
+  mouseButtons(e);
   if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
   else if (drag) {
     const dx = e.clientX - drag.x,
@@ -331,7 +397,8 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onpointerup = (e) => {
-  if (drag && !drag.moved && e.pointerType === "mouse")
+  mouseButtons(e);
+  if (drag && !drag.moved && e.pointerType === "mouse" && e.button === 0)
     canvas.requestPointerLock?.()?.catch(() => {});
 };
 canvas.onlostpointercapture = () => {
@@ -351,7 +418,7 @@ function update() {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
     jump,
-    reel: keys.has("KeyE") - keys.has("KeyQ"),
+    reel: T.MathUtils.clamp(keys.has("KeyE") - keys.has("KeyQ") - reelIn, -1, 1),
   });
   jump = false;
 }
