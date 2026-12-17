@@ -306,3 +306,24 @@ test("a state with no or a non-boolean arming reads as not armed until a neutral
     assert.equal(s.ship.moored, null);
   }
 });
+
+test("a throttle on the tick the helm tile is gone leaves nobody casting off", () => {
+  // The helm tile can be gone before the helm-loss fallback drops the pilot
+  // (shot away, or a restored state); nobody is left to command the ship.
+  for (const command of [{ thrust: 1 }, { lift: 1 }, { thrust: -1, lift: -1 }]) {
+    const s = createState();
+    install(s, example(false), true);
+    s.ship.wind.set(WIND.x, 0, WIND.z);
+    assert.equal(moor(s), true);
+    toggleHelm(s);
+    step(s, {});
+    const helm = Object.keys(s.ship.parts).find((id) => s.ship.parts[id].type === "helm");
+    delete s.ship.parts[helm];
+    const berth = s.ship.pos.clone();
+    step(s, command);
+    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off`);
+    assert.equal(s.ship.trialRunning, false);
+    for (let i = 0; i < 120; i++) step(s, command);
+    assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, "the helmless ship left its berth");
+  }
+});
