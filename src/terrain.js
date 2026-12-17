@@ -79,8 +79,10 @@ export const docks = [
 ];
 
 // Room (m) a landing keeps from the island's rim in eight directions, so a
-// player set down there stands on the walkable top and not on its edge.
-const LANDING_CLEARANCE = 1;
+// player set down there stands well inside the walkable top. The practice
+// island's top reaches only 3.5 m from its centre: 1.5 m still finds it a
+// landing, 2 m does not.
+const LANDING_CLEARANCE = 1.5;
 // Spacing (m) of the search from a dock toward its island's centre.
 const LANDING_STEP = 0.25;
 

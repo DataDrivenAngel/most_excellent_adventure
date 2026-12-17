@@ -607,13 +607,18 @@ function nearestFooting(parts, local) {
   return best;
 }
 
-// Take the pilot off a helm that is gone and set them down where something
-// holds them up: on the nearest dock's island first, else on the nearest deck
-// square still fitted. With neither, they keep their pose and velocity and fall
-// under normal physics; grounded is never set without a surface under them.
+// Take the pilot off a helm that is gone and set them down (see setDown).
 function recoverPilot(state) {
-  const { player: p, ship } = state;
   state.piloting = false;
+  setDown(state);
+}
+
+// Set the player down where something holds them up: on the nearest dock's
+// island first, else on the nearest deck square still fitted. With neither,
+// they keep their pose and velocity and fall under normal physics; grounded is
+// never set without a surface under them.
+function setDown(state) {
+  const { player: p, ship } = state;
   p.run.setScalar(0);
   p.rope = null;
   p.climb = null;
@@ -823,7 +828,10 @@ export function step(state, input = {}) {
     p.run.y = 0;
     p.run.clampLength(0, 7);
   }
-  if (local.y < -30) {
+  // A custom hull without a helm has no station to respawn at, so a deep fall
+  // sets the player down as a helm loss does.
+  if (local.y < -30 && custom(ship.parts) && !moduleOf(ship.parts, "helm")) setDown(state);
+  else if (local.y < -30) {
     p.pos.copy(deckWorld(ship, station(ship, false)));
     p.vel.copy(ship.vel);
     p.run.setScalar(0);

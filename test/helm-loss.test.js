@@ -218,8 +218,9 @@ test("a deep fall from a helmless hull with no dock lands on the nearest deck sq
     assert.equal(respawns, 1);
     assert.equal(floating, 0);
     assert.ok(s.player.grounded && !s.player.onIsland);
+    // The player fell straight below the origin: the keel square is nearest.
     const feet = deckLocal(s.ship, s.player.pos);
-    assert.ok(feet.distanceTo({ x: -3, y: 0, z: 0 }) < 1e-6, `feet at ${feet.toArray()}`);
+    assert.ok(feet.distanceTo({ x: 0, y: 0, z: 0 }) < 1e-6, `feet at ${feet.toArray()}`);
   });
 });
 
