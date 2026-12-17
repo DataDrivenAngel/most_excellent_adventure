@@ -28,6 +28,10 @@ export const chest = 0.85;
 // fades to nothing once the player moves 10 m/s the way they steer, so pumping
 // builds a swing without building speed without bound.
 export const TETHER_STEER = 6;
+// Ground run speeds (m/s) relative to the deck or island underfoot. Sprint has
+// no stamina cost.
+export const RUN_SPEED = 4.5;
+export const SPRINT_SPEED = 7;
 const HEAD = 1.95;
 // Effective sail area in m^2 for the aero force model.
 const SAIL_AREA = 12;
@@ -628,6 +632,7 @@ export function sanitizeCommand(input) {
     x: finite(c.x),
     z: finite(c.z),
     jump: c.jump === true,
+    sprint: c.sprint === true,
     thrust: unit(c.thrust),
     steer: unit(c.steer),
     lift: unit(c.lift),
@@ -638,7 +643,7 @@ export function sanitizeCommand(input) {
 export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
-  const { x, z, jump, reel } = command;
+  const { x, z, jump, reel, sprint } = command;
   state.time += DT;
   // Advance the trial clock only while a run is under way (left a dock, not yet
   // re-moored). A ship that never docks keeps trialRunning false, so this is
@@ -683,7 +688,7 @@ export function step(state, input = {}) {
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
     // Accelerate relative to the surface. A directional jump gets an immediate push.
-    const target = move.multiplyScalar(4.5);
+    const target = move.multiplyScalar(sprint ? SPRINT_SPEED : RUN_SPEED);
     if (jump && target.lengthSq() > 0) p.run.copy(target);
     else p.run.add(target.sub(p.run).clampLength(0, DT * 38));
     if (p.onIsland) p.vel.copy(p.run);

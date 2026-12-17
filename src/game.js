@@ -419,6 +419,7 @@ function update() {
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
     jump,
     reel: T.MathUtils.clamp(keys.has("KeyE") - keys.has("KeyQ") - reelIn, -1, 1),
+    sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
   });
   jump = false;
 }

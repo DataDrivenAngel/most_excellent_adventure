@@ -55,8 +55,9 @@ test("sprinting on deck runs at the sprint speed relative to the deck", () => {
 test("sprinting on a moving ship is relative to the deck", () => {
   const s = onDeck();
   s.ship.vel.x = 5;
-  frames(s, 15, { z: 1, sprint: true });
-  assert.ok(Math.abs(deckSpeed(s, 10, { z: 1, sprint: true }) - 7) < 0.1);
+  frames(s, 15, { x: 1, sprint: true });
+  assert.ok(s.ship.vel.x > 3, "the ship is still moving");
+  assert.ok(Math.abs(deckSpeed(s, 10, { x: 1, sprint: true }) - 7) < 0.05);
   assert.ok(s.player.grounded && !s.player.onIsland);
 });
 
