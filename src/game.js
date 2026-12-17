@@ -25,7 +25,7 @@ import {
   unmoor,
 } from "./sim.js";
 import { sky } from "./sky.js";
-import { pickTarget } from "./targeting.js";
+import { chooseTarget } from "./targeting.js";
 import { setupTouch } from "./touch.js";
 import { formatTrial } from "./trial-format.js";
 import { makeWind } from "./wind.js";
@@ -456,12 +456,6 @@ function render() {
     }
     line.instanceMatrix.needsUpdate = true;
   }
-  // Prefer a ring when aiming directly at it. Score every visible ring on camera
-  // aim, input direction and distance, and keep the held ring unless another clearly
-  // beats it, so near-equal rings do not flicker (see src/targeting.js). A held
-  // target that went out of reach or sight, or whose part is gone, is dropped.
-  if (selected !== null && !isTargetValid(state, selected)) selected = null;
-  const held = typeof selected === "number" ? selected : null;
   // Movement input in world space, matching update()'s stick-to-world mapping.
   const ix = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
   const iz = T.MathUtils.clamp(keys.has("KeyS") - keys.has("KeyW") + touch.axes.z, -1, 1);
@@ -470,27 +464,32 @@ function render() {
     z: iz * Math.cos(yaw) - ix * Math.sin(yaw),
   };
   const candidates = grappleCandidates(state, camera, input);
-  let best = -Infinity;
   candidates.forEach((c, i) => {
-    if (c.align > best) best = c.align;
     const marker = markers[i];
     marker.hidden = !c.visible;
     if (!c.screen) return;
     marker.style.left = `${(c.screen.x + 1) * 50}%`;
     marker.style.top = `${(1 - c.screen.y) * 50}%`;
   });
-  const ring = pickTarget(candidates, held);
-  if (ring !== null) selected = ring;
+  // F fires at this frame's choice between the rings and the surface under the
+  // reticle (chooseTarget in src/targeting.js). Only the held ring's hysteresis
+  // carries over from the last frame, so F never fires at a stale pick.
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
-  if (best < 0.997 && hit && hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85)) <= 24) {
+  let surfaceHit = null;
+  if (hit) {
+    const distance = hit.point.distanceTo(p.pos.clone().addScaledVector(up, 0.85));
     if (hit.object.parent === boat) {
       const part = hit.object.userData.part;
-      const local = boat.worldToLocal(hit.point);
+      const local = boat.worldToLocal(hit.point.clone());
       if (part) local.sub(ship.parts[part]);
-      selected = { local, part, type: part ? ship.parts[part].type : undefined };
-    } else selected = { fixed: hit.point };
+      surfaceHit = {
+        target: { local, part, type: part ? ship.parts[part].type : undefined },
+        distance,
+      };
+    } else surfaceHit = { target: { fixed: hit.point }, distance };
   }
+  selected = chooseTarget({ candidates, held: selected, surfaceHit });
   const surface = selected !== null && typeof selected === "object" && !state.piloting;
   $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.

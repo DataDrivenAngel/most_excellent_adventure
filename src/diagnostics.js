@@ -4,7 +4,7 @@
 
 import { Ray, Vector3 } from "../vendor/three.core.min.js";
 import { grappleCandidates } from "./grapple-candidates.js";
-import { pickTarget, STICKY, scoreCandidate, scoreTerms } from "./targeting.js";
+import { chooseTarget, STICKY, scoreCandidate, scoreTerms } from "./targeting.js";
 import { islands } from "./terrain.js";
 
 const sectors = 32;
@@ -47,12 +47,13 @@ export function groundInfo(x, z) {
 //   terms    { align, input, distance }, each already weighted
 //   sticky   the hysteresis bonus applied (0 or STICKY)
 //   eligible visible and within rope reach, so pickTarget may choose it
-//   picked   the ring pickTarget chooses this frame
+//   picked   the ring F fires at this frame (chooseTarget; the playground has no
+//            surface aim)
 // Eligible entries come first, each group by descending score. Ties keep ring
 // order, as pickTarget does, so the pick (when there is one) is always first.
 export function grappleTargetScores(state, camera, { input, held = null } = {}) {
   const candidates = grappleCandidates(state, camera, input);
-  const pick = pickTarget(candidates, held);
+  const pick = chooseTarget({ candidates, held });
   const entries = candidates
     .filter((c) => c.point)
     .map((c) => {

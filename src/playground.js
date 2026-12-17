@@ -107,8 +107,7 @@ export function start(canvas, overlay) {
   const keys = new Set();
   let jump = false;
   let drag = null;
-  // The ring F fires at, kept like game.js keeps its selection: the frame's pick
-  // replaces it, and it is dropped once it goes out of reach or sight.
+  // The ring F fires at: each frame's pick, or null, as in game.js.
   let held = null;
   function toggleRope() {
     const p = state.player;
@@ -189,7 +188,7 @@ export function start(canvas, overlay) {
   const yes = (b) => (b ? "yes" : "no ");
   // One candidate per line: total, weighted terms, the gates, and the pick.
   function scoreLine(e) {
-    const mark = e.picked ? "  <- pick" : e.id === held ? "  <- held" : "";
+    const mark = e.picked ? "  <- pick" : "";
     return (
       `  ${e.label}  ${num(e.score)} = align ${term(e.terms.align)} input ${term(e.terms.input)}` +
       ` dist ${term(e.terms.distance)} (${num(e.distance)} m) sticky ${term(e.sticky)}` +
@@ -199,10 +198,8 @@ export function start(canvas, overlay) {
   function drawOverlay(renderDt, simSteps) {
     const p = state.player;
     const ground = groundInfo(p.pos.x, p.pos.z);
-    if (held !== null && !isTargetValid(state, held)) held = null;
     const scores = grappleTargetScores(state, camera, { input: worldInput(), held });
-    const pick = scores.find((e) => e.picked);
-    if (pick) held = pick.id;
+    held = scores.find((e) => e.picked)?.id ?? null;
     contactDot.visible = !!ground;
     normalLine.visible = !!ground;
     if (ground) {
