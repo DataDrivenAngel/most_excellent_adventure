@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { example } from "../src/hull.js";
+import { anchor, createState, install, moor } from "../src/sim.js";
+import { docks, groundAt } from "../src/terrain.js";
+import { Vector3 } from "../vendor/three.core.min.js";
+
+const layout = await import("../src/mooring-layout.js").catch(() => ({}));
+
+// Where each dock's mooring post stands, and the line from a moored hull to it.
+// Plain data from terrain and ship state; no scene objects. The module is loaded
+// softly, so each test fails on its own assertion while it is missing.
+
+// A post stands this close to its dock point at most, so the rope stays short.
+const POST_REACH = 8;
+// The line from any moored hull to its post is never longer than this (m).
+const LINE_MAX = 14;
+
+const json = (value) => JSON.parse(JSON.stringify(value));
+
+function mooredAt(dockIndex, parts) {
+  const s = createState();
+  if (parts) install(s, parts, true);
+  const dock = docks[dockIndex];
+  s.ship.pos.set(dock.x + 1, dock.y + 1, dock.z - 1);
+  assert.equal(moor(s), true);
+  return s;
+}
+
+// The world point of each candidate on the hull, through the sim's own pose.
+function candidates(ship) {
+  const placed = Object.entries(ship.parts).filter(([, p]) => Number.isFinite(p.x));
+  if (placed.length > 0)
+    return placed.map(([part]) => anchor(ship, { local: new Vector3(), part }));
+  return layout.STARTER_CLEATS.map((c) => anchor(ship, { local: new Vector3(c.x, c.y, c.z) }));
+}
+
+function nearestCandidate(ship, to) {
+  let best = null;
+  for (const point of candidates(ship)) {
+    const d = Math.hypot(point.x - to.x, point.y - to.y, point.z - to.z);
+    if (!best || d < best.d) best = { point, d };
+  }
+  return best.point;
+}
+
+const near = (a, b, label) => {
+  for (const k of ["x", "y", "z"]) assert.ok(Math.abs(a[k] - b[k]) < 1e-9, `${label} ${k}`);
+};
+
+test("every dock has a post on real ground, outside the berth and close by", () => {
+  for (let i = 0; i < docks.length; i++) {
+    const dock = docks[i];
+    const post = layout.dockPost(i);
+    assert.ok(post, `dock ${i} has no post`);
+    const ground = groundAt(post.x, post.z);
+    assert.notEqual(ground, null, `dock ${i} post is over open air`);
+    assert.equal(post.y, ground);
+    const reach = Math.hypot(post.x - dock.x, post.z - dock.z);
+    assert.ok(reach > dock.r, `dock ${i} post inside the berth (${reach} m)`);
+    assert.ok(reach <= POST_REACH, `dock ${i} post ${reach} m from the dock`);
+    assert.ok(post.height > 0);
+    assert.deepEqual(json(post), post);
+  }
+});
+
+test("a bad dock index has no post", () => {
+  for (const index of [-1, 99, 1.5, Number.NaN, "0", null, undefined]) {
+    assert.equal(layout.dockPost(index), null, `index ${String(index)}`);
+  }
+});
+
+test("no line while the ship is not moored", () => {
+  assert.equal(layout.mooringLine(createState()), null);
+});
+
+test("moored at spawn the line runs to dock 0, at the destination to dock 1", () => {
+  for (const index of [0, 1]) {
+    const s = mooredAt(index);
+    const line = layout.mooringLine(s);
+    assert.ok(line, `no line at dock ${index}`);
+    assert.equal(line.dock, index);
+    const post = layout.dockPost(index);
+    assert.deepEqual(line.to, { x: post.x, y: post.y + post.height, z: post.z });
+    const { from, to } = line;
+    const length = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+    assert.ok(Math.abs(line.length - length) < 1e-9);
+    assert.deepEqual(json(line), line);
+  }
+});
+
+test("turning half a circle at the berth moves the line to the nearest part", () => {
+  for (const parts of [undefined, example(true)]) {
+    const s = mooredAt(0, parts);
+    const starts = [];
+    for (let k = 0; k <= 8; k++) {
+      s.ship.yaw = (k * Math.PI) / 8;
+      const line = layout.mooringLine(s);
+      near(line.from, nearestCandidate(s.ship, line.to), `yaw step ${k}`);
+      assert.ok(line.length <= LINE_MAX, `line ${line.length} m at yaw step ${k}`);
+      starts.push(line.from);
+    }
+    assert.notDeepEqual(starts[0], starts[8], "the far side of the hull should take the line");
+  }
+});
+
+test("the line is deterministic and the same from a state restored from JSON", () => {
+  const a = layout.mooringLine(mooredAt(1, example(false)));
+  const b = layout.mooringLine(mooredAt(1, example(false)));
+  assert.deepEqual(a, b);
+  const s = mooredAt(1, example(false));
+  const restored = json(s);
+  assert.deepEqual(layout.mooringLine(restored), layout.mooringLine(s));
+});
+
+test("garbage state gives no line and never throws", () => {
+  const cases = [
+    (s) => {
+      s.ship.parts = {};
+    },
+    (s) => {
+      s.ship.parts = null;
+    },
+    (s) => {
+      s.ship.pos.x = Number.NaN;
+    },
+    (s) => {
+      s.ship.yaw = Number.NaN;
+    },
+    (s) => {
+      s.ship.bank = Number.POSITIVE_INFINITY;
+    },
+    (s) => {
+      s.ship.moored = { x: Number.NaN };
+    },
+    (s) => {
+      s.ship.parts = { hull: { type: "keel", x: Number.NaN, z: 0, health: 100 } };
+    },
+    (s) => {
+      s.ship.pos = null;
+    },
+  ];
+  for (const [i, spoil] of cases.entries()) {
+    const s = mooredAt(0);
+    spoil(s);
+    assert.equal(layout.mooringLine(s), null, `case ${i}`);
+  }
+  assert.equal(layout.mooringLine({}), null);
+  assert.equal(layout.mooringLine(null), null);
+});
