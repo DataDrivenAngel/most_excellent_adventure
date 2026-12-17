@@ -16,8 +16,8 @@ import { damage, starter, stats } from "./parts.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide, dockImpact } from "./contact.js";
-import { ceilingAt, dockLanding, groundAt, nearestDock } from "./terrain.js";
+import { collide, dockContact } from "./contact.js";
+import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
@@ -35,6 +35,15 @@ const SAIL_LEEWAY = 0.35;
 // (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
 const MOOR_MAX_SPEED = 2;
 const MOOR_MAX_RISE = 4;
+// Closing speed (m/s) above which a contact counts as an impact and shows on
+// the HUD; parts.damage only removes health above 3 m/s.
+const IMPACT_SPEED = 1;
+// Seconds an impact stays on ship.impact for the HUD.
+const IMPACT_SHOW = 1.5;
+// Ticks the hull must stay clear of a dock, outside its berth, before touching
+// it again counts as a new impact. Hysteresis, so jitter at the sensor edge
+// cannot repeat the damage.
+const DOCK_REARM_TICKS = 30;
 // How far above the feet (m) a deck ledge may be and still be grabbed.
 const LEDGE_REACH = 1.7;
 // Rudder authority rises with apparent airflow and saturates at RUDDER_FULL
@@ -55,23 +64,21 @@ const FIN_MAX = 0.85;
 const ENGINE_DRAW = 300;
 const CHARGE_PER_FUEL = 1;
 
-// Try to moor to the nearest dock. Succeeds only when a dock is within its
-// radius horizontally, close enough in altitude, and the ship is slow; then the
-// ship holds that berth until unmoored. Returns whether it moored.
+// True when the ship's origin is inside a dock's berth: within its radius
+// horizontally and close enough in altitude.
+function inBerth(ship, dock) {
+  const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
+  return reach <= dock.r && Math.abs(ship.pos.y - dock.y) <= MOOR_MAX_RISE;
+}
+
+// Try to moor to the nearest dock. Succeeds only when the ship is in that
+// dock's berth and slow; then the ship holds the berth until unmoored. A
+// refused attempt changes nothing: dock damage comes from contact (see
+// dockStrike), never from pressing the key. Returns whether it moored.
 export function moor(state) {
   const { ship } = state;
   const dock = nearestDock(ship.pos.x, ship.pos.z);
-  if (!dock) return false;
-  const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
-  if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > MOOR_MAX_RISE) return false;
-  if (ship.vel.length() > MOOR_MAX_SPEED) {
-    // Came in too hot to berth: a dock impact (roadmap sec 5). Attribute the
-    // damage to the part nearest the dock, like an island strike, then refuse
-    // the moor so the pilot must slow down and try again.
-    const hit = dockImpact(ship, dock);
-    if (hit && hit.speed > 1) damage(ship.parts, hit);
-    return false;
-  }
+  if (!dock || !inBerth(ship, dock) || ship.vel.length() > MOOR_MAX_SPEED) return false;
   // Trial timing (roadmap sec 4): record the speed this trial arrived at and
   // stop the clock as the ship berths.
   ship.dockingSpeed = ship.vel.length();
@@ -79,7 +86,39 @@ export function moor(state) {
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
   ship.vel.setScalar(0);
   ship.turn = 0;
+  // A berthed ship counts as touching its dock, so casting off and brushing
+  // the dock on the way out is not a fresh strike.
+  ship.dockContact = { dock: docks.indexOf(dock), clear: 0 };
   return true;
+}
+
+function strike(state, hit) {
+  damage(state.ship.parts, hit);
+  state.ship.impact = { part: hit.part, speed: hit.speed, until: state.time + IMPACT_SHOW };
+}
+
+// Dock contact, once per contact episode. The dock is a contact sensor, not a
+// solid: nothing pushes the hull out, because a ship must be able to sit in its
+// berth. A touch that begins an episode faster than IMPACT_SPEED strikes the
+// part driven hardest into the dock, unless the ship is moored. The episode
+// (ship.dockContact) lasts while the hull touches the dock or sits in its
+// berth, and ends after DOCK_REARM_TICKS ticks clear of both.
+function dockStrike(state) {
+  const { ship } = state;
+  const hit = dockContact(ship);
+  const episode = ship.dockContact;
+  if (hit) {
+    if (episode?.dock === hit.dock) episode.clear = 0;
+    else {
+      ship.dockContact = { dock: hit.dock, clear: 0 };
+      if (!ship.moored && hit.speed > IMPACT_SPEED) strike(state, hit);
+    }
+    return;
+  }
+  if (!episode) return;
+  const dock = docks[episode.dock];
+  if (dock && inBerth(ship, dock)) episode.clear = 0;
+  else if (++episode.clear >= DOCK_REARM_TICKS) ship.dockContact = null;
 }
 
 // Release a moored ship so it answers wind, lift and the pilot again. Leaving a
@@ -109,6 +148,7 @@ export function createState() {
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
       moored: null, // { x, y, z } berth while moored to a dock, else null
+      dockContact: null, // { dock, clear } while touching or berthed at docks[dock], see dockStrike
       debris: [], // free bodies shed from broken sections, see detachBroken
       power: 0, // current charge; maxPower 0 means no store fitted (engines unlimited)
       maxPower: 0,
@@ -658,10 +698,8 @@ export function step(state, input = {}) {
   const deckPoint = deckLocal(ship, p.pos);
   fly(ship, state.time, piloting ? command : {});
   const contact = collide(ship);
-  if (contact && contact.speed > 1) {
-    damage(ship.parts, contact);
-    ship.impact = { ...contact, until: state.time + 1.5 };
-  }
+  if (contact && contact.speed > IMPACT_SPEED) strike(state, contact);
+  dockStrike(state);
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   detachBroken(state);
   // Helm-tile-lost recovery (roadmap sec 6): a custom hull whose helm tile
