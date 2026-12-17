@@ -6,7 +6,7 @@
 // fly(), and lift-readout.js gives the builder's summary.
 
 // Lift-module type -> maximum upward force in newtons at full health.
-// These are the planned lift pods; a later slice adds them to the hull catalog.
+// These are the Lift and Light lift pods in the hull.js catalog.
 export const LIFT = {
   lift: 14000,
   liftLight: 8000,
