@@ -395,8 +395,11 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #tools, .yard-buttons { gap: 4px; }
   #levels button { padding: 0 3px; }
 }
+@media (max-width: 1180px) {
+  #trimKeys, #reefKeys { display: none; }
+}
 @media (max-width: 960px) {
-  footer { font-size: 12px; gap: 10px; }
+  footer { font-size: 12px; gap: 7px; }
   footer span { gap: 4px; }
   #parts { font-size: 14px; padding: 0 8px; }
   #parts img { width: 24px; height: 24px; }
@@ -404,7 +407,7 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #guide { top: 116px; }
 }
 @media (max-width: 820px) {
-  footer { font-size: 11px; gap: 7px; }
+  footer { font-size: 11px; gap: 5px; }
   kbd { padding: 3px 4px; font-size: 10px; min-width: 16px; }
 }
 @media (max-width: 740px) {
