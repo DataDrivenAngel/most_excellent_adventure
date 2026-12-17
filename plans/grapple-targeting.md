@@ -62,14 +62,35 @@ The scoring above was right, but the numbers fed to it were not.
   rings from the helm station.
 - **A held target could go stale.** The game kept its selection after the target
   moved out of reach or sight, after its part was removed, replaced or broken,
-  and after a custom hull lost its sail. `isTargetValid(state, target)` now runs
-  every frame and before F; a stale selection is dropped. A part target records
-  the part `type` it was aimed at, so a different part in the same slot does not
-  inherit it.
+  and after a custom hull lost its sail. The selection is now chosen afresh
+  every frame (see "Rings and surfaces"), and `isTargetValid(state, target)`
+  checks it again before F. A part target records the part `type` it was aimed
+  at, so a different part in the same slot does not inherit it.
+- **A hidden ring blocked the surface aim.** The game preferred a ring whenever
+  the camera was aimed at one, even a ring out of sight or reach. Aiming at a
+  ring behind the mast or an island then selected neither the ring nor the
+  surface, and F fired at an earlier frame's pick.
 - **A custom hull with no sail crashed the render loop.** `anchor()` added an
   undefined mount offset, which threw every frame while rings were listed, and
   inside `step()` while roped to a ring. `anchor()` now returns `null` for a ring
   with no mount, and that ring is never a candidate.
+
+## Rings and surfaces
+
+`chooseTarget({ candidates, held, surfaceHit })` in `src/targeting.js` decides
+what F fires at this frame. `game.js` passes the ring candidates, last frame's
+result and the first raycast hit under the reticle as `{ target, distance }`.
+In order:
+
+1. A visible ring in reach that the camera is aimed at (alignment of at least
+   `RING_AIM`, about 4.4 degrees) wins. The scores decide between several.
+2. Otherwise the surface under the reticle wins when it is within `MAX_RANGE`.
+3. Otherwise the best-scoring visible ring in reach wins.
+4. Otherwise the result is `null`.
+
+Only the held ring's hysteresis bonus carries over from the last frame. The
+result is a plain-data copy: a ring index, `{ fixed }` or
+`{ local, part?, type? }`.
 
 ## Simulation boundary
 
@@ -94,21 +115,27 @@ own numbers. `grappleTargetScores` in `src/diagnostics.js` runs the same
 candidates, score, reach limit and hysteresis as the game and returns each term
 (alignment, input, distance). The overlay lists one line per ring, marks the
 pick, colours the picked marker green and larger, and greys out rings that are
-out of sight or reach. F attaches to the shown pick only while it is valid.
+out of sight or reach. Its pick goes through `chooseTarget` with no surface, so
+F attaches to the ring on the "F ->" line, this frame's pick, and to nothing
+when that line reads "nothing".
 
 ## Files and tests
 
 - `src/grapple-candidates.js`: candidates, line of sight, target validity.
 - `src/sim.js`: `anchor`, `grappleTarget`, `attach`, rope release in `step()`.
-- `src/targeting.js`: `scoreTerms` exposes the weighted terms behind
-  `scoreCandidate`.
+- `src/targeting.js`: `chooseTarget` and `RING_AIM`; `scoreTerms` exposes the
+  weighted terms behind `scoreCandidate`.
 - `test/grapple-candidates.test.js`, `test/grapple-los.test.js`,
-  `test/grapple-target.test.js`, `test/diagnostics.test.js`.
+  `test/grapple-target.test.js`, `test/grapple-choose.test.js`,
+  `test/diagnostics.test.js`.
 
 ## Known limits
 
 - Sight tests the collider spheres, not the rendered meshes, so a line can pass
-  through the visible edge of a part or be blocked just outside it.
+  through the visible edge of a part or be blocked just outside it. The mast's
+  collider is 0.29 m across its axis and the drawn mast at most 0.1 m, so from
+  the far corners of a wide custom deck a ring is hidden by the collider while
+  the drawn mast leaves it in view.
 - Only rings get a sight check. A surface aim comes from a ray cast against the
   rendered scene, so it is in sight by construction.
 - `attach` still accepts any finite `{ fixed }` world point within reach. It does

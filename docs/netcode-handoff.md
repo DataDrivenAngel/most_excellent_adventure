@@ -58,9 +58,10 @@ William can build on.
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
   a full-sail force), altitude-hold trim, dock repair, and `install`. `attach`
   resolves its target through `grappleTarget` (a ring index with its mount
-  present, a finite `{ fixed }` world point, or a finite `{ local }` point on
-  an own-key part) and refuses anything past rope reach, so parsed-JSON targets
-  work and garbage is a no-op. It still accepts any finite world point in reach,
+  present, a finite `{ fixed }` world point, a finite `{ local }` point on an
+  own-key part, or, on the starter hull only, a finite part-less `{ local }`
+  point in the hull's frame) and refuses anything past rope reach, so
+  parsed-JSON targets work and garbage is a no-op. It still accepts any finite world point in reach,
   including empty air, and does not check line of sight. Others trust their
   arguments outright: `climbLadder`, `grabLedge` and grapple release are
   similar.
