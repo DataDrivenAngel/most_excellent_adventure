@@ -1,0 +1,462 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ALTITUDE_CEILING, ALTITUDE_FLOOR, createState, step, toggleHelm } from "../src/sim.js";
+import { docks, islands } from "../src/terrain.js";
+import {
+  AUTHORED,
+  CELL_SIZE,
+  cellIslands,
+  cellMargin,
+  cellOf,
+  DECK_HIGH,
+  DECK_LOW,
+  FOOTPRINT,
+  HOME_MAX,
+  HOME_MIN,
+  hash32,
+  islandsNear,
+  MAX_CELL,
+  MAX_QUERY_RADIUS,
+  MAX_RADIUS,
+  MIN_RADIUS,
+  PHASE_STEP,
+  RISE_HIGH,
+  RISE_LOW,
+  SHIP_GAP,
+  WORLD_LIMIT,
+} from "../src/worldgen.js";
+
+// Roadmap sec 12: a repeatable island layout from a region seed. worldgen.js is
+// pure: the same seed and cell always give the same plain descriptors, and no
+// generated island overlaps another, the authored home islands or a dock
+// approach. See plans/world-generation.md.
+
+const SEEDS = [0, 1, 7, 20261217, 0xffffffff];
+// Clear radius (m) around each dock that the design note reserves for approach.
+const DOCK_APPROACH = 40;
+const roundTrip = (value) => JSON.parse(JSON.stringify(value));
+
+// A square block of cells as { cx, cz, islands }, cz outer, cx inner.
+function block(seed, x0, z0, size) {
+  const cells = [];
+  for (let cz = z0; cz < z0 + size; cz++)
+    for (let cx = x0; cx < x0 + size; cx++)
+      cells.push({ cx, cz, islands: cellIslands(seed, cx, cz) });
+  return cells;
+}
+
+// Jitter fraction in [0, 1) of a coordinate inside its cell's margin.
+function offset(value, cell, r) {
+  const margin = cellMargin(r);
+  return (value - cell * CELL_SIZE - margin) / (CELL_SIZE - 2 * margin);
+}
+
+// Rim gap between two footprints, less the ship gap. Positive means clear.
+function clearance(a, b) {
+  const dx = a.x - b.x;
+  const dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dz * dz) - FOOTPRINT * (a.r + b.r) - SHIP_GAP;
+}
+
+test("a cell gives the same plain descriptors on every call and after JSON", () => {
+  for (const seed of SEEDS)
+    for (const { cx, cz, islands: first } of block(seed, -6, -6, 12)) {
+      assert.deepEqual(cellIslands(seed, cx, cz), first);
+      assert.deepEqual(roundTrip(first), first);
+      for (const island of first)
+        assert.deepEqual(Object.keys(island), ["id", "x", "y", "z", "r", "phase"]);
+    }
+});
+
+test("pinned layout for seed 20261217", () => {
+  // Golden values. Changing the hash, a draw index or a band constant changes
+  // every saved world for every seed: update these only on purpose, and say so.
+  assert.equal(hash32(20261217, 1, 0, 0), 2877024408);
+  assert.equal(hash32(0, 0, 0, 0), 1422740206);
+  assert.equal(hash32(0xffffffff, -MAX_CELL, MAX_CELL - 1, 5), 1604708383);
+  assert.deepEqual(cellIslands(20261217, 1, 0), [
+    {
+      id: "cell:1:0",
+      x: 176.72188105998674,
+      y: -2.4440339918479763,
+      z: 76.09122458527806,
+      r: 5.273749900065608,
+      phase: 5.105088062083414,
+    },
+  ]);
+  assert.deepEqual(cellIslands(20261217, -40, -41), [
+    {
+      id: "cell:-40:-41",
+      x: -3773.453084968354,
+      y: -1.6118255140888715,
+      z: -3907.412085232113,
+      r: 5.34659462699674,
+      phase: 0.39269908169872414,
+    },
+  ]);
+  assert.deepEqual(cellIslands(20261217, 123456, -654321), [
+    {
+      id: "cell:123456:-654321",
+      x: 11851838.452246686,
+      y: -0.767400321056555,
+      z: -62814781.16186253,
+      r: 17.810267919784636,
+      phase: 4.516039439535327,
+    },
+  ]);
+  assert.deepEqual(cellIslands(20261217, -2, 3), []); // an empty cell
+});
+
+test("different seeds give different layouts and neighbouring cells differ", () => {
+  const layouts = SEEDS.map((seed) => JSON.stringify(block(seed, 2, 2, 8)));
+  assert.equal(new Set(layouts).size, SEEDS.length);
+  for (const seed of SEEDS) {
+    const cells = block(seed, -20, -20, 40);
+    const at = new Map(cells.map((c) => [`${c.cx},${c.cz}`, c.islands[0]]));
+    for (const {
+      cx,
+      cz,
+      islands: [a],
+    } of cells) {
+      if (!a) continue;
+      for (const [dx, dz] of [
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [1, -1],
+      ]) {
+        const b = at.get(`${cx + dx},${cz + dz}`);
+        if (!b) continue;
+        const sameOffset =
+          offset(a.x, cx, a.r) === offset(b.x, cx + dx, b.r) &&
+          offset(a.z, cz, a.r) === offset(b.z, cz + dz, b.r);
+        assert.ok(!sameOffset && a.r !== b.r, `${a.id} repeats ${b.id}`);
+      }
+    }
+  }
+});
+
+test("every island is finite, in band and inside its own cell's margin", () => {
+  let count = 0;
+  for (const seed of SEEDS) {
+    const ids = new Set(AUTHORED.map((a) => a.id));
+    const cells = [
+      ...block(seed, -25, -25, 50),
+      ...block(seed, MAX_CELL - 3, -MAX_CELL, 3),
+      ...block(seed, -MAX_CELL, MAX_CELL - 3, 3),
+    ];
+    for (const { cx, cz, islands: found } of cells) {
+      assert.ok(found.length <= 1);
+      for (const island of found) {
+        count++;
+        const { x, y, z, r, phase } = island;
+        for (const v of [x, y, z, r, phase]) assert.ok(Number.isFinite(v));
+        assert.ok(r >= MIN_RADIUS && r <= MAX_RADIUS, `${island.id} r ${r}`);
+        // The whole top stays inside the deck band the starter ship can reach.
+        assert.ok(y - RISE_LOW * r >= DECK_LOW && y + RISE_HIGH * r <= DECK_HIGH, `${island.id}`);
+        const steps = phase / PHASE_STEP;
+        assert.ok(Math.abs(steps - Math.round(steps)) < 1e-12 && steps >= 1 && steps <= 31);
+        const margin = cellMargin(r);
+        for (const [v, c] of [
+          [x, cx],
+          [z, cz],
+        ]) {
+          assert.ok(v >= c * CELL_SIZE + margin, `${island.id} below margin`);
+          assert.ok(v <= (c + 1) * CELL_SIZE - margin, `${island.id} above margin`);
+        }
+        assert.ok(!ids.has(island.id), `duplicate ${island.id}`);
+        ids.add(island.id);
+      }
+    }
+  }
+  assert.ok(count > 5 * 2000 * 0.6, `only ${count} islands`);
+});
+
+test("no island overlaps an island in any of its eight neighbouring cells", () => {
+  for (const seed of SEEDS) {
+    const cells = block(seed, -25, -25, 50);
+    const at = new Map(cells.map((c) => [`${c.cx},${c.cz}`, c.islands[0]]));
+    let pairs = 0;
+    for (const {
+      cx,
+      cz,
+      islands: [a],
+    } of cells) {
+      if (!a) continue;
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const b = (dx || dz) && at.get(`${cx + dx},${cz + dz}`);
+          if (!b) continue;
+          pairs++;
+          assert.ok(clearance(a, b) > 0, `${a.id} overlaps ${b.id}`);
+        }
+    }
+    assert.ok(pairs > 5000);
+  }
+});
+
+test("the authored descriptors equal terrain.js, phase included", () => {
+  assert.equal(AUTHORED.length, islands.length);
+  AUTHORED.forEach((a, k) => {
+    const land = islands[k];
+    assert.deepEqual([a.x, a.y, a.z, a.r], [land.x, land.y, land.z, land.r]);
+    // terrain.js does not keep the phase, so rebuild its rim from the
+    // descriptor with island()'s own formula and compare vertex by vertex.
+    land.cliffs.forEach(([[rim]], i) => {
+      const angle = (i * 2 * Math.PI) / 32;
+      const radius =
+        a.r * (1 + 0.17 * Math.sin(3 * angle + a.phase) + 0.09 * Math.cos(7 * angle - a.phase));
+      const dx = radius * Math.cos(angle);
+      const dz = radius * Math.sin(angle);
+      const rise =
+        a.phase === 0
+          ? 0
+          : a.r *
+            (0.13 * Math.sin(dx * 0.32) * Math.cos(dz * 0.27) +
+              0.09 * Math.sin(angle + a.phase) -
+              0.1);
+      assert.ok(Math.abs(rim.x - (a.x + dx)) < 1e-9, `${a.id} rim ${i} x`);
+      assert.ok(Math.abs(rim.y - (a.y + rise)) < 1e-9, `${a.id} rim ${i} y`);
+      assert.ok(Math.abs(rim.z - (a.z + dz)) < 1e-9, `${a.id} rim ${i} z`);
+    });
+  });
+  assert.ok(Object.isFrozen(AUTHORED) && AUTHORED.every(Object.isFrozen));
+});
+
+test("the footprint and rise factors bound the authored islands' real geometry", () => {
+  islands.forEach((land, k) => {
+    const { phase } = AUTHORED[k];
+    for (const faces of [...land.wedges, ...land.cliffs])
+      for (const face of faces)
+        for (const v of face) {
+          const dx = v.x - land.x;
+          const dz = v.z - land.z;
+          assert.ok(Math.sqrt(dx * dx + dz * dz) <= FOOTPRINT * land.r + 1e-9);
+        }
+    if (phase === 0) return;
+    for (const faces of land.wedges)
+      for (const face of faces)
+        for (const v of face) {
+          assert.ok(v.y >= land.y - RISE_LOW * land.r - 1e-9, `top below band on ${k}`);
+          assert.ok(v.y <= land.y + RISE_HIGH * land.r + 1e-9, `top above band on ${k}`);
+        }
+  });
+});
+
+test("the starter ship can hold its deck level with every height in the deck band", () => {
+  assert.ok(DECK_LOW > ALTITUDE_FLOOR && DECK_HIGH < ALTITUDE_CEILING);
+  for (const [lift, check] of [
+    [1, (y) => y >= DECK_HIGH],
+    [-1, (y) => y <= DECK_LOW],
+  ]) {
+    const s = createState();
+    toggleHelm(s);
+    for (let i = 0; i < 600; i++) step(s, { lift }); // reach the band edge
+    for (let i = 0; i < 1200; i++) {
+      step(s, { lift });
+      assert.ok(check(s.ship.pos.y), `lift ${lift}: deck at ${s.ship.pos.y}`);
+    }
+  }
+});
+
+test("the home cells stay empty and nothing intrudes on the home islands or docks", () => {
+  const edge = (HOME_MAX + 1) * CELL_SIZE; // the home square is [-edge, edge)
+  assert.equal(HOME_MIN * CELL_SIZE, -edge);
+  for (const seed of SEEDS) {
+    for (const { cx, cz, islands: found } of block(seed, -4, -4, 8)) {
+      const home = cx >= HOME_MIN && cx <= HOME_MAX && cz >= HOME_MIN && cz <= HOME_MAX;
+      if (home) assert.deepEqual(found, []);
+      for (const island of found) {
+        const dx = Math.max(-edge - island.x, 0, island.x - edge);
+        const dz = Math.max(-edge - island.z, 0, island.z - edge);
+        assert.ok(Math.sqrt(dx * dx + dz * dz) >= FOOTPRINT * island.r + SHIP_GAP / 2);
+        for (const a of AUTHORED) assert.ok(clearance(a, island) > 0, `${island.id} near ${a.id}`);
+        for (const dock of docks) {
+          const gap = Math.hypot(island.x - dock.x, island.z - dock.z);
+          assert.ok(gap - FOOTPRINT * island.r > DOCK_APPROACH, `${island.id} on a dock approach`);
+        }
+      }
+    }
+    // A query over the home square finds the authored four and nothing else.
+    const home = islandsNear(seed, 0, 0, 40);
+    assert.deepEqual(
+      home.map((i) => i.id),
+      ["home:0", "home:1", "home:2", "home:3"],
+    );
+  }
+  for (const dock of docks) {
+    const d = DOCK_APPROACH;
+    assert.ok(dock.x - d >= -edge && dock.x + d < edge && dock.z - d >= -edge && dock.z + d < edge);
+  }
+});
+
+// Brute force: every authored island and every cell in a generous box, kept
+// when the footprint reaches the circle, sorted into the documented order.
+function bruteNear(seed, x, z, radius) {
+  const reach = (i) => Math.hypot(i.x - x, i.z - z) <= radius + FOOTPRINT * i.r;
+  const span = Math.ceil(radius / CELL_SIZE) + 2;
+  const home = cellOf(x, z);
+  const generated = [];
+  for (let cx = home.cx + span; cx >= home.cx - span; cx--)
+    for (let cz = home.cz + span; cz >= home.cz - span; cz--)
+      for (const i of cellIslands(seed, cx, cz)) if (reach(i)) generated.push({ i, cx, cz });
+  generated.sort((a, b) => a.cz - b.cz || a.cx - b.cx);
+  return [...AUTHORED.filter(reach), ...generated.map((g) => g.i)];
+}
+
+const QUERIES = [
+  [0, 0, 0],
+  [1, 12, 0], // inside the practice island
+  [95.5, -96, 30],
+  [-96, 96, 150],
+  [200, 300, 0],
+  [-1234.5, 777.25, 150],
+  [4321, -8765, 300],
+  [96 * 7, 96 * -3, 96],
+  [0, 0, MAX_QUERY_RADIUS],
+  [WORLD_LIMIT - 1, -WORLD_LIMIT, 200],
+];
+
+test("islandsNear returns exactly the islands in reach, in the documented order", () => {
+  let total = 0;
+  for (const seed of SEEDS)
+    for (const [x, z, radius] of QUERIES) {
+      const near = islandsNear(seed, x, z, radius);
+      total += near.length;
+      assert.deepEqual(near, bruteNear(seed, x, z, radius), `seed ${seed} at ${x}, ${z}`);
+    }
+  assert.ok(total > 100);
+});
+
+test("islandsNear does not depend on earlier calls or on callers mutating results", () => {
+  const seed = 7;
+  const forward = QUERIES.map(([x, z, r]) => islandsNear(seed, x, z, r));
+  for (const list of forward) for (const island of list) island.x = Number.NaN;
+  const backward = QUERIES.toReversed().map(([x, z, r]) => islandsNear(seed, x, z, r));
+  const fresh = QUERIES.map(([x, z, r]) => islandsNear(seed, x, z, r));
+  assert.deepEqual(backward.toReversed(), fresh);
+  assert.deepEqual(islandsNear(seed, 1, 12, 0), [{ ...AUTHORED[0] }]);
+  assert.ok(fresh.flat().every((i) => Number.isFinite(i.x)));
+});
+
+test("the jitter is evenly spread, without stripes, over 10,000 cells", () => {
+  const cells = block(20261217, -50, 30, 100);
+  const rows = new Map();
+  const xs = [];
+  const zs = [];
+  for (const {
+    cx,
+    cz,
+    islands: [island],
+  } of cells) {
+    if (!island) continue;
+    const ox = offset(island.x, cx, island.r);
+    const oz = offset(island.z, cz, island.r);
+    xs.push(ox);
+    zs.push(oz);
+    rows.set(`${cx},${cz}`, ox);
+  }
+  assert.ok(xs.length > 7000);
+  for (const values of [xs, zs]) {
+    const mean = values.reduce((s, v) => s + v, 0) / values.length;
+    const variance = values.reduce((s, v) => s + (v - mean) * (v - mean), 0) / values.length;
+    assert.ok(Math.abs(mean - 0.5) < 0.01, `mean ${mean}`);
+    assert.ok(Math.abs(variance - 1 / 12) < 0.005, `variance ${variance}`);
+  }
+  // Lag-one correlation along x: stripes would show as a strong correlation.
+  let sum = 0;
+  let n = 0;
+  for (const [key, ox] of rows) {
+    const [cx, cz] = key.split(",").map(Number);
+    const next = rows.get(`${cx + 1},${cz}`);
+    if (next === undefined) continue;
+    sum += (ox - 0.5) * (next - 0.5) * 12;
+    n++;
+  }
+  assert.ok(Math.abs(sum / n) < 0.05, `correlation ${sum / n}`);
+});
+
+test("cellOf maps positions to integer cells and survives JSON", () => {
+  assert.deepEqual(cellOf(0, 0), { cx: 0, cz: 0 });
+  assert.deepEqual(cellOf(-0, -0), roundTrip(cellOf(-0, -0)));
+  assert.deepEqual(cellOf(95.999, -0.001), { cx: 0, cz: -1 });
+  assert.deepEqual(cellOf(96, -96), { cx: 1, cz: -1 });
+  assert.deepEqual(cellOf(-WORLD_LIMIT, WORLD_LIMIT - 1e-6), { cx: -MAX_CELL, cz: MAX_CELL - 1 });
+  assert.equal(cellOf(WORLD_LIMIT, 0), null);
+  assert.equal(cellOf(0, -WORLD_LIMIT - 1), null);
+});
+
+// The largest double below v (v > 0).
+function below(v) {
+  const bits = new BigInt64Array(new Float64Array([v]).buffer);
+  bits[0] -= 1n;
+  return new Float64Array(bits.buffer)[0];
+}
+
+test("a position just below a cell edge stays in the lower cell", () => {
+  for (const k of [1, 2, 3, 7, 1000, 12345, 2 ** 19, 2 ** 20 - 1, 2 ** 20]) {
+    const edge = k * CELL_SIZE;
+    assert.equal(cellOf(below(edge), 0).cx, k - 1, `below ${edge}`);
+    assert.equal(cellOf(-below(edge), 0).cx, -k, `above ${-edge}`);
+    if (k < MAX_CELL) assert.equal(cellOf(edge, 0).cx, k);
+  }
+});
+
+test("islandsNear keeps an island whose footprint just reaches the circle", () => {
+  const seed = 20261217;
+  const sample = [AUTHORED[1], ...block(seed, 3, 3, 4).flatMap((c) => c.islands)];
+  for (const island of sample)
+    for (const [ux, uz] of [
+      [1, 0],
+      [0, 1],
+      [-0.6, 0.8],
+      [-0.8, -0.6],
+    ]) {
+      const radius = 10;
+      const reach = radius + FOOTPRINT * island.r;
+      for (const [gap, expected] of [
+        [-0.01, true],
+        [0.01, false],
+      ]) {
+        const x = island.x + ux * (reach + gap);
+        const z = island.z + uz * (reach + gap);
+        const ids = islandsNear(seed, x, z, radius).map((i) => i.id);
+        assert.equal(ids.includes(island.id), expected, `${island.id} at gap ${gap}`);
+      }
+    }
+});
+
+test("garbage arguments give null or an empty array, never a throw or NaN", () => {
+  const junk = [
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    "7",
+    null,
+    undefined,
+  ];
+  const badSeeds = [...junk, 1.5, -1, 2 ** 32];
+  const badCells = [...junk, 1.5, MAX_CELL, -MAX_CELL - 1, 2 ** 32];
+  const badPositions = [...junk, WORLD_LIMIT, -WORLD_LIMIT - 1, 2 ** 32];
+  const badRadii = [...junk, -1, MAX_QUERY_RADIUS + 1, 2 ** 32];
+  for (const seed of badSeeds) {
+    assert.deepEqual(cellIslands(seed, 3, 3), []);
+    assert.deepEqual(islandsNear(seed, 0, 0, 50), []);
+  }
+  for (const c of badCells) {
+    assert.deepEqual(cellIslands(7, c, 3), []);
+    assert.deepEqual(cellIslands(7, 3, c), []);
+  }
+  for (const v of badPositions) {
+    assert.equal(cellOf(v, 0), null);
+    assert.equal(cellOf(0, v), null);
+    assert.deepEqual(islandsNear(7, v, 0, 50), []);
+    assert.deepEqual(islandsNear(7, 0, v, 50), []);
+  }
+  for (const radius of badRadii) assert.deepEqual(islandsNear(7, 0, 0, radius), []);
+  // The edge values that are valid for one argument but not another still work.
+  assert.deepEqual(cellOf(1.5, -1), { cx: 0, cz: -1 });
+  assert.ok(Array.isArray(cellIslands(7, -1, -2)));
+  assert.deepEqual(islandsNear(7, -1, 12, 1.5), [{ ...AUTHORED[0] }]);
+  assert.ok(Number.isInteger(hash32(Number.NaN, "7", null, undefined)));
+});
