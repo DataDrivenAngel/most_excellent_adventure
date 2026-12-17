@@ -136,14 +136,17 @@ engines idle.
   it reads **Throttle up to cast off**, and a **Cast off** button shows above the
   action pad. Press **G**, or give thrust (**W** / **S**) or lift (**Space** /
   **Q**). Look for: the status no longer reads **Moored** and the ship flies.
-  Steering alone keeps the ship moored.
+  Steering with **A** / **D** alone keeps the ship moored. On touch the stick
+  has two axes: any drag with real up or down travel is thrust and casts off.
 - **Return to a dock:** sail slowly up to a dock (one sits south of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
   moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
   moor** or **Closer to moor**. When the moor would succeed it reads
   **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
   button). Look for: the status reads **Moored** and the ship holds its berth
-  against the wind.
+  against the wind. Keys still held from the approach do not cast off: the
+  guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
+  off**) until you let go, then throttle casts off again.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
   holds the ship.
