@@ -20,17 +20,17 @@ export const catalog = {
   panel: { name: "Sloped panel", mass: 16, symbol: "◩", edge: true },
   // A placed crate may carry a `contents` array of { item, qty }; its catalog
   // mass is the empty tare (cargo.ITEMS.crate_empty_tare) and parts.stats adds
-  // the contents mass on top. shortcut: not yet surfaced in the builder UI.
+  // the contents mass on top. The builder's crate editor sets the contents.
   crate: { name: "Cargo crate", mass: 12, symbol: "▣", edge: true },
   // A fin bites the air and bleeds off sideways drift; sim.fly damps leeway when
-  // one is fitted. An edge part like a panel. shortcut: not surfaced in the
-  // builder UI yet, and every fin damps equally regardless of where it sits.
+  // one is fitted. An edge part like a panel. shortcut: every fin damps
+  // equally regardless of where it sits.
   fin: { name: "Fin", mass: 22, symbol: "⊿", edge: true },
   // Energy parts (roadmap sec 5). `store` is power capacity, `tank` is fuel
   // capacity, `recharge` is power-per-second a generator adds while burning
   // fuel. sim.fly reads these: with a store fitted, powered engines draw charge
   // and go dead when it empties; a generator burns fuel to refill it. shortcut:
-  // flat capacities/rates, not surfaced in the builder UI yet.
+  // flat capacities/rates.
   power: { name: "Power store", mass: 90, symbol: "⚡", edge: true, store: 1000 },
   fuel: { name: "Fuel tank", mass: 70, symbol: "⛟", edge: true, tank: 800 },
   generator: { name: "Generator", mass: 130, symbol: "⚙", edge: true, recharge: 120 },
@@ -47,8 +47,8 @@ for (const [type, engine] of Object.entries(engines)) {
 }
 // Lift pods give upward force (keys match lift.js LIFT); sim.fly compares the
 // installed capacity to the ship's weight to decide rise or descent. Placed on
-// the deck like an engine pod. shortcut: no builder UI or placement cap for them
-// yet (TRINITY's slice / a follow-up); multiple pods stack their capacity.
+// the deck like an engine pod. shortcut: no placement cap for them yet;
+// multiple pods stack their capacity.
 catalog.lift = { name: "Lift pod", symbol: "⇑", mass: 120, edge: true };
 catalog.liftLight = { name: "Light lift pod", symbol: "⇞", mass: 70, edge: true };
 // Materials scale a part's catalog mass and how well it resists impact damage.

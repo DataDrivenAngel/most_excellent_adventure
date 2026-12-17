@@ -2,9 +2,8 @@
 // `node --test` can cover it. wind.js feeds the returned pose straight into the
 // mesh: `angle` turns the sock about the mast and `stretch` scales its length.
 //
-// shortcut: the windsock only shows motion once something sets a non-zero
-// ship.wind. The steady ambient wind arrives in the other Round-6 slice, so until
-// then every frame resolves to the rest pose below; upgrade is nothing to do here.
+// The game sets a steady ambient ship.wind on start and reset, so the sock is
+// live in play; a zero wind (as in most headless tests) gives the rest pose.
 
 // A limp sock at zero wind, and the longest it is allowed to stretch.
 export const REST_STRETCH = 1;

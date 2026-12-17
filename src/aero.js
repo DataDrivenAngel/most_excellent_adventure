@@ -3,8 +3,8 @@
 // horizontal plane with plain {x, z} vectors in metres and m/s; the caller
 // measures the geometry each frame and hands this module plain numbers.
 //
-// shortcut: forces not yet applied in src/sim.js and no windsock/telltale in
-// src/game.js or src/wind.js; wiring is a follow-up once those unlock.
+// src/sim.js turns these values into sail drive and leeway each tick, and
+// src/wind.js draws the windsock.
 
 // A steady breeze blowing toward +x. Constant, so trials are repeatable.
 export const WIND = { x: 6, z: 0 };
