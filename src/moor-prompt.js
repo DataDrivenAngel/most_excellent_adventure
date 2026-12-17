@@ -10,8 +10,11 @@ const why = {
   far: () => "Closer to moor",
 };
 
-export function mooringPrompt({ piloting }, check, touch) {
+export function mooringPrompt({ piloting, ship }, check, touch) {
   if (!piloting) return null;
+  // Until the keys from the approach are let go, throttle does not cast off.
+  if (check.reason === "moored" && ship?.castOffArmed !== true)
+    return touch ? "Let go, then throttle up to cast off" : "G · Cast off";
   if (check.reason === "moored")
     return touch ? "Throttle up to cast off" : "G · Cast off (or throttle up)";
   if (check.ok) return touch ? "Moor" : "G · Moor";

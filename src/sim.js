@@ -118,6 +118,9 @@ export function moor(state) {
   ship.dockingSpeed = ship.vel.length();
   ship.trialRunning = false;
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
+  // Keys held from the approach must not undo the berth: the helm casts off
+  // only on a new command, after a neutral tick (see step).
+  ship.castOffArmed = false;
   ship.vel.setScalar(0);
   ship.turn = 0;
   return true;
@@ -161,6 +164,7 @@ export function createState() {
       trialTime: 0, // seconds since leaving a dock; advances only while a trial runs
       dockingSpeed: 0, // ship speed (m/s) recorded at the last successful mooring
       trialRunning: false, // true between leaving a dock and the next mooring
+      castOffArmed: false, // true once a moored ship has seen a neutral or unpiloted tick
     },
     piloting: false,
     player: {
@@ -308,6 +312,8 @@ function climbStep(ship, player) {
 export function toggleHelm(state) {
   if (state.player.grounded && !state.player.onIsland && !state.player.rope)
     state.piloting = !state.piloting;
+  // Taking the helm is a new command, so a key already down may cast off.
+  if (state.piloting) state.ship.castOffArmed = true;
 }
 
 export function attach(state, index = 0) {
@@ -693,15 +699,17 @@ export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
-  // Helm cast-off: thrust or lift at the helm leaves the berth through the same
-  // unmoor path as the G key, before this tick's trial clock and flight, so the
-  // result matches pressing G and then flying. Steering alone stays moored.
-  if (
-    piloting &&
-    ship.moored &&
-    (Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND)
-  )
-    unmoor(state);
+  // Helm cast-off: a new thrust or lift command at the helm leaves the berth
+  // through the same unmoor path as the G key, before this tick's trial clock
+  // and flight, so the result matches pressing G and then flying. Steering
+  // alone stays moored. A command held since the moor does not count: the
+  // cast-off arms on a neutral helm tick or a tick with nobody at the helm.
+  if (ship.moored) {
+    const held =
+      Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND;
+    if (piloting && held && ship.castOffArmed === true) unmoor(state);
+    else ship.castOffArmed = !piloting || !held;
+  }
   state.time += DT;
   // Advance the trial clock only while a run is under way (left a dock, not yet
   // re-moored). A ship that never docks keeps trialRunning false, so this is
