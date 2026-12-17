@@ -216,17 +216,22 @@ test("a body with a non-finite launch value is not created", () => {
 test("a wide hull breaking more pieces than the cap keeps only the newest", () => {
   const s = createState();
   install(s, example(true), true);
-  const tiles = Object.keys(s.ship.parts)
-    .filter((id) => s.ship.parts[id].type === "tile")
-    .sort();
-  for (const id of tiles) s.ship.parts[id].health = 0;
+  // Every placed piece but the root, helm and sail: 4 keels, 24 tiles, 4 beams
+  // and 2 engines, all broken in the same tick.
+  const broken = Object.keys(s.ship.parts).filter(
+    (id) => id !== "hull" && !["helm", "sail"].includes(s.ship.parts[id].type),
+  );
+  for (const id of broken) s.ship.parts[id].health = 0;
+  assert.equal(broken.length, 34);
   step(s);
-  // Every tile left the hull; only the newest DEBRIS_CAP became bodies.
-  assert.ok(tiles.length > DEBRIS_CAP - 10);
-  const live = Math.min(tiles.length, DEBRIS_CAP);
-  assert.equal(s.ship.debris.length, live);
-  assert.equal(s.ship.debrisNextId, tiles.length);
-  assert.equal(s.ship.debris.at(-1).id, tiles.length - 1);
+  for (const id of broken) assert.equal(s.ship.parts[id], undefined, `${id} stayed fitted`);
+  assert.equal(s.ship.debrisNextId, 34);
+  assert.equal(s.ship.debris.length, DEBRIS_CAP);
+  // The two oldest bodies (ids 0 and 1) were evicted; ids 2..33 remain in order.
+  assert.deepEqual(
+    s.ship.debris.map((b) => b.id),
+    Array.from({ length: DEBRIS_CAP }, (_, i) => i + 34 - DEBRIS_CAP),
+  );
 });
 
 // A repeatable run: a turning ship drifting in over a hilly island's rim sheds a
