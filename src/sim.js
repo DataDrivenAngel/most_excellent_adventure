@@ -310,11 +310,11 @@ function hasMast(parts) {
 // that inherits the hull's velocity at its own location, drops out of stats and
 // collision (it is deleted from ship.parts), and becomes a debris body (see
 // debris.js). Any health that is not a positive number counts as broken, so
-// a corrupt (NaN) health cannot pin a part on. Broken pieces detach in sorted
-// part-ID order so debris ids are stable. The root part, id "hull", is the hull's
-// identity (custom() reads it every tick) and never detaches at any health. The
-// starter's fixed hull/mast/engine mounts have no grid position and never detach
-// here either, so a ship with nothing broken is unchanged.
+// a corrupt (NaN) health cannot pin a part on. Only grid-placed parts (those
+// with an x) can detach, in sorted part-ID order so debris ids are stable. The
+// root part, id "hull", never detaches on any hull and at any health: it is the
+// hull's identity, and custom() reads it every tick. The starter's mast and
+// engine mounts have no grid position, so they never detach either.
 // shortcut: the debris is a point body, not a re-simulated rigid section, and
 // nothing rebuilds hull connectivity for the pieces it leaves behind.
 function detachBroken(state) {

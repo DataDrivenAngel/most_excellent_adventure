@@ -25,7 +25,8 @@
 // keeps the authoritative state small enough to snapshot.
 import { ceilingAt, groundAt } from "./terrain.js";
 
-// Downward acceleration (m/s^2): the player's falling gravity in sim.js step().
+// Downward acceleration (m/s^2): the player's fast-fall gravity in sim.js step()
+// (the player uses 16 until falling faster than 5 m/s; debris uses 22 throughout).
 export const DEBRIS_GRAVITY = 22;
 // Fastest fall (m/s): the player's terminal speed in sim.js step().
 export const DEBRIS_TERMINAL = 24;
