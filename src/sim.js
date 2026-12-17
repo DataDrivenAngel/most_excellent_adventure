@@ -40,11 +40,14 @@ const LEDGE_REACH = 1.7;
 // (m/s); RUDDER_FLOOR keeps a minimum bite so a near-stationary ship can still
 // be nudged. RUDDER_FULL sits below the flight trials' airspeeds so their full-
 // authority steering is unchanged. shortcut: a single speed scale, not a real
-// stall curve. Per-fin leeway damping (fraction of sideways speed shed per
-// second), capped by FIN_MAX across all fins.
+// stall curve.
 const RUDDER_FULL = 2;
 const RUDDER_FLOOR = 0.78;
-const FIN_DAMP = 1.1;
+// Leeway damping, as the fraction of sideways speed shed per second. Each fin
+// adds FIN_DAMP until the total reaches the FIN_MAX cap: one fin sheds 0.4 /s,
+// two shed 0.8 /s, and a third adds only 0.05 /s more. Every fin damps the same
+// regardless of where it sits or how damaged it is.
+const FIN_DAMP = 0.4;
 const FIN_MAX = 0.85;
 // Power drawn per second at full drive, and power restored per unit of fuel a
 // generator burns. shortcut: flat rates, not modelled per engine or throttle.
