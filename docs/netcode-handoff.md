@@ -74,9 +74,10 @@ William can build on.
   it is derived from the last command, and set false by `createState`, `install`,
   every moored tick and switching the hold off. `game.js` sets and clears the
   target only through `setAltitudeTarget(state, value)`, an out-of-band call like
-  `moor`. `fly` also normalizes the stored target each unmoored tick: a
-  non-finite target becomes `null`, and one outside the band
-  (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m and 12 m) becomes the band edge.
+  `moor`. `fly` also normalizes the stored target on every tick, moored or not,
+  by the same rule as the setter: a target that is not a finite number becomes
+  `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m
+  and 12 m) becomes the band edge.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored and the sanitized `thrust` or
   `lift` command is larger than 0.05 in magnitude (the altitude hold's

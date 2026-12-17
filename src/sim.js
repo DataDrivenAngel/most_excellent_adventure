@@ -451,16 +451,23 @@ export const ALTITUDE_CEILING = 12;
 // still normalizes the target each tick for state restored from elsewhere.
 export function setAltitudeTarget(state, value) {
   const { ship } = state;
-  if (!Number.isFinite(value)) {
-    ship.altitudeTarget = null;
-    ship.altitudeManual = false;
-    return;
-  }
-  // + 0 turns -0 into 0, so the stored target survives a JSON round trip.
-  ship.altitudeTarget = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value)) + 0;
+  ship.altitudeTarget = heldTarget(value);
+  if (ship.altitudeTarget === null) ship.altitudeManual = false;
+}
+
+// The one hold-target rule: anything but a finite number switches the hold off,
+// and a finite target is held in the flight band. + 0 turns -0 into 0, so the
+// stored target survives a JSON round trip.
+function heldTarget(value) {
+  return Number.isFinite(value)
+    ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, value)) + 0
+    : null;
 }
 
 function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
+  // Normalised on every tick, moored or not, so a restored state cannot hold or
+  // show a target outside the band.
+  ship.altitudeTarget = heldTarget(ship.altitudeTarget);
   if (ship.moored) {
     // Moored to a dock: hold the berth, cancelling wind and gravity drift.
     // shortcut: a hard hold (snaps velocity to zero and re-seats the berth);
@@ -564,12 +571,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   // Altitude. A controller proposes this tick's change of altitude demand, then
   // the lift limit constrains it, whichever controller made the proposal.
   const rate = handling.climb * DT;
-  let target = ship.altitudeTarget ?? null;
-  // A corrupt target switches the hold off; a finite one is held in the band.
-  if (target !== null)
-    target = Number.isFinite(target)
-      ? Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, target)) + 0
-      : null;
+  let target = ship.altitudeTarget;
   // Control-wheel steering: a lift command outside the deadband always flies the
   // ship by hand, exactly as with the hold off. With the hold off every command
   // counts, so the deadband never changes plain manual flight. The manual term
