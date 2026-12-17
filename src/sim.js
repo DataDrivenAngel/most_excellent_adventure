@@ -668,9 +668,11 @@ function fly(ship, time, input) {
     const capacity = liftCapacity(pods);
     const weight = loadWeight(handling.mass);
     if (!withinLiftLimit(capacity, weight)) {
-      // Overloaded: the lift deficit forces a descent no controller can arrest,
-      // and a bigger shortfall sinks faster. A commanded descent may be faster
-      // still. remainingLift is negative here.
+      // Overloaded: the lift deficit forces a descent no controller can arrest.
+      // It sinks at the shortfall's fraction of the weight times handling.climb,
+      // and climb falls as mass grows, so a bigger shortfall need not sink
+      // faster. A commanded descent may be faster still. remainingLift is
+      // negative here.
       const deficit = -remainingLift(capacity, weight) / weight; // fraction in (0, 1]
       demand = Math.min(demand, -(deficit * handling.climb * DT));
     }
