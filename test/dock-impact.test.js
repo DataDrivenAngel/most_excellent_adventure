@@ -339,6 +339,55 @@ test("leaving the spawn berth at full thrust brushes the dock only when not cast
   assert.equal(depart(false), 1); // a ship that was never berthed does strike it
 });
 
+// Pinned on purpose: an episode lasts while the ship sits in the berth, and one
+// opened by mooring never strikes. So a ship that casts off, stays in the
+// berth and rams the dock side-on takes nothing from the dock. This protects
+// the departure from spawn; change it only together with the berth geometry.
+test("an episode opened by mooring holds, without strikes, while the ship stays in the berth", () => {
+  const ram = (prior) => {
+    const s = createState();
+    if (prior === "moor") {
+      s.ship.pos.set(dock.x, dock.y, dock.z);
+      assert.ok(moor(s));
+      unmoor(s);
+    }
+    if (prior === "slow touch") {
+      s.ship.pos.set(dock.x, dock.y, dock.z - 2.6);
+      for (let i = 0; i < 20; i++) {
+        s.ship.vel.set(0, 0, 0.3);
+        step(s);
+      }
+    }
+    // Back off sideways to 3.9 m (inside the 4 m berth) and wait 2 s.
+    for (let i = 0; i < 120; i++) {
+      s.ship.pos.set(dock.x, dock.y, dock.z - 3.9);
+      s.ship.vel.set(0, 0, 0);
+      s.ship.altitude = dock.y;
+      step(s);
+    }
+    const episode = s.ship.dockContact && { ...s.ship.dockContact };
+    let peak = 0;
+    for (let i = 0; i < 30; i++) {
+      s.ship.vel.set(0, 0, 5);
+      s.ship.altitude = dock.y;
+      step(s);
+      peak = Math.max(peak, closing(s.ship, dock)?.speed ?? 0);
+    }
+    return { episode, peak, lost: 400 - totalHealth(s.ship.parts) };
+  };
+  const moored = ram("moor");
+  assert.deepEqual(moored.episode, { dock: 0, clear: 0, struck: 0, berthed: true });
+  assert.ok(moored.peak > 4, `peak ${moored.peak}`);
+  assert.equal(moored.lost, 0);
+  // Without a mooring the same ram strikes, even inside an open episode.
+  const fresh = ram("none");
+  assert.equal(fresh.episode, null);
+  assert.equal(fresh.lost, loss(fresh.peak));
+  const touched = ram("slow touch");
+  assert.equal(touched.episode.berthed, false);
+  assert.equal(touched.lost, loss(touched.peak));
+});
+
 test("refitting at the dock does not start a new contact", () => {
   const s = shipAt(dock.x, dock.z);
   assert.equal(moor(s), true);
