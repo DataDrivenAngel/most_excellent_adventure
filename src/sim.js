@@ -26,8 +26,8 @@ const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
 // Steering acceleration (m/s^2) on a rope, across the line. Like free air it
-// fades to nothing once the player moves 10 m/s the way they steer, so pumping
-// builds a swing without building speed without bound.
+// fades to nothing once the player moves 10 m/s the way they steer, relative to
+// the anchor, so pumping builds a swing without building speed without bound.
 export const TETHER_STEER = 6;
 // Ground run speeds (m/s) relative to the deck or island underfoot. Sprint has
 // no stamina cost.
@@ -198,6 +198,12 @@ export function grappleTarget(ship, target) {
   if (target.part === undefined) return custom(ship.parts) ? null : { local };
   if (typeof target.part !== "string" || !Object.hasOwn(ship.parts, target.part)) return null;
   return { local, part: target.part };
+}
+
+// The velocity of a rope's anchor point: a { fixed } point never moves; a ring
+// or a { local } point moves with the ship.
+function anchorVelocity(ship, index, point) {
+  return index.fixed ? new Vector3() : velocityAt(ship, point);
 }
 
 function velocityAt(ship, point) {
@@ -758,9 +764,11 @@ export function step(state, input = {}) {
   } else {
     if (p.rope) {
       // Pump across the tether, without pushing outward against a taut line.
-      const radial = p.pos.clone().addScaledVector(up, chest).sub(anchor(ship, p.rope.index));
+      const point = anchor(ship, p.rope.index);
+      const radial = p.pos.clone().addScaledVector(up, chest).sub(point);
       if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
-      const along = p.vel.dot(move);
+      const relative = p.vel.clone().sub(anchorVelocity(ship, p.rope.index, point));
+      const along = relative.dot(move);
       p.vel.addScaledVector(move, DT * Math.min(TETHER_STEER, Math.max(0, 10 - along) * 3));
     } else {
       // Limit steering acceleration without removing inherited swing or ship speed.
@@ -785,7 +793,7 @@ export function step(state, input = {}) {
     line.pull -= DT;
     line.length = Math.max(1.2, Math.min(MAX_RANGE, line.length + rate * DT * 5));
     const point = anchor(ship, line.index);
-    constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
+    constrain(p, point, anchorVelocity(ship, line.index, point));
   }
   const local = deckLocal(ship, p.pos);
   const onDeck = p.grounded && !p.onIsland;

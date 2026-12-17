@@ -64,3 +64,28 @@ for (const dir of [1, -1]) {
     }
   });
 }
+
+test("pumping on a ring of a cruising ship stays bounded relative to the ship", () => {
+  const s = createState();
+  for (let i = 0; i < 30; i++) step(s);
+  if (s.ship.moored) unmoor(s);
+  hold(s, 11, 0);
+  const p = s.player;
+  const ring = anchor(s.ship, 0);
+  p.grounded = false;
+  p.onIsland = false;
+  p.pos.set(ring.x, ring.y - 8 - chest, ring.z);
+  p.vel.copy(s.ship.vel);
+  attach(s, 0);
+  p.rope.length = 8;
+  p.rope.pull = 0;
+  let fastest = 0;
+  for (let i = 0; i < 600; i++) {
+    hold(s, 11, 0);
+    step(s, { x: p.vel.x >= 11 ? 1 : -1 });
+    fastest = Math.max(fastest, p.vel.clone().sub(s.ship.vel).length());
+  }
+  assert.ok(p.rope, "still on the rope");
+  assert.ok(fastest < 15, `pumped to ${fastest.toFixed(1)} m/s relative to the ship`);
+  assert.ok(fastest > 8, `pumping still builds a swing (${fastest.toFixed(1)} m/s)`);
+});
