@@ -76,6 +76,40 @@ export const docks = [
   { x: 30, y: 0, z: 6, r: 4, island: 3 },
 ];
 
+// Room (m) a landing keeps from the island's rim in eight directions, so a
+// player set down there stands on the walkable top and not on its edge.
+const LANDING_CLEARANCE = 1;
+// Spacing (m) of the search from a dock toward its island's centre.
+const LANDING_STEP = 0.25;
+
+// Solid ground near a dock for setting a player down, as { x, y, z } with y the
+// island top there, or null when the dock's island has no such spot. Searches
+// the line from the dock to its island's centre and returns the first point
+// with the island's top under it and LANDING_CLEARANCE of top all around.
+export function dockLanding(dock) {
+  const land = Number.isInteger(dock?.island) ? islands[dock.island] : undefined;
+  if (!land) return null;
+  const span = Math.hypot(land.x - dock.x, land.z - dock.z);
+  for (let i = 0; i * LANDING_STEP <= span; i++) {
+    const t = span ? (i * LANDING_STEP) / span : 0;
+    const x = dock.x + (land.x - dock.x) * t;
+    const z = dock.z + (land.z - dock.z) * t;
+    const y = groundOn(land, x, z);
+    if (y !== null && clearOfRim(land, x, z)) return { x, y, z };
+  }
+  return null;
+}
+
+function clearOfRim(land, x, z) {
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    const dx = LANDING_CLEARANCE * Math.cos(a);
+    const dz = LANDING_CLEARANCE * Math.sin(a);
+    if (groundOn(land, x + dx, z + dz) === null) return false;
+  }
+  return true;
+}
+
 // The dock nearest a world (x, z), or null when none are defined.
 export function nearestDock(x, z) {
   let best = null;
@@ -108,17 +142,23 @@ export function ceilingAt(x, z) {
   }
   return best;
 }
+// Top height of one island at (x, z), or null when its top is not there.
+function groundOn(land, x, z) {
+  const dx = x - land.x,
+    dz = z - land.z;
+  if (Math.hypot(dx, dz) > land.r * 1.3) return null;
+  const angle = Math.atan2(dz, dx);
+  const sector = Math.floor((angle * sectors) / (2 * Math.PI) + sectors) % sectors;
+  down.origin.set(x, 100, z);
+  for (const [a, b, c] of land.wedges[sector]) {
+    if (down.intersectTriangle(a, b, c, false, hit)) return hit.y;
+  }
+  return null;
+}
 export function groundAt(x, z) {
   for (const land of islands) {
-    const dx = x - land.x,
-      dz = z - land.z;
-    if (Math.hypot(dx, dz) > land.r * 1.3) continue;
-    const angle = Math.atan2(dz, dx);
-    const sector = Math.floor((angle * sectors) / (2 * Math.PI) + sectors) % sectors;
-    down.origin.set(x, 100, z);
-    for (const [a, b, c] of land.wedges[sector]) {
-      if (down.intersectTriangle(a, b, c, false, hit)) return hit.y;
-    }
+    const y = groundOn(land, x, z);
+    if (y !== null) return y;
   }
   return null;
 }

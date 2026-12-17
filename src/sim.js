@@ -8,6 +8,7 @@ import {
   incline,
   inSupport,
   moduleOf,
+  pieces,
   supported,
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
@@ -16,7 +17,7 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockImpact } from "./contact.js";
-import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
+import { ceilingAt, dockLanding, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
@@ -517,6 +518,57 @@ function station(ship, helm) {
   return helm ? new Vector3(-3.5, 0, 0.96) : new Vector3(-4.05, 0, 0.95);
 }
 
+// Deck pieces a player can stand on, as hull.js counts footing.
+const FOOTING = ["beam", "tile", "keel"];
+
+// The standing point (ship-local) on the deck square nearest `local`, or null
+// when the hull has none. Ties go to the lower part id, so the choice does not
+// depend on the order parts were added.
+function nearestFooting(parts, local) {
+  let best = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const [, p] of pieces(parts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!FOOTING.includes(p.type)) continue;
+    const point = new Vector3(p.x, p.y ?? 0, p.z);
+    if (!supported(parts, point.x, point.z, point.y) || inSupport(parts, point)) continue;
+    const distance = point.distanceToSquared(local);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = point;
+    }
+  }
+  return best;
+}
+
+// Take the pilot off a helm that is gone and set them down where something
+// holds them up: on the nearest dock's island first, else on the nearest deck
+// square still fitted. With neither, they keep their pose and velocity and fall
+// under normal physics; grounded is never set without a surface under them.
+function recoverPilot(state) {
+  const { player: p, ship } = state;
+  state.piloting = false;
+  p.run.setScalar(0);
+  p.rope = null;
+  p.climb = null;
+  p.airJump = true;
+  const dock = nearestDock(ship.pos.x, ship.pos.z);
+  const landing = dock ? dockLanding(dock) : null;
+  if (landing) {
+    p.pos.set(landing.x, landing.y, landing.z);
+    p.vel.setScalar(0);
+    p.grounded = true;
+    p.onIsland = true;
+    return;
+  }
+  p.onIsland = false;
+  const footing = nearestFooting(ship.parts, deckLocal(ship, p.pos));
+  p.grounded = footing !== null;
+  if (footing) {
+    p.pos.copy(deckWorld(ship, footing));
+    p.vel.copy(velocityAt(ship, p.pos));
+  }
+}
+
 export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
@@ -612,19 +664,11 @@ export function step(state, input = {}) {
   }
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   detachBroken(state);
-  // Helm-tile-lost dock fallback (roadmap sec 6): if a custom hull's helm tile
-  // breaks away while piloting, the pilot can no longer steer, so fall back to
-  // the nearest dock instead of being stranded on a helmless deck. Respawn there
-  // with a finite (zero) velocity and no rope/climb so nothing is left dangling.
+  // Helm-tile-lost recovery (roadmap sec 6): a custom hull whose helm tile
+  // broke away cannot be steered, so the pilot leaves the helm and is set down
+  // on something solid (see recoverPilot).
   if (piloting && custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
-    state.piloting = false;
-    p.run.setScalar(0);
-    p.rope = null;
-    p.climb = null;
-    p.vel.setScalar(0);
-    p.grounded = true;
-    const dock = nearestDock(ship.pos.x, ship.pos.z);
-    if (dock) p.pos.set(dock.x, dock.y, dock.z); // shortcut: snap to the dock point
+    recoverPilot(state);
     return;
   }
   if (p.climb) return climbStep(ship, p);

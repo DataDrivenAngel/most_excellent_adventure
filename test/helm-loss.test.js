@@ -1,42 +1,98 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cell, example, moduleOf } from "../src/hull.js";
-import { createState, install, step, toggleHelm } from "../src/sim.js";
-import { groundAt, nearestDock } from "../src/terrain.js";
+import { cell, example, moduleOf, piece, supported } from "../src/hull.js";
+import { createState, deckLocal, install, step, toggleHelm } from "../src/sim.js";
+import { dockLanding, docks, groundAt, islands, nearestDock } from "../src/terrain.js";
 
 // Round 10 Step 2: if a custom hull's helm tile breaks away while piloting, the
-// pilot falls back to the nearest dock rather than being stranded on a helmless
-// deck. An intact helm is unaffected. Deterministic.
+// pilot leaves the helm and is set down on something solid: the nearest dock's
+// island, else a deck square still on the ship. An intact helm is unaffected.
+// All runs are deterministic.
 
-test("losing the helm tile falls the pilot back to a dock, not stranded", () => {
+const HELM = cell(-2, 0); // the helm tile of example(false)
+
+// A skiff under way with the pilot at the helm.
+function piloted(parts = example(false)) {
   const s = createState();
-  install(s, example(false), true);
+  install(s, parts, true);
   toggleHelm(s);
   for (let i = 0; i < 20; i++) step(s, { thrust: 1 });
+  return s;
+}
 
-  const dock = nearestDock(s.ship.pos.x, s.ship.pos.z);
-  s.ship.parts[cell(-2, 0)].health = 0; // the helm tile breaks
-  step(s); // detachBroken removes it; the fallback fires
+// Break the helm tile and run the tick that detaches it.
+function loseHelm(s, id = HELM) {
+  s.ship.parts[id].health = 0;
+  step(s);
+}
 
-  assert.ok(!moduleOf(s.ship.parts, "helm")); // helm gone
-  assert.equal(s.piloting, false); // no longer at a (vanished) helm
-  assert.equal(s.player.pos.x, dock.x); // respawned at the dock
-  assert.equal(s.player.pos.y, dock.y);
-  assert.equal(s.player.pos.z, dock.z);
-  assert.ok([s.player.vel.x, s.player.vel.y, s.player.vel.z].every(Number.isFinite));
-  assert.equal(s.player.rope, null); // nothing left dangling
+const finite = (v) => [v.x, v.y, v.z].every(Number.isFinite);
+
+// Island ground is under the player, they rest on it and every value is finite.
+function assertOnIsland(s, label) {
+  const { player } = s;
+  const ground = groundAt(player.pos.x, player.pos.z);
+  assert.notEqual(ground, null, `${label}: no ground under the player at ${player.pos.toArray()}`);
+  assert.ok(player.pos.y >= ground - 1e-9, `${label}: y ${player.pos.y} sank below ${ground}`);
+  assert.ok(player.grounded && player.onIsland, `${label}: player not standing`);
+  assert.ok(finite(player.pos) && finite(player.vel) && finite(player.run), `${label}: not finite`);
+}
+
+// Run `fn` with the dock list swapped out, restoring it afterwards.
+function withDocks(list, fn) {
+  const saved = docks.splice(0, docks.length, ...list);
+  try {
+    fn();
+  } finally {
+    docks.splice(0, docks.length, ...saved);
+  }
+}
+
+test("every dock has a landing on its own island's walkable top", () => {
+  for (const dock of docks) {
+    const landing = dockLanding(dock);
+    assert.ok(landing, `dock ${dock.island} has no landing`);
+    assert.equal(groundAt(landing.x, landing.z), landing.y);
+    const land = islands[dock.island];
+    assert.ok(Math.hypot(landing.x - land.x, landing.z - land.z) < land.r * 1.3);
+    // Inside the top: ground a metre away in every direction.
+    for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8;
+      assert.notEqual(groundAt(landing.x + Math.cos(a), landing.z + Math.sin(a)), null);
+    }
+    // Near the dock: no farther than the island's centre.
+    const reach = Math.hypot(landing.x - dock.x, landing.z - dock.z);
+    assert.ok(reach <= Math.hypot(land.x - dock.x, land.z - dock.z));
+    assert.deepEqual(dockLanding(dock), landing); // deterministic
+  }
 });
 
-// The helm-loss fallback must leave the pilot standing on something. Step on
-// for ten seconds after the helm breaks and check every tick that there is
-// island ground under the player and they rest on it.
+test("a dock without a valid island has no landing", () => {
+  for (const island of [99, -1, 0.5, "0", undefined, null])
+    assert.equal(dockLanding({ x: 1, y: 0, z: 3, r: 4, island }), null);
+});
+
+test("losing the helm sets the pilot down on the nearest dock's island", () => {
+  const s = piloted();
+  const landing = dockLanding(nearestDock(s.ship.pos.x, s.ship.pos.z));
+  loseHelm(s);
+  const { player } = s;
+  assert.ok(!moduleOf(s.ship.parts, "helm"));
+  assert.equal(s.piloting, false);
+  assert.deepEqual(player.pos.toArray(), [landing.x, landing.y, landing.z]);
+  assert.deepEqual(player.vel.toArray(), [0, 0, 0]);
+  assert.deepEqual(player.run.toArray(), [0, 0, 0]);
+  assert.equal(player.rope, null);
+  assert.equal(player.climb, null);
+  assertOnIsland(s, "recovery tick");
+  step(s); // the very next tick treats them as standing
+  assertOnIsland(s, "next tick");
+  assert.deepEqual(player.pos.toArray(), [landing.x, landing.y, landing.z]);
+});
+
 test("after losing the helm the pilot stays supported for ten seconds", () => {
-  const s = createState();
-  install(s, example(false), true);
-  toggleHelm(s);
-  for (let i = 0; i < 20; i++) step(s, { thrust: 1 });
-  s.ship.parts[cell(-2, 0)].health = 0;
-  step(s);
+  const s = piloted();
+  loseHelm(s);
   for (let tick = 0; tick < 600; tick++) {
     step(s);
     const { pos } = s.player;
@@ -45,6 +101,160 @@ test("after losing the helm the pilot stays supported for ten seconds", () => {
     assert.ok(pos.y >= ground - 1e-9, `tick ${tick}: player at y ${pos.y} sank below ${ground}`);
     assert.ok(s.player.grounded && s.player.onIsland, `tick ${tick}: player not standing`);
   }
+});
+
+// The ship carries on without its pilot. Whatever it does, the recovered
+// player stays standing on the island.
+test("the recovered pilot stays put while the ship flies off, banks or collides", () => {
+  const scenarios = {
+    "flies away": (ship) => {
+      ship.vel.set(14, 2, -9);
+      ship.drive = 1;
+    },
+    banks: (ship) => {
+      ship.bank = 0.6;
+      ship.rollRate = 3;
+      ship.turn = 2;
+    },
+    // Drive the hull into the practice island beside the landing.
+    collides: (ship) => {
+      ship.pos.set(1, 0, 4);
+      ship.vel.set(0, 0, 9);
+    },
+  };
+  for (const [name, setup] of Object.entries(scenarios)) {
+    const s = piloted();
+    loseHelm(s);
+    const rest = s.player.pos.clone();
+    setup(s.ship);
+    let struck = false;
+    for (let tick = 0; tick < 600; tick++) {
+      step(s);
+      struck ||= s.ship.impact !== null;
+      assertOnIsland(s, `${name}, tick ${tick}`);
+    }
+    assert.ok(s.player.pos.distanceTo(rest) < 1e-9, `${name}: idle player moved`);
+    if (name === "collides") assert.ok(struck, "the ship never hit the island");
+  }
+});
+
+test("the recovered player can walk and stays on the island", () => {
+  const s = piloted();
+  loseHelm(s);
+  const land = islands[0];
+  const start = s.player.pos.clone();
+  // Walk toward the island's centre for half a second.
+  const dx = land.x - start.x;
+  const dz = land.z - start.z;
+  const len = Math.hypot(dx, dz);
+  for (let tick = 0; tick < 30; tick++) {
+    step(s, { x: dx / len, z: dz / len });
+    assertOnIsland(s, `walk tick ${tick}`);
+  }
+  assert.ok(s.player.pos.distanceTo(start) > 1, "walking did not move the player");
+  // Pace back and forth for ten seconds; the player never leaves the top.
+  for (let tick = 0; tick < 600; tick++) {
+    const sign = Math.floor(tick / 15) % 2 ? 1 : -1;
+    step(s, { x: (sign * dx) / len, z: (sign * dz) / len });
+    const ground = groundAt(s.player.pos.x, s.player.pos.z);
+    assert.notEqual(ground, null, `pace tick ${tick}: walked off`);
+    assert.ok(s.player.pos.y >= ground - 1e-9, `pace tick ${tick}: sank below ground`);
+    assert.ok(finite(s.player.pos) && finite(s.player.vel), `pace tick ${tick}: not finite`);
+  }
+});
+
+test("a helm lost while nobody is piloting leaves the player alone", () => {
+  const s = createState();
+  install(s, example(false), true);
+  s.player.pos.set(-3, 0, 0); // on the keel square aft of the helm (ship at rest)
+  for (let i = 0; i < 20; i++) step(s);
+  const before = deckLocal(s.ship, s.player.pos);
+  loseHelm(s);
+  for (let i = 0; i < 60; i++) step(s);
+  assert.equal(s.piloting, false);
+  assert.equal(s.player.onIsland, false);
+  assert.ok(s.player.grounded);
+  assert.ok(deckLocal(s.ship, s.player.pos).distanceTo(before) < 1e-6);
+});
+
+test("the starter hull has no helm tile to lose and keeps piloting", () => {
+  const s = createState();
+  toggleHelm(s);
+  for (let i = 0; i < 600; i++) step(s, { thrust: 1, steer: 0.3 });
+  assert.equal(s.piloting, true);
+  assert.equal(s.player.onIsland, false);
+});
+
+test("with a second helm fitted, losing one keeps the pilot at the other", () => {
+  const parts = example(false);
+  parts[cell(-3, 1)] = piece("helm", -3, 1);
+  const s = piloted(parts);
+  loseHelm(s);
+  assert.equal(s.piloting, true);
+  for (let i = 0; i < 60; i++) step(s, { thrust: 1 });
+  const local = deckLocal(s.ship, s.player.pos);
+  assert.ok(Math.abs(local.x - (-3 - 0.16)) < 1e-6 && Math.abs(local.z - 1) < 1e-6);
+});
+
+// No dock, or none with a landing: fall back to the nearest deck square.
+for (const [label, list] of [
+  ["no dock at all", []],
+  ["no valid landing", [{ x: 1, y: 0, z: 3, r: 4, island: 99 }]],
+]) {
+  test(`with ${label}, the pilot is set down on the nearest deck square`, () => {
+    withDocks(list, () => {
+      const s = piloted();
+      loseHelm(s);
+      assert.equal(s.piloting, false);
+      assert.equal(s.player.onIsland, false);
+      assert.ok(s.player.grounded);
+      // The keel square aft of the lost helm is the nearest footing.
+      const local = deckLocal(s.ship, s.player.pos);
+      assert.ok(local.distanceTo({ x: -3, y: 0, z: 0 }) < 1e-9);
+      for (let tick = 0; tick < 600; tick++) {
+        step(s);
+        const feet = deckLocal(s.ship, s.player.pos);
+        assert.ok(s.player.grounded, `tick ${tick}: fell off the deck`);
+        assert.ok(Math.abs(feet.y) < 1e-6, `tick ${tick}: feet at ${feet.y}`);
+        assert.ok(supported(s.ship.parts, feet.x, feet.z, 0), `tick ${tick}: off the deck`);
+        assert.ok(finite(s.player.pos) && finite(s.player.vel), `tick ${tick}: not finite`);
+      }
+    });
+  });
+}
+
+test("with no dock and no deck to stand on, the player is left to normal physics", () => {
+  withDocks([], () => {
+    // A pillar over the keel blocks the only deck square.
+    const parts = { hull: piece("keel", 0, 0), helm: piece("helm", -1, 0) };
+    parts[cell(0, 0, 2)] = piece("pillar", 0, 0, 2);
+    const s = piloted(parts);
+    const pose = s.player.pos.clone();
+    const vel = s.player.vel.clone();
+    s.ship.parts.helm.health = 0;
+    // detachBroken moves the player nowhere; the fallback must not either.
+    const before = s.player.pos.clone();
+    step(s);
+    assert.equal(s.piloting, false);
+    assert.equal(s.player.grounded, false); // nothing holds them up
+    assert.equal(s.player.onIsland, false);
+    assert.ok(s.player.pos.distanceTo(before) < 1e-9);
+    assert.ok(finite(pose) && finite(vel));
+    const y = s.player.pos.y;
+    for (let i = 0; i < 30; i++) step(s);
+    assert.ok(s.player.pos.y < y - 1, "the player should fall, not hover");
+    assert.ok(finite(s.player.pos) && finite(s.player.vel));
+  });
+});
+
+test("helm-loss recovery is deterministic", () => {
+  const run = () => {
+    const s = piloted();
+    loseHelm(s);
+    for (let i = 0; i < 120; i++) step(s, { x: i < 60 ? 1 : 0 });
+    return JSON.stringify({ player: s.player, ship: s.ship, piloting: s.piloting });
+  };
+  assert.equal(run(), run());
 });
 
 test("a hull with an intact helm keeps piloting normally", () => {
