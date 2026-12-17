@@ -56,9 +56,12 @@ model existed.
   the strike is raised to that speed and the part loses only the extra health.
   So a graze that opens the episode cannot hide the ram that follows, and
   jitter adds nothing. While the peak rises, health can drop on more than one
-  tick of the same strike. The episode lasts while the hull touches the dock or
-  sits in its berth, and ends after 30 ticks clear of both. A moored ship is
-  never struck.
+  tick of the same strike, and `ship.impact.health` follows the part each time.
+  A raise that lands on a different part charges that part only the extra
+  health, so the episode's total stays what its peak implies. A part a dock
+  strike breaks detaches as debris like any other. The episode lasts while the
+  hull touches the dock or sits in its berth, and ends after 30 ticks clear of
+  both. A moored ship is never struck.
 - **Berth hold.** Mooring opens an episode that never strikes, so casting off
   and leaving under full power costs nothing. This is on purpose for now, and it
   has a cost: a ship that casts off, stays in the berth and rams the dock takes
@@ -70,7 +73,9 @@ model existed.
   `dockLanding(dock)` for the nearest dock: the first point toward the island's
   centre with 1.5 m of island top all around. With no landing, they go to the
   nearest deck square on the ship. With neither, they keep their pose and fall
-  under normal physics.
+  under normal physics. Nobody flies the altitude by hand after that:
+  `altitudeManual` turns false, and a hold keeps its target, so the ship holds
+  that altitude unpiloted.
 - **Deep fall.** A player more than 30 m below the deck respawns at the helm
   station. A custom hull whose helm is gone has no station, so it uses the same
   recovery as a helm loss. Grounded is never set over empty air. The practice
