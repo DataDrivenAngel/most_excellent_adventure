@@ -35,14 +35,14 @@ Status values: **Open**, **Math only** (pure module and tests, not applied in `s
 | P0 | Display remaining lift capacity in the builder. | Phase 2 | Done. The builder shows capacity against loaded weight and marks an overload (`src/lift-readout.js`). |
 | P0 | Launch a custom hull and enforce its lift limit. | Phase 2 | Done. The builder warns about an overload and an overloaded ship sinks in flight. Apply stays allowed, so a player can feel the overload. |
 | P0 | Add a cargo crate whose contents contribute mass. | Phase 5 | Done. The builder places a crate with set quantities of ore, timber and water, and the contents add to ship mass. Blueprints do not save crate contents. That is intended: cargo is load, and the hull plan keeps load out of the design file. |
-| P1 | Record time and docking speed for each trial. | Phase 4, used here for powered trials | Open. `src/sail-trials.js` covers leeway, speed made good and sail comparison, but records no time or docking speed. |
+| P1 | Record time and docking speed for each trial. | Phase 4, used here for powered trials | Done (`3d4ff2d`, `test/trial-timing.test.js`). The sim tracks `trialTime`, `dockingSpeed` and `trialRunning`: the clock starts on leaving a dock and stops with the arrival speed on berth. |
 | P1 | Show heading and vertical speed. | Phase 3 | Done (`8de7123`). The helm readout shows compass heading and climb rate, with speed, trim, reef, leeway and speed made good. The builder can also take the helm directly. |
 | P1 | Adjust target altitude within available lift. | Phase 3 | Open |
-| P1 | Attribute a dock impact to the struck part. | Phase 5 | Open. Needs a dock collider first. |
+| P1 | Attribute a dock impact to the struck part. | Phase 5 | Done (`5e8cebd`, `test/dock-impact.test.js`). `contact.js` attributes a dock impact to the nearest struck part, like an island strike (a sphere at the dock point, not the pier mesh). |
 | P1 | Verify that spreading ballast increases rotational inertia. | Phase 2 | Done (`test/inertia.test.js`) |
 | P2 | Compare wood and metal panels by mass and durability. | Phase 5 | Partly done. Material is applied to mass and impact damage (`massOf` and `materialOf` in `parts.js`). The builder has a Wood or Metal picker, shows each part's mass and shades metal parts. It does not show durability or compare the two side by side. |
 | P2 | Compare available lift and loaded weight before committing a refit. | Phase 5 | Done through the builder lift readout, which updates in the draft before Apply. |
-| P2 | Fall back to a dock if the custom hull's helm tile is lost. | Phase 6 | Open |
+| P2 | Fall back to a dock if the custom hull's helm tile is lost. | Phase 6 | Done (`837a6f2`, `test/helm-loss.test.js`). |
 
 **Pass when** a player launches Skylark from the home dock, moors at the destination dock below a set speed, loads cargo and refits, then flies home. The trial record shows a measurable change in time or climb rate. Overloading the ship blocks launch or makes it descend. A recorded helm trace of the outbound trip ends at the same pose at 30 and 120 frames per second.
 
