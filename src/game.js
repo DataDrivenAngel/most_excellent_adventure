@@ -471,9 +471,9 @@ function render() {
     marker.style.left = `${(c.screen.x + 1) * 50}%`;
     marker.style.top = `${(1 - c.screen.y) * 50}%`;
   });
-  // F fires at this frame's choice between the rings and the surface under the
-  // reticle (chooseTarget in src/targeting.js). Only the held ring's hysteresis
-  // carries over from the last frame, so F never fires at a stale pick.
+  // The grapple fires at this frame's target: a ring only while aimed at it,
+  // else the surface under the reticle (chooseTarget in src/targeting.js).
+  // Nothing carries over from the last frame, so it never fires at a stale pick.
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
   let surfaceHit = null;
@@ -489,7 +489,7 @@ function render() {
       };
     } else surfaceHit = { target: { fixed: hit.point }, distance };
   }
-  selected = chooseTarget({ candidates, held: selected, surfaceHit });
+  selected = chooseTarget({ candidates, surfaceHit });
   const surface = selected !== null && typeof selected === "object" && !state.piloting;
   $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
@@ -500,7 +500,7 @@ function render() {
       `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;
   }
   markers.forEach((m, i) => {
-    m.classList.toggle("active", i === (p.rope?.index ?? selected));
+    m.classList.toggle("active", i === selected);
   });
   touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck");
   $("flight").hidden = !state.piloting;

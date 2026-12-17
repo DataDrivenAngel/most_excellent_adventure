@@ -7,6 +7,7 @@ import * as T from "../vendor/three.module.min.js";
 import { grappleTargetScores, groundInfo } from "./diagnostics.js";
 import { isTargetValid } from "./grapple-candidates.js";
 import { anchor, attach, createState, DT, hooks, step } from "./sim.js";
+import { AIM_CONE_DEGREES } from "./targeting.js";
 import { islands } from "./terrain.js";
 import { replay, sampleTrace } from "./trace.js";
 
@@ -184,21 +185,19 @@ export function start(canvas, overlay) {
 
   const num = (n) => n.toFixed(2);
   const vec = (v) => `${num(v.x)}, ${num(v.y)}, ${num(v.z)}`;
-  const term = (n) => `${n < 0 ? "" : "+"}${num(n)}`;
   const yes = (b) => (b ? "yes" : "no ");
-  // One candidate per line: total, weighted terms, the gates, and the pick.
+  // One ring per line: how far off the aim it is, the gates, and the pick.
   function scoreLine(e) {
     const mark = e.picked ? "  <- pick" : "";
     return (
-      `  ${e.label}  ${num(e.score)} = align ${term(e.terms.align)} input ${term(e.terms.input)}` +
-      ` dist ${term(e.terms.distance)} (${num(e.distance)} m) sticky ${term(e.sticky)}` +
-      `  view ${yes(e.inView)} sight ${yes(e.inSight)} ok ${yes(e.eligible)}${mark}`
+      `  ${e.label}  off aim ${e.offAim.toFixed(1)}° (cone ${AIM_CONE_DEGREES}°) ${yes(e.inCone)}` +
+      `  dist ${num(e.distance)} m  view ${yes(e.inView)} sight ${yes(e.inSight)} ok ${yes(e.eligible)}${mark}`
     );
   }
   function drawOverlay(renderDt, simSteps) {
     const p = state.player;
     const ground = groundInfo(p.pos.x, p.pos.z);
-    const scores = grappleTargetScores(state, camera, { input: worldInput(), held });
+    const scores = grappleTargetScores(state, camera, { input: worldInput() });
     held = scores.find((e) => e.picked)?.id ?? null;
     contactDot.visible = !!ground;
     normalLine.visible = !!ground;

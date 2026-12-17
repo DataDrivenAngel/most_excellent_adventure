@@ -62,10 +62,17 @@ export function pickTarget(candidates, currentId = null, opts = {}) {
   return bestId;
 }
 
-// The camera counts as aimed at a ring when the ring lies within about 4.4
-// degrees of its forward direction (cos >= RING_AIM). An aimed ring beats the
-// surface under the reticle.
-export const RING_AIM = 0.997;
+// A ring is a grapple target only while the camera points within this many
+// degrees of it. Wide enough to hit a ring mid-swing, narrow enough that a ring
+// off to the side is never grabbed. Tune by feel.
+export const AIM_CONE_DEGREES = 8;
+
+// Whether one ring candidate may be grappled: visible, in reach and inside the
+// aim cone.
+export function inAim(c, opts = {}) {
+  const cone = Math.cos(((opts.aimConeDegrees ?? AIM_CONE_DEGREES) * Math.PI) / 180);
+  return c.visible === true && c.distance <= (opts.maxRange ?? MAX_RANGE) && c.align >= cone;
+}
 
 const point = (v) => ({ x: v.x, y: v.y, z: v.z });
 
@@ -78,21 +85,25 @@ function plainSurface(target) {
   return copy;
 }
 
-// The grapple target F fires at this frame, as plain data, or null.
-//   candidates  this frame's ring candidates; only visible, in-reach ones count
-//   held        last frame's result; a ring id keeps its hysteresis bonus
+// The grapple target this frame, as plain data, or null.
+//   candidates  this frame's ring candidates (grapple-candidates.js)
 //   surfaceHit  the surface under the reticle as { target, distance }, where
 //               target is { fixed } or { local, part?, type? }; or null
-// A ring aimed at wins, then the surface in reach, then the best-scoring ring.
-// Nothing carries over from earlier frames except the hysteresis bonus.
-export function chooseTarget({ candidates = [], held = null, surfaceHit = null } = {}, opts = {}) {
-  const weights = opts.weights ?? WEIGHTS;
+// The ring nearest the aim inside the cone wins; on an exact tie the movement
+// input decides, then list order. Without one, the surface in reach; else null.
+// Nothing carries over from earlier frames.
+export function chooseTarget({ candidates = [], surfaceHit = null } = {}, opts = {}) {
+  let best = null;
+  for (const c of candidates) {
+    if (!inAim(c, opts)) continue;
+    const better =
+      best === null ||
+      c.align > best.align ||
+      (c.align === best.align && (c.inputDir ?? 0) > (best.inputDir ?? 0));
+    if (better) best = c;
+  }
+  if (best) return best.id;
   const maxRange = opts.maxRange ?? MAX_RANGE;
-  const ring = pickTarget(candidates, held, opts);
-  const aimed = candidates.some(
-    (c) => c.align >= RING_AIM && scoreCandidate(c, weights, maxRange) > Number.NEGATIVE_INFINITY,
-  );
-  if (ring !== null && aimed) return ring;
   if (surfaceHit?.target && surfaceHit.distance <= maxRange) return plainSurface(surfaceHit.target);
-  return ring;
+  return null;
 }
