@@ -75,16 +75,19 @@ match the installed `three@0.180.0` package on every push and pull request.
 | Field | Value |
 | --- | --- |
 | Files | `src/airship.svg`, `src/meadow.svg`, `src/sunleaf.svg` |
-| Added by | Will Angel, 2026-12-14 |
-| Author / origin | **Owner to confirm** |
+| Added by | Will Angel, 2026-12-14 (commits `cebe085`, `b0d68ab`) |
+| Author / origin | **Owner to confirm** — files carry no generator, author or license metadata |
 | License | **Owner to confirm** — no license file for these assets exists in the repo |
+| Used in | Shipped UI: `index.html` favicon + title icons (`sunleaf.svg`, `airship.svg`), `style.css` background (`meadow.svg`) |
 | SHA-256 `airship.svg` | `87C41B6DF4974AF5DD4F5E54ED5B39589FE78D6FD59B3F80311A88347E4C9F63` |
 | SHA-256 `meadow.svg` | `96712D29A1105CE446B6BBF173C8A10B68F27BF02989CD445BBC24FBA05BB30A` |
 | SHA-256 `sunleaf.svg` | `210CCD947A819BE2F1A5E38C4521B215DCCB7A201254759991D19491FA23D745` |
 
 **Action required before any `main`/Pages deploy:** Will (repo owner) confirms
 authorship and license for the three SVGs and adds a license file, or they are
-replaced/removed. Unconfirmed third-party art must not ship publicly.
+replaced. These are not unused vendored assets — they ship in the UI (favicon,
+title icons, CSS background), so replacing them means a UI change, not just a
+delete. Unconfirmed third-party art must not ship publicly.
 
 ## Open items
 
