@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { example } from "../src/hull.js";
 import { anchor, createState, install, moor } from "../src/sim.js";
-import { docks, groundAt } from "../src/terrain.js";
+import { docks, groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 const layout = await import("../src/mooring-layout.js").catch(() => ({}));
@@ -61,6 +61,27 @@ test("every dock has a post on real ground, outside the berth and close by", () 
     assert.ok(reach <= POST_REACH, `dock ${i} post ${reach} m from the dock`);
     assert.ok(post.height > 0);
     assert.deepEqual(json(post), post);
+  }
+});
+
+test("each post stands clear of the island's triangle seams", () => {
+  // groundAt picks a wedge by angle, so a point on a seam can miss in one
+  // engine and hit in another. A post 5 cm off in any direction is still on
+  // the same ground.
+  for (let i = 0; i < docks.length; i++) {
+    const post = layout.dockPost(i);
+    for (const [dx, dz] of [
+      [0.05, 0],
+      [-0.05, 0],
+      [0, 0.05],
+      [0, -0.05],
+    ]) {
+      assert.notEqual(groundAt(post.x + dx, post.z + dz), null, `dock ${i} ${dx} ${dz}`);
+    }
+    const land = islands[docks[i].island];
+    const sector = (Math.atan2(post.z - land.z, post.x - land.x) * 32) / (2 * Math.PI);
+    const offSeam = Math.abs(sector - Math.round(sector));
+    assert.ok(offSeam > 0.1, `dock ${i} post sits on a wedge seam (${offSeam})`);
   }
 });
 

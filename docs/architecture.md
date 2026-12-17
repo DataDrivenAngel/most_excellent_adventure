@@ -90,6 +90,12 @@ browser side reads the simulation state and draws it.
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
+- `src/mooring-layout.js` — pure dock layout: `dockPost(i)` puts a post on each
+  dock's island just inside the rim, and `mooringLine(state)` gives the line
+  from the moored hull's nearest tie point to that post, as plain numbers.
+- `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
+  while the ship is free, and the mooring rope while it is moored. Read-only;
+  no colliders.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.

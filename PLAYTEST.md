@@ -144,6 +144,10 @@ engines idle.
   **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
   button). Look for: the status reads **Moored** and the ship holds its berth
   against the wind.
+- **Find a dock:** look for a wooden post with a glowing lantern on the island
+  next to each dock, and a thin gold ring in the air that marks the berth circle
+  to stop inside. Look for: while moored, the ring is gone and a sagging rope
+  runs from the hull to the post; the rope disappears the moment you cast off.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
   holds the ship.
