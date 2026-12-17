@@ -311,6 +311,8 @@ export function attach(state, index = 0) {
   const length = offset.length();
   if (!(length <= MAX_RANGE)) return;
   player.rope = { index: target, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
+  // Each grapple, including a switch to a new anchor, earns one air jump.
+  player.airJump = true;
   if (player.grounded) {
     if (player.onIsland) player.vel.setScalar(0);
     else player.vel.copy(velocityAt(ship, player.pos));
