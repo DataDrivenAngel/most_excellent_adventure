@@ -103,7 +103,7 @@ test("mooring clears the manual flag so no stale override is left in state", () 
   for (let i = 0; i < 20; i++) step(s, { lift: 1 });
   assert.equal(s.ship.altitudeManual, true);
   s.ship.moored = { x: s.ship.pos.x, y: s.ship.pos.y, z: s.ship.pos.z };
-  step(s, { lift: 1 });
+  step(s, {}); // a neutral tick: lift at the helm would cast off instead
   assert.equal(s.ship.altitudeManual, false);
   assert.equal(gauges.formatHold(s.ship), `${Math.round(s.ship.altitudeTarget)} m`);
 });

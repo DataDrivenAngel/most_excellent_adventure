@@ -383,6 +383,10 @@ function sailControls(ship) {
 // Lift commands at or below this magnitude leave an altitude hold engaged, so
 // analog stick noise cannot cancel it.
 const HOLD_DEADBAND = 0.05;
+// A moored ship at the helm casts off when thrust or lift exceeds this. It
+// mirrors HOLD_DEADBAND so the stick noise that cannot cancel a hold cannot
+// cast off either, and the same threshold applies to thrust.
+const CAST_OFF_DEADBAND = HOLD_DEADBAND;
 // The flight band in metres: the ship's altitude demand and any hold target stay
 // inside it.
 export const ALTITUDE_FLOOR = -12;
@@ -631,6 +635,15 @@ export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
   const { x, z, jump, reel } = command;
+  // Helm cast-off: thrust or lift at the helm leaves the berth through the same
+  // unmoor path as the G key, before this tick's trial clock and flight, so the
+  // result matches pressing G and then flying. Steering alone stays moored.
+  if (
+    piloting &&
+    ship.moored &&
+    (Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND)
+  )
+    unmoor(state);
   state.time += DT;
   // Advance the trial clock only while a run is under way (left a dock, not yet
   // re-moored). A ship that never docks keeps trialRunning false, so this is
