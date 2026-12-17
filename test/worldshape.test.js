@@ -3,12 +3,14 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { dockLanding, docks } from "../src/terrain.js";
 import {
   AUTHORED,
   cellIslands,
   DECK_HIGH,
   DECK_LOW,
   FOOTPRINT,
+  islandsNear,
   MAX_RADIUS,
   MIN_RADIUS,
   PHASE_STEP,
@@ -425,6 +427,29 @@ test("bad shapes or positions give null, never a throw or NaN", () => {
       const z = shape.z + ((k * 104729) % 97) * 0.6 - 29;
       const height = query(shape, x, z);
       assert.ok(height === null || Number.isFinite(height));
+    }
+  }
+});
+
+test("the docks keep their landings and a generated top has room for one", () => {
+  // dockLanding in terrain.js needs 1.5 m of island top all around the spot.
+  const clearance = 1.5;
+  for (const dock of docks) {
+    const landing = dockLanding(dock);
+    assert.notEqual(landing, null);
+    for (const seed of SEEDS) {
+      const near = islandsNear(seed, landing.x, landing.z, clearance);
+      assert.ok(near.length > 0 && near.every((i) => i.id.startsWith("home:")));
+    }
+  }
+  for (const d of MANY) {
+    const shape = islandShape(d);
+    assert.notEqual(shapeGroundAt(shape, d.x, d.z), null);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const x = d.x + clearance * Math.cos(a);
+      const z = d.z + clearance * Math.sin(a);
+      assert.notEqual(shapeGroundAt(shape, x, z), null, `${d.id} has no landing room`);
     }
   }
 });
