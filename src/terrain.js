@@ -85,6 +85,8 @@ export const docks = [
 const LANDING_CLEARANCE = 1.5;
 // Spacing (m) of the search from a dock toward its island's centre.
 const LANDING_STEP = 0.25;
+// An island's top lies within this multiple of its radius from its centre.
+const ISLAND_REACH = 1.3;
 
 // Solid ground near a dock for setting a player down, as { x, y, z } with y the
 // island top there, or null when the dock's island has no such spot. Searches
@@ -92,10 +94,15 @@ const LANDING_STEP = 0.25;
 // with the island's top under it and LANDING_CLEARANCE of top all around.
 export function dockLanding(dock) {
   const land = Number.isInteger(dock?.island) ? islands[dock.island] : undefined;
-  if (!land) return null;
+  if (!land || !Number.isFinite(dock.x) || !Number.isFinite(dock.z)) return null;
   const span = Math.hypot(land.x - dock.x, land.z - dock.z);
-  for (let i = 0; i * LANDING_STEP <= span; i++) {
-    const t = span ? (i * LANDING_STEP) / span : 0;
+  if (!Number.isFinite(span)) return null;
+  // Skip the steps before the island's reach, where no top can be, so a far
+  // dock costs no more steps than a near one.
+  const first = Math.max(0, Math.floor((span - land.r * ISLAND_REACH) / LANDING_STEP));
+  const steps = Math.ceil((land.r * ISLAND_REACH) / LANDING_STEP) + 1;
+  for (let n = 0; n <= steps && (first + n) * LANDING_STEP <= span; n++) {
+    const t = span ? ((first + n) * LANDING_STEP) / span : 0;
     const x = dock.x + (land.x - dock.x) * t;
     const z = dock.z + (land.z - dock.z) * t;
     const y = groundOn(land, x, z);
@@ -150,7 +157,7 @@ export function ceilingAt(x, z) {
 function groundOn(land, x, z) {
   const dx = x - land.x,
     dz = z - land.z;
-  if (Math.hypot(dx, dz) > land.r * 1.3) return null;
+  if (Math.hypot(dx, dz) > land.r * ISLAND_REACH) return null;
   const angle = Math.atan2(dz, dx);
   const sector = Math.floor((angle * sectors) / (2 * Math.PI) + sectors) % sectors;
   down.origin.set(x, 100, z);
