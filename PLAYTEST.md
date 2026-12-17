@@ -102,6 +102,8 @@ Apply to keep the changes, Cancel to discard them.
   HUD reads `hold manual` and the ship climbs or sinks at the normal rate, past
   the old hold height. Let go and look for: the HUD shows the new height and the
   ship stays there instead of returning. Press **0** and look for `hold off`.
+  A **=** or **-** pressed while Space or Q is still held is replaced by the
+  hand-flown altitude on the next tick, so press it after letting go.
 - **Energy:** fit a **Power store**, a **Fuel tank** and a **Generator** in the
   Shipyard, then fly. Look for: the **Power** and **Fuel** gauges at the top left
   appear, Power drops as you thrust, and the generator burns Fuel to recharge it.

@@ -56,7 +56,9 @@ William can build on.
   `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
   (`sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
-  a full-sail force), altitude-hold trim, dock repair, and `install`. Others trust
+  a full-sail force), `setAltitudeTarget` (a finite number is clamped to the
+  -12 m to 12 m flight band; `null`, a non-finite or a non-number value switches
+  the hold off), dock repair, and `install`. Others trust
   their arguments outright: `attach` throws on a parsed-JSON anchor
   (`index.fixed.clone is not a function`) and will anchor to an arbitrary point in
   empty air; `climbLadder`, `grabLedge` and grapple release are similar.
@@ -66,13 +68,15 @@ William can build on.
   fields.
 - **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget`
   (a number in metres, or `null` for hold off) and the sanitized `lift` command.
-  A command larger than 0.05 overrides the hold, and the target then follows the
-  ship, so release re-captures the hold in place. `ship.altitudeManual` (boolean)
-  is true on a tick where that override happened; it is derived from the last
-  command, set false by `createState` and `install`, and left unchanged while
-  moored. A non-finite target is stored back as `null`, and a target outside
-  -12 m to 12 m as the band edge. Setting or clearing the target is still an
-  out-of-band write from `game.js`.
+  A command with magnitude larger than 0.05 overrides the hold, and the target
+  then follows the ship, so release re-captures the hold in place.
+  `ship.altitudeManual` (boolean) is true on a tick where that override happened;
+  it is derived from the last command, and set false by `createState`, `install`,
+  every moored tick and switching the hold off. `game.js` sets and clears the
+  target only through `setAltitudeTarget(state, value)`, an out-of-band call like
+  `moor`. `fly` also normalizes the stored target each unmoored tick: a
+  non-finite target becomes `null`, and one outside the band
+  (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m and 12 m) becomes the band edge.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
@@ -117,7 +121,7 @@ be read as having pre-committed their design.
   movement/helm command per call; out-of-band actions mutate state through their
   own exported functions, not a tick-stamped queue. The full list a command
   layer must cover: `toggleHelm`, `moor`/`unmoor`, sail trim, reefing,
-  altitude-hold trim, dock repair, grapple attach/release, ladder start, ledge
+  `setAltitudeTarget`, dock repair, grapple attach/release, ladder start, ledge
   climb (`grabLedge`), and `install`. `game.js` also writes `sailTrim`/`reef`
   straight into ship state from the `[`/`]` and reef keys.
 - **No prediction, reconciliation or interpolation.**

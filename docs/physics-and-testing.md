@@ -35,11 +35,13 @@ model existed.
   are unlimited, exactly as before.
 - **Altitude hold.** When the pilot sets a hold altitude, the ship seeks it at up
   to the climb rate, within the -12 m to 12 m flight band and the lift limit. A
-  lift command larger than 0.05 always flies the ship by hand, exactly as with
-  the hold off. While the pilot does that, the hold target follows the ship, so
-  on release the hold re-captures where the ship is. Altitude never changes by
-  more than the climb rate in one tick. A non-finite target switches the hold off.
-  `ship.altitudeManual` is true while a lift command overrides the hold.
+  lift command with magnitude larger than 0.05 always flies the ship by hand,
+  exactly as with the hold off. While the pilot does that, the hold target
+  follows the ship, so on release the hold re-captures where the ship is.
+  Altitude never changes by more than the climb rate in one tick. `setAltitudeTarget` clamps a target to
+  the band and switches the hold off for a non-finite value; `fly` re-checks the
+  stored target each tick. `ship.altitudeManual` is true while a lift command
+  overrides the hold, and false while moored.
 - **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
   off.
 - **Breakaway.** A part driven to zero health detaches as a free body that
