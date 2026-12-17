@@ -77,6 +77,20 @@ William can build on.
   `moor`. `fly` also normalizes the stored target each unmoored tick: a
   non-finite target becomes `null`, and one outside the band
   (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m and 12 m) becomes the band edge.
+- **Cast-off from the helm is decided in the sim.** On a tick where
+  `state.piloting` is true, the ship is moored and the sanitized `thrust` or
+  `lift` command is larger than 0.05 in magnitude (the altitude hold's
+  deadband), `step` calls `unmoor` before that tick's trial clock and flight.
+  Steering alone does not cast off. So a pilot's movement command is enough to
+  leave a dock; the G key still calls `unmoor` out of band.
+- **One mooring rule, exported.** `mooringCheck(state)` reads state only and
+  returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
+  `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
+  horizontal, `rise` is ship height minus dock height, and `reason` is one of
+  `"ok"`, `"moored"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`. `moor`
+  decides through the same rule (it still re-berths an already moored ship),
+  and the HUD prompt and touch button read it, so they cannot disagree with
+  the sim. A server can call it to check a moor request before calling `moor`.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
