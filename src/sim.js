@@ -71,7 +71,7 @@ function berthCheck(ship) {
   const speed = ship.vel.length();
   const { x, y, z } = ship.pos;
   const unplaced = { ok: false, dock: null, radius: null, distance: null, rise: null };
-  // NaN passes every "greater than limit" test below, so it is never ok.
+  // NaN fails every `>` limit test below and would read as ok, so reject it here.
   if (![x, y, z, speed].every(Number.isFinite))
     return { ...unplaced, reason: "invalid", speed: null };
   const dock = nearestDock(x, z);
