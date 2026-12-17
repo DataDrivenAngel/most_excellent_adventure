@@ -275,20 +275,46 @@ test("G casts off with input held, and the next ticks fly", () => {
   assert.ok(s.ship.pos.distanceTo(berth) > 1);
 });
 
-test("the cast-off arming survives a JSON round trip in each state", () => {
-  const armed = arriving();
-  moor(armed);
-  step(armed, {});
-  const disarmed = arriving();
-  moor(disarmed);
-  step(disarmed, { thrust: 1 });
-  assert.equal(armed.ship.castOffArmed, true);
-  assert.equal(disarmed.ship.castOffArmed, false);
-  assert.equal(createState().ship.castOffArmed, false);
-  for (const s of [armed, disarmed]) {
-    const copy = JSON.parse(json(s));
-    assert.equal(copy.ship.castOffArmed, s.ship.castOffArmed);
+// Writes a JSON snapshot back into a live state of the same shape: vectors take
+// their numbers, everything else is copied, so the state really went through
+// JSON and the sim can step it.
+function restoreInto(live, plain) {
+  for (const [key, value] of Object.entries(plain)) {
+    const target = live[key];
+    if (target?.isVector3) target.set(value.x, value.y, value.z);
+    else if (
+      target &&
+      typeof target === "object" &&
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    )
+      restoreInto(target, value);
+    else live[key] = value;
   }
+  for (const key of Object.keys(live)) if (!(key in plain)) delete live[key];
+  return live;
+}
+
+test("a state restored from JSON continues exactly as the original, armed or not", () => {
+  const start = (armed) => {
+    const s = arriving();
+    moor(s);
+    step(s, armed ? {} : { thrust: 1 });
+    assert.equal(s.ship.castOffArmed, armed);
+    return s;
+  };
+  for (const armed of [true, false]) {
+    const original = start(armed);
+    const copy = restoreInto(start(!armed), JSON.parse(json(original)));
+    assert.equal(json(copy), json(original), `armed ${armed}: restore`);
+    for (const command of [{ thrust: 1 }, {}, { thrust: 1 }]) {
+      step(original, command);
+      step(copy, command);
+      assert.equal(json(copy), json(original), `armed ${armed}: after ${JSON.stringify(command)}`);
+    }
+  }
+  assert.equal(createState().ship.castOffArmed, false);
 });
 
 test("a state with no or a non-boolean arming reads as not armed until a neutral tick", () => {
