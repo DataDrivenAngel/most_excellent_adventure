@@ -88,31 +88,57 @@ export function moor(state) {
   ship.turn = 0;
   // A berthed ship counts as touching its dock, so casting off and brushing
   // the dock on the way out is not a fresh strike.
-  ship.dockContact = { dock: docks.indexOf(dock), clear: 0 };
+  ship.dockContact = { dock: docks.indexOf(dock), clear: 0, struck: 0, berthed: true };
   return true;
 }
 
 function strike(state, hit) {
   damage(state.ship.parts, hit);
+  showImpact(state, hit);
+}
+
+function showImpact(state, hit) {
   state.ship.impact = { part: hit.part, speed: hit.speed, until: state.time + IMPACT_SHOW };
 }
 
-// Dock contact, once per contact episode. The dock is a contact sensor, not a
-// solid: nothing pushes the hull out, because a ship must be able to sit in its
-// berth. A touch that begins an episode faster than IMPACT_SPEED strikes the
-// part driven hardest into the dock, unless the ship is moored. The episode
-// (ship.dockContact) lasts while the hull touches the dock or sits in its
-// berth, and ends after DOCK_REARM_TICKS ticks clear of both.
+// Health a strike at `speed` takes from an undamaged copy of `part`, by
+// parts.damage.
+function lossAt(part, speed) {
+  const probe = { part: { ...part, health: 100 } };
+  damage(probe, { part: "part", speed });
+  return 100 - probe.part.health;
+}
+
+// Dock contact, one strike per contact episode, sized by the episode's peak.
+// The dock is a contact sensor, not a solid: nothing pushes the hull out,
+// because a ship must be able to sit in its berth. Each tick the touching
+// sphere driven hardest into the dock is the hit. The first hit faster than
+// IMPACT_SPEED strikes that part; a later tick of the same episode that drives
+// a part in harder raises the strike to that speed, and the part loses only
+// the extra health the higher speed implies. So a graze that opens the episode
+// cannot hide the ram that follows, and jitter cannot add damage beyond what
+// the peak implies. `struck` is the closing speed struck so far (0 for none).
+// A moored ship takes nothing, and an episode opened by mooring (berthed)
+// never strikes. The episode (ship.dockContact) lasts while the hull touches
+// the dock or sits in its berth, and ends after DOCK_REARM_TICKS ticks clear
+// of both.
 function dockStrike(state) {
   const { ship } = state;
   const hit = dockContact(ship);
-  const episode = ship.dockContact;
+  let episode = ship.dockContact;
   if (hit) {
-    if (episode?.dock === hit.dock) episode.clear = 0;
-    else {
-      ship.dockContact = { dock: hit.dock, clear: 0 };
-      if (!ship.moored && hit.speed > IMPACT_SPEED) strike(state, hit);
+    if (episode?.dock !== hit.dock) {
+      episode = { dock: hit.dock, clear: 0, struck: 0, berthed: false };
+      ship.dockContact = episode;
     }
+    episode.clear = 0;
+    if (ship.moored || episode.berthed) return;
+    if (hit.speed <= IMPACT_SPEED || hit.speed <= episode.struck) return;
+    const part = ship.parts[hit.part];
+    const extra = lossAt(part, hit.speed) - lossAt(part, episode.struck);
+    part.health = Math.max(0, part.health - extra);
+    episode.struck = hit.speed;
+    showImpact(state, hit);
     return;
   }
   if (!episode) return;

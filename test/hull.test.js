@@ -181,6 +181,10 @@ test("both presets damage the struck bow tile, back away and repair in place", (
     b.pos.set(1, -1, 0);
     b.altitude = -1;
     b.yaw = -Math.PI / 2;
+    // The run starts in the home dock's berth and drives out past the dock:
+    // cast off as the game does, so only the cliff strikes the hull.
+    assert.ok(moor(s));
+    unmoor(s);
     for (let i = 0; i < 150; i++) step(s, { thrust: 1 });
     const struck = b.parts[b.impact.part];
     assert.equal(struck.type, "tile");

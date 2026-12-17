@@ -71,7 +71,7 @@ function pass(dz, rise) {
   let drops = 0;
   let health = totalHealth(s.ship.parts);
   const impacts = [];
-  for (let i = 0; i < 360; i++) {
+  for (let i = 0; i < 240; i++) {
     step(s, { thrust: 1 });
     const hit = closing(s.ship, dock);
     if (hit && hit.speed > peak.speed) peak = hit;
@@ -83,15 +83,21 @@ function pass(dz, rise) {
   return { s, peak, drops, impacts };
 }
 
-// Step `ticks` times and count the ticks on which the ship lost health.
+// Step `ticks` times and count the strikes: the dock contact episodes that
+// cost health, plus every other tick that did. While an episode's peak is
+// still rising its strike can take health on more than one tick; that is one
+// strike.
 function hits(s, ticks, input = {}, each = () => {}) {
   let count = 0;
   let health = totalHealth(s.ship.parts);
+  let struck = null;
   for (let i = 0; i < ticks; i++) {
     each(i);
     step(s, input);
     const now = totalHealth(s.ship.parts);
-    if (now < health) count++;
+    const episode = s.ship.dockContact;
+    if (now < health && (!episode || episode !== struck)) count++;
+    if (now < health) struck = episode;
     health = now;
   }
   return count;
@@ -131,20 +137,17 @@ test("a slow, clean berth takes no damage", () => {
 });
 
 // A ship that rams straight through the dock with no key pressed must take the
-// impact, once.
+// impact, once, at its peak closing speed.
 test("flying through a dock at speed with no key press damages exactly once", () => {
-  const s = createState();
-  s.ship.pos.set(dock.x - 14, dock.y, dock.z);
-  s.ship.vel.set(14, 0, 0);
-  let hits = 0;
-  let health = totalHealth(s.ship.parts);
-  for (let i = 0; i < 240; i++) {
-    step(s);
-    const now = totalHealth(s.ship.parts);
-    if (now < health) hits++;
-    health = now;
-  }
-  assert.equal(hits, 1);
+  const s = shipAt(dock.x - 14, dock.z, [14, 0, 0]);
+  let peak = 0;
+  const count = hits(s, 240, {}, () => {
+    if (s.time > 0) peak = Math.max(peak, closing(s.ship, dock)?.speed ?? 0);
+  });
+  peak = Math.max(peak, closing(s.ship, dock)?.speed ?? 0);
+  assert.equal(count, 1);
+  assert.equal(s.ship.parts.hull.health, 100 - loss(peak));
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(peak));
 });
 
 // A pass 2.7 m to starboard, 0.8 m high, first grazes the hull spheres at a
@@ -191,12 +194,14 @@ test("a centre-line pass costs what its peak closing speed implies", () => {
 test("an impact shows on ship.impact and clears after its display time", () => {
   const s = shipAt(dock.x - 14, dock.z, [14, 0, 0]);
   let struckAt = null;
-  for (let i = 0; i < 240 && struckAt === null; i++) {
+  let impact = null;
+  for (let i = 0; i < 120; i++) {
     step(s);
-    if (s.ship.impact) struckAt = s.time;
+    if (s.ship.impact && s.ship.impact !== impact) struckAt = s.time; // raised to a new peak
+    impact = s.ship.impact;
   }
-  assert.ok(struckAt !== null);
-  const { until } = s.ship.impact;
+  assert.ok(struckAt !== null && impact);
+  const { until } = impact;
   assert.equal(until, struckAt + 1.5);
   while (s.ship.impact && s.time < until + 1) step(s);
   assert.equal(s.ship.impact, null);
@@ -213,6 +218,24 @@ test("lingering in contact for many ticks damages once", () => {
   });
   assert.equal(count, 1);
   assert.equal(s.ship.dockContact.dock, 0);
+});
+
+// Pressed into the dock at a closing speed that rises, falls and rises again:
+// the episode costs what its fastest tick implies, never more.
+test("a strike raised within one episode costs no more than its peak implies", () => {
+  const speeds = [4, 6, 5, 6.5, 3, 6.5, 6, 6.25];
+  const s = shipAt(dock.x - 5, dock.z);
+  let peak = 0;
+  const count = hits(s, speeds.length * 20, {}, (i) => {
+    if (i > 0) peak = Math.max(peak, closing(s.ship, dock)?.speed ?? 0); // the last tick's
+    s.ship.pos.set(dock.x - 5, dock.y, dock.z);
+    s.ship.vel.set(speeds[Math.floor(i / 20)], 0, 0);
+  });
+  peak = Math.max(peak, closing(s.ship, dock)?.speed ?? 0);
+  assert.equal(count, 1);
+  assert.ok(peak > 5, `peak ${peak}`);
+  assert.equal(totalHealth(s.ship.parts), 400 - loss(peak));
+  assert.equal(s.ship.dockContact.struck, peak);
 });
 
 // At full thrust the ship settles near 11 m/s. It crosses the dock, runs on
@@ -339,5 +362,5 @@ test("dock contact runs are deterministic and the episode is plain data", () => 
   const [episode] = episodes;
   assert.ok(episode, "the ship should be in contact mid-run");
   assert.deepEqual(JSON.parse(JSON.stringify(episode)), episode);
-  assert.deepEqual(Object.keys(episode).sort(), ["clear", "dock"]);
+  assert.deepEqual(Object.keys(episode).sort(), ["berthed", "clear", "dock", "struck"]);
 });
