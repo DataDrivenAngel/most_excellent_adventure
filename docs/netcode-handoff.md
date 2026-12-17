@@ -73,9 +73,9 @@ be read as having pre-committed their design.
 
 - **No wire format / snapshot codec.** The live aggregate from `createState()`
   is an in-memory offline fixture, not a network format: it holds Three.js
-  `Vector3` instances and can reference live part records. There is no
-  plain-data `snapshot()`/`restore()` pair. Earlier notes that one was merged
-  were incorrect — it is not in the tree.
+  `Vector3` instances (including in `ship.debris`), and a ladder climb holds a
+  reference to a live part object. There is no plain-data `snapshot()`/`restore()`
+  pair. Earlier notes that one was merged were incorrect — it is not in the tree.
 - **No server / client split and no transport.** There is no authoritative
   server, no `ws` or other transport, no connection or session records, no
   reconnect tokens.
@@ -86,8 +86,9 @@ be read as having pre-committed their design.
   movement/helm command per call; out-of-band actions mutate state through their
   own exported functions, not a tick-stamped queue. The full list a command
   layer must cover: `toggleHelm`, `moor`/`unmoor`, sail trim, reefing,
-  altitude-hold trim, dock repair, grapple attach/release, ladder start, and
-  `install`.
+  altitude-hold trim, dock repair, grapple attach/release, ladder start, ledge
+  climb (`grabLedge`), and `install`. `game.js` also writes `sailTrim`/`reef`
+  straight into ship state from the `[`/`]` and reef keys.
 - **No prediction, reconciliation or interpolation.**
 
 ## Open architecture decisions reserved for William
