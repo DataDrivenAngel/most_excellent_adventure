@@ -16,7 +16,7 @@ import { damage, starter, stats } from "./parts.js";
 
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockImpact } from "./contact.js";
-import { ceilingAt, groundAt, nearestDock } from "./terrain.js";
+import { ceilingAt, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
 const bow = new Vector3(1, 0, 0);
@@ -54,16 +54,56 @@ const FIN_MAX = 0.85;
 const ENGINE_DRAW = 300;
 const CHARGE_PER_FUEL = 1;
 
-// Try to moor to the nearest dock. Succeeds only when a dock is within its
-// radius horizontally, close enough in altitude, and the ship is slow; then the
+// The one mooring rule, read by moor() and by the screen. Reads state only and
+// returns plain data: the nearest dock's index in docks, the horizontal
+// distance to its centre, rise (ship height minus dock height), ship speed, and
+// the first failed limit as reason ("moored", "no-dock", "far", "height",
+// "fast"), else "ok". Every limit is inclusive.
+export function mooringCheck(state) {
+  const check = berthCheck(state.ship);
+  return state.ship.moored ? { ...check, ok: false, reason: "moored" } : check;
+}
+
+// mooringCheck without the moored test: moor() re-berths a ship that is
+// already moored, so it decides on geometry and speed alone.
+function berthCheck(ship) {
+  const speed = ship.vel.length();
+  const dock = nearestDock(ship.pos.x, ship.pos.z);
+  const distance = dock ? Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z) : Number.NaN;
+  if (!Number.isFinite(distance)) {
+    return {
+      ok: false,
+      reason: "no-dock",
+      dock: null,
+      radius: null,
+      distance: null,
+      rise: null,
+      speed,
+    };
+  }
+  const rise = ship.pos.y - dock.y;
+  let reason = "ok";
+  if (distance > dock.r) reason = "far";
+  else if (Math.abs(rise) > MOOR_MAX_RISE) reason = "height";
+  else if (speed > MOOR_MAX_SPEED) reason = "fast";
+  return {
+    ok: reason === "ok",
+    reason,
+    dock: docks.indexOf(dock),
+    radius: dock.r,
+    distance,
+    rise,
+    speed,
+  };
+}
+
+// Try to moor to the nearest dock, deciding through the mooring check; then the
 // ship holds that berth until unmoored. Returns whether it moored.
 export function moor(state) {
   const { ship } = state;
-  const dock = nearestDock(ship.pos.x, ship.pos.z);
-  if (!dock) return false;
-  const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
-  if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > MOOR_MAX_RISE) return false;
-  if (ship.vel.length() > MOOR_MAX_SPEED) {
+  const check = berthCheck(ship);
+  const dock = check.dock === null ? null : docks[check.dock];
+  if (check.reason === "fast") {
     // Came in too hot to berth: a dock impact (roadmap sec 5). Attribute the
     // damage to the part nearest the dock, like an island strike, then refuse
     // the moor so the pilot must slow down and try again.
@@ -71,6 +111,7 @@ export function moor(state) {
     if (hit && hit.speed > 1) damage(ship.parts, hit);
     return false;
   }
+  if (!check.ok) return false;
   // Trial timing (roadmap sec 4): record the speed this trial arrived at and
   // stop the clock as the ship berths.
   ship.dockingSpeed = ship.vel.length();
