@@ -81,10 +81,13 @@ export function bare() {
   return { hull: piece("keel", 0, 0) };
 }
 
+// Piece types a player can stand on.
+export const footings = ["beam", "tile", "keel"];
+
 function footing(parts, x, z) {
   if (!custom(parts) && core(x, z)) return "hull";
   const id = cell(x, z);
-  return ["beam", "tile", "keel"].includes(parts[id]?.type) ? id : null;
+  return footings.includes(parts[id]?.type) ? id : null;
 }
 
 // Access pieces point uphill. A ramp also occupies the square behind its top.

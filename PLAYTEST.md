@@ -140,12 +140,24 @@ engines idle.
 - Press **G** again to cast off, then sail to the **destination dock** south of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
+- **Too fast:** come into a dock above 2 m/s and press **G** several times.
+  Look for: the ship does not moor and takes no damage from the key presses.
+- **Dock strike:** fly through a dock point fast, without pressing **G**. Look
+  for: one strike on the part that hit it. The contact guide reads "Dock
+  contact", then the part's name and its health ("lost" if it broke away). Fly
+  past with the dock beside an engine: the engine takes the strike. A harder hit
+  later in the same pass can lower that part's health again; that is still one
+  strike. Staying in
+  contact or brushing the dock again before you leave its berth adds no more
+  damage unless it is harder than the first. Casting off from a berth and leaving under full power takes none.
+  (The dock has no model yet; the strike point is the dock point itself.)
 
 ## 8. Damage, repair and breakaway
 
 - Fly or sail the hull into a cliff above about 3 m/s. Look for: the struck part
   takes damage. Hull damage adds drag, mast damage slows steering, engine damage
-  cuts thrust. The contact guide names the part and its health after the strike.
+  cuts thrust. The contact guide reads "Island contact", then the part's name
+  and its health after the strike.
 - **Per-part health:** open **B -> Build** and hover the grid. Look for: each
   placed part shows its own health percentage.
 - **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
@@ -159,6 +171,11 @@ engines idle.
   it broke off. A piece that falls past every island disappears once it is
   well below the lowest island. Debris passes through the ship and the player
   and does no damage; that is intended.
+- **Helm loss:** on a custom hull, break the helm tile while at the helm. Look
+  for: you leave the helm and stand on the nearest dock's island, near the dock,
+  and you stay there and can walk. The ship carries on without you. Walk off
+  the island's edge: you fall, then stand again on the landing of the dock
+  nearest your ship.
 
 ## When something feels wrong
 

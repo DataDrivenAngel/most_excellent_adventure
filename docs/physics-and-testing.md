@@ -43,8 +43,48 @@ model existed.
   a non-finite value; `fly` re-checks the stored target each tick.
   `ship.altitudeManual` is true while a lift command overrides the hold, and
   false while moored.
-- **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
-  off.
+- **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
+  height) can moor and hold the berth until cast off. A refused attempt changes
+  nothing.
+- **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
+  point. Every tick, `step()` tests the hull's collider spheres against it, right
+  after the island collision. The sensor never pushes the hull out, so a ship can
+  sit in its berth. Each tick, the touching sphere driven hardest into the dock
+  is the hit. The first hit faster than 1 m/s strikes that part and shows on
+  `ship.impact`, as an island strike does, with `dock` set to the dock's index.
+  Health is lost only above 3 m/s. One contact episode is one strike, sized by
+  the episode's peak closing speed: when a later tick drives a part in harder,
+  the strike is raised to that speed and the part loses only the extra health.
+  So a graze that opens the episode cannot hide the ram that follows, and
+  jitter adds nothing. While the peak rises, health can drop on more than one
+  tick of the same strike, and `ship.impact.health` follows the part each time.
+  Each raise is paid by the part that made it, even when that is not the part
+  struck first. A raise charges that part its own material's loss at the new
+  peak minus its loss at the old peak. So the episode's total equals the loss at
+  its peak only when every part it struck is the same material. A part a dock
+  strike breaks detaches as debris like any other. The episode lasts while the
+  hull touches the dock or sits in its berth, and ends after 30 ticks clear of
+  both. A moored ship is never struck.
+- **Berth hold.** Mooring opens an episode that never strikes, so casting off
+  and leaving under full power costs nothing. This is on purpose for now, and it
+  has a cost: a ship that casts off, stays in the berth and rams the dock takes
+  no dock damage until it has left the berth for 30 ticks. A test pins this, so
+  changing it is a deliberate choice. Real dock colliders and berth geometry are
+  follow-up work.
+- **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
+  the pilot leaves the helm. The sim sets them down on the dock's island at
+  `dockLanding(dock)` for the nearest dock: the first point toward the island's
+  centre with 1.5 m of island top all around. With no landing, they go to the
+  nearest deck square on the ship. With neither, they keep their pose and fall
+  under normal physics. Nobody flies the altitude by hand after that:
+  `altitudeManual` turns false, and a hold keeps its target, so the ship holds
+  that altitude unpiloted.
+- **Deep fall.** A player more than 30 m below the deck respawns at the helm
+  station. A custom hull whose helm is gone has no station, so it uses the same
+  recovery as a helm loss: the player is set down on the landing of the dock
+  nearest their ship, which need not be the island they fell from. Grounded is
+  never set over empty air. The practice island is small: a player who walks
+  off its edge is put back once per fall and stands again.
 - **Breakaway.** A placed part driven to zero health detaches as a free body
   that inherits the hull's velocity at its location. A rope anchored to it is
   released, and a ladder climb on it ends that tick.
