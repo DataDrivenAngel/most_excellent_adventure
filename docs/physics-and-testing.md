@@ -50,6 +50,8 @@ model existed.
   other debris and deals no damage, on purpose: that keeps the cost bounded,
   rules out chain reactions and keeps the authoritative state small.
   `test/debris.test.js` checks the fall against the closed-form result.
+  A placed part counts as broken when its health is not above 0 (including
+  NaN or missing), and the root part `hull` never detaches, at any health.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its
