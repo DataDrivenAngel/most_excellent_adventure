@@ -45,8 +45,25 @@ model existed.
 - **Mooring.** A slow ship close to a dock can moor and hold its berth until cast
   off.
 - **Breakaway.** A part driven to zero health detaches as a free body that
-  inherits the hull's velocity at its location, and a rope anchored to it is
-  released.
+  inherits the hull's velocity at its location. A rope anchored to it is
+  released, and a ladder climb on it ends that tick.
+- **Debris.** `debris.js` moves each free body once per tick with semi-implicit
+  Euler: a constant gravity of 22 m/s² (the player's fast-fall gravity; the
+  player uses 16 m/s² until falling faster than 5 m/s) and the player's terminal
+  fall speed of 24 m/s. Horizontal velocity stays as inherited. A body that
+  crosses an island top from above lands and rests there. A body that would
+  enter the rock from the side or below loses its horizontal speed and any climb
+  and drops down the cliff. A body that starts inside the rock (shed while the
+  hull is pressed into a cliff) falls out through the underside and never rests
+  inside or on top. Contact is checked at the end of each tick, so a body could
+  skip a sliver of rock thinner than one tick of travel. Bounds: 32 live bodies
+  (the oldest goes first), a 1200-tick lifetime and a kill plane at y = -40 m,
+  so a tick costs at most O(32). Debris does not collide with the ship, the
+  player or other debris and deals no damage, on purpose: that keeps the cost
+  bounded, rules out chain reactions and keeps the authoritative state small.
+  `test/debris.test.js` checks the fall against the closed-form result. A placed
+  part counts as broken when its health is not above 0 (including NaN or
+  missing), and the root part `hull` never detaches, at any health.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its

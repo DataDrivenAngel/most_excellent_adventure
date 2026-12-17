@@ -161,9 +161,13 @@ engines idle.
 - **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
   press **R** to restore the starter ship. Look for: health returns to 100%.
 - **Breakaway:** keep ramming a placed part (not the fixed core) until its health
-  reaches zero. Look for: the section detaches and falls away as free debris, and
-  a rope anchored to that part releases so you fly free rather than staying tied
-  to a vanished point.
+  reaches zero. Look for: the section detaches and falls away as a tumbling box
+  that keeps the hull's speed, and a rope anchored to that part releases so you
+  fly free rather than staying tied to a vanished point. A piece that falls onto
+  an island lies flat on the ground and disappears about 20 s after it broke
+  off. A piece that falls past every island disappears once it is well below
+  the lowest island. Debris passes through the ship and the player and does no
+  damage; that is intended.
 
 ## When something feels wrong
 

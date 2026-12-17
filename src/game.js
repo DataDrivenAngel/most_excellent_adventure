@@ -1,9 +1,11 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
+import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
+import { impactLabel } from "./impact-label.js";
 import { mooringButton, mooringPrompt } from "./moor-prompt.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
@@ -64,6 +66,7 @@ Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9 });
 sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, updateParts, wheel, gull, lamp } = makeShip();
+const debrisView = makeDebrisView(scene);
 
 const yard = refit();
 const wind = makeWind(boat);
@@ -365,6 +368,7 @@ function render() {
   const { ship, player: p } = state;
   boat.position.copy(ship.pos);
   boat.rotation.set(ship.bank, ship.yaw, 0, "YXZ");
+  debrisView.sync(ship.debris);
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;
@@ -412,7 +416,7 @@ function render() {
     : ledge
       ? `${climbKey}Climb up`
       : ship.impact
-        ? `Island contact · ${catalog[ship.parts[ship.impact.part].type]?.name ?? ship.impact.part} ${ship.parts[ship.impact.part].health}%`
+        ? impactLabel(ship.impact, ship.parts)
         : p.onIsland
           ? inscriptionAt(p.pos)
           : null;
