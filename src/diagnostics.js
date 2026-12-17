@@ -46,8 +46,9 @@ export function groundInfo(x, z) {
 //   eligible visible, in rope reach and in the cone
 //   picked   the ring chooseTarget takes this frame (the playground has no
 //            surface aim)
-// Eligible entries come first, each group nearest the aim first, so the pick
-// (when there is one) is always first.
+// Eligible entries come first, each group nearest the aim first. The pick is the
+// first eligible entry, except on an exact tie in aim, where chooseTarget lets
+// the movement input decide and this order keeps the candidate list order.
 export function grappleTargetScores(state, camera, { input } = {}) {
   const candidates = grappleCandidates(state, camera, input);
   const pick = chooseTarget({ candidates });

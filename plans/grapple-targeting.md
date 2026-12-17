@@ -90,7 +90,9 @@ the first raycast hit under the reticle as `{ target, distance }`. In order:
    `AIM_CONE_DEGREES` (8 degrees) of the camera forward (`inAim`). Between
    several, the one nearest the aim wins; an exact tie goes to the movement
    direction, then to list order.
-2. Otherwise the surface under the reticle wins when it is within `MAX_RANGE`.
+2. Otherwise the surface under the reticle wins when its distance is finite,
+   zero or more and within `MAX_RANGE`. A hit that is not `{ fixed }` or
+   `{ local }` with a finite point (own keys only) is no target.
 3. Otherwise the result is `null`. A ring outside the cone is never picked, even
    when nothing else is in reach.
 
@@ -145,9 +147,12 @@ when that line reads "nothing".
 
 - Sight tests the collider spheres, not the rendered meshes, so a line can pass
   through the visible edge of a part or be blocked just outside it. The mast's
-  collider is 0.29 m across its axis and the drawn mast at most 0.1 m, so from
-  the far corners of a wide custom deck a ring is hidden by the collider while
-  the drawn mast leaves it in view.
+  collider has a radius of 0.29 m around its axis and the drawn mast a radius of
+  at most 0.1 m, so from the far corners of a wide custom deck a ring is hidden
+  by the collider while the drawn mast leaves it in view.
+- Debris is not part of targeting. A falling box neither hides a ring nor stops
+  the reticle (the reticle raycast tests the ship and the islands only), which
+  fits the rule that debris never feeds back into the ship or the player.
 - Only rings get a sight check. A surface aim comes from a ray cast against the
   rendered scene, so it is in sight by construction.
 - `attach` still accepts any finite `{ fixed }` world point within reach. It does
