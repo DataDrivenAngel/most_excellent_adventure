@@ -163,3 +163,25 @@ test("a negative zero target is stored as zero and round-trips exactly", () => {
   step(s, {});
   assert.ok(Object.is(s.ship.altitudeTarget, 0), "fly kept a raw -0");
 });
+
+test("a raw hold target outside the band is normalised on a moored tick", () => {
+  // A restored or hand-built state can carry any target; the moored tick must
+  // apply the same rule as flight, so the HUD never reads a height like 50 m.
+  const cases = [
+    [50, sim.ALTITUDE_CEILING],
+    [-50, sim.ALTITUDE_FLOOR],
+    [Number.NaN, null],
+    ["abc", null],
+  ];
+  for (const piloting of [true, false]) {
+    for (const [raw, expected] of cases) {
+      const s = moored();
+      s.piloting = piloting;
+      s.ship.altitudeTarget = raw;
+      step(s, {});
+      assert.ok(s.ship.moored, "stayed moored");
+      assert.equal(s.ship.altitudeTarget, expected, `raw ${String(raw)}`);
+      assert.notEqual(gauges.formatHold(s.ship), "hold 50 m");
+    }
+  }
+});
