@@ -74,6 +74,15 @@ William can build on.
   deterministic sorted create/remove order is a *future requirement*, not a
   current guarantee (see the compatibility recommendations). Tick order within a
   frame is fixed regardless of how many ticks a frame runs.
+- **Debris is plain data and bounded.** `ship.debris` holds plain bodies
+  `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
+  boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
+  `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
+  body, broken parts detach in sorted part-ID order, and `install` resets both
+  fields. At most 32 bodies live at once (the oldest is evicted), each lives
+  1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
+  into the ship or the player, so it could be replicated as cosmetic (William's
+  call), but it is in the authoritative aggregate today.
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -89,13 +98,15 @@ be read as having pre-committed their design.
 
 - **No wire format / snapshot codec.** The live aggregate from `createState()`
   is an in-memory offline fixture, not a network format: it holds Three.js
-  `Vector3` instances (including in `ship.debris`), and a ladder climb holds a
-  reference to a live part object. There is no plain-data `snapshot()`/`restore()`
+  `Vector3` instances (ship and player pose and velocity, `ship.wind`), and a
+  ladder climb holds a reference to a live part object. `ship.debris` is plain
+  data and needs no conversion. There is no plain-data `snapshot()`/`restore()`
   pair. Earlier notes that one was merged were incorrect — it is not in the tree.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
-  `altitudeTarget`, and the trial fields (`trialTime`, `dockingSpeed`,
-  `trialRunning`). (Two parked branches, `sim-foundation` commit 1 and
+  `altitudeTarget`, the trial fields (`trialTime`, `dockingSpeed`,
+  `trialRunning`), and the debris id counter `debrisNextId`, without which a
+  restored state would reuse ids. (Two parked branches, `sim-foundation` commit 1 and
   `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
   as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative
