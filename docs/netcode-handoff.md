@@ -24,25 +24,40 @@ William can build on.
 - **Deterministic fixed step.** One tick is `DT = 1 / 60` s. `step(state, input)`
   advances the state exactly once and returns nothing. `state.time` is a running
   sum of `DT`; the simulation never reads the wall clock.
-- **Pure inputs, no environment.** `step` takes a plain object. Authoritative
-  code never reads the DOM, device input, renderer, wall clock or unseeded
-  randomness. The sim imports only the vendored Three.js math build, so it runs
-  headless under `node --test`.
-- **Render rate is independent of tick rate.** The same input trace ends at the
-  same pose at 30, 60 and 120 fps. `src/trace.js` + `test/trace.test.js` prove
-  this; it is the determinism regression guard.
-- **Inputs are already validated at the boundary.** `step` runs every command
-  through `sanitizeCommand` first: `x`/`z` coerced to finite, `jump` to a strict
-  boolean, and `thrust`/`steer`/`lift`/`reel` clamped to `[-1, 1]`. A forged or
-  non-finite command cannot reach force or rope math. (This closed a live
-  exploit where a crafted command drove the ship to hundreds of m/s or bricked
-  its position with `NaN`.)
+- **Deterministic and headless, not functionally pure.** `step` takes an
+  explicit plain object and *mutates* the state aggregate in place (it does not
+  return a new state). Authoritative code never reads the DOM, device input,
+  renderer, wall clock or unseeded randomness, and imports only the vendored
+  Three.js math build, so it runs headless under `node --test`.
+- **Render-rate-independent fixed stepping, within one runtime.** The same input
+  trace ends at the same pose at 30, 60 and 120 fps, proven by `src/trace.js` +
+  `test/trace.test.js`. **Caveat for netcode:** this is same-source replay in the
+  Node test runtime. The sim uses JavaScript transcendental functions
+  (`Math.sin`/`cos`/etc.), which are not guaranteed bit-identical across engines,
+  so **cross-runtime (browser vs server) bit equality is not promised.** Use
+  documented tolerances or authoritative-state correction unless identical
+  runtime behaviour is proven.
+- **Object movement/helm input is sanitized at the boundary; out-of-band actions
+  are not.** `step` runs the command object through `sanitizeCommand`: `x`/`z`
+  coerced to finite, `jump` to a strict boolean, `thrust`/`steer`/`lift`/`reel`
+  clamped to `[-1, 1]`, and a `null`/non-object command normalized to a neutral
+  command (does not throw). This closed a live exploit (crafted command → ship at
+  hundreds of m/s, or `NaN` bricking position). **But many state changes happen
+  outside this boundary** and have their own, uneven validation: `toggleHelm`,
+  `moor`/`unmoor` (speed/distance checked), sail trim and reef (clamped where the
+  force model reads them, in `sailControls`), altitude-hold trim, dock repair,
+  and `install`. A netcode command layer must validate all of these, not only the
+  movement/helm fields.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
-  table — part `material`, cargo `item`, lift pod key — are gated with
-  `Object.hasOwn`, so `constructor`/`__proto__`/`toString` resolve to the safe
-  default instead of an inherited member that would poison mass or lift.
-- **Stable ordering.** Parts are created and removed in sorted part-ID order;
-  tick order is fixed regardless of how many ticks a frame runs.
+  table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
+  `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
+  boundaries, so `constructor`/`__proto__`/`toString` resolve to the safe default
+  instead of an inherited member that would poison mass or lift.
+- **Stable part IDs, but iteration is not sorted yet.** Part IDs are stable, but
+  `pieces(parts)` returns filtered `Object.entries` without sorting, so a
+  deterministic sorted create/remove order is a *future requirement*, not a
+  current guarantee (see the compatibility recommendations). Tick order within a
+  frame is fixed regardless of how many ticks a frame runs.
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -68,9 +83,11 @@ be read as having pre-committed their design.
   global `piloting` boolean. There is no `crewId`-keyed player map and no
   server-held helm/seat lease.
 - **No command envelope, sequencing or tick-stamped actions.** `step` takes one
-  movement/helm command per call; out-of-band actions (`toggleHelm`, grapple
-  attach/release, ladder start, `install`) mutate state through their own
-  exported functions, not through a tick-stamped queue.
+  movement/helm command per call; out-of-band actions mutate state through their
+  own exported functions, not a tick-stamped queue. The full list a command
+  layer must cover: `toggleHelm`, `moor`/`unmoor`, sail trim, reefing,
+  altitude-hold trim, dock repair, grapple attach/release, ladder start, and
+  `install`.
 - **No prediction, reconciliation or interpolation.**
 
 ## Open architecture decisions reserved for William
@@ -93,9 +110,14 @@ calls**, not settled:
 
 So William inherits a clean seam rather than a tangle:
 
-1. **Keep `step(state, input)` pure and deterministic.** No wall clock, no
-   randomness, no renderer or DOM reads. Every new gameplay feature gets a
-   fixed-input regression test (see `physics-and-testing.md`).
+1. **Keep `step(state, input)` deterministic and headless.** No wall clock, no
+   randomness, no renderer or DOM reads (it mutates state in place, which is
+   fine). Every new gameplay feature gets a fixed-input regression test (see
+   `physics-and-testing.md`).
+   Add deterministic **sorted part-ID iteration** before it matters for
+   replication — `pieces(parts)` is currently unsorted, and a stable
+   create/remove order across machines is a compatibility requirement William
+   will need, not a current guarantee.
 2. **Validate all externally-supplied data at the boundary.** Extend
    `sanitizeCommand` and the `Object.hasOwn` table guards whenever a new command
    field or lookup table is added, before the value reaches sim math. Assume the
