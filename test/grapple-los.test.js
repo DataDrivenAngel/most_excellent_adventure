@@ -129,6 +129,7 @@ test("line of sight is deterministic and leaves its arguments untouched", () => 
   const before = JSON.stringify([s.ship, eye, ring]);
   const first = lineOfSight(s.ship, eye, ring);
   assert.equal(lineOfSight(s.ship, eye, ring), first);
+  assert.equal(lineOfSight(s.ship, eye, ring, contact.buildColliders(s.ship)), first);
   assert.equal(JSON.stringify([s.ship, eye, ring]), before);
 });
 

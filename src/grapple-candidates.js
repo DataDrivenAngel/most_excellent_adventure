@@ -52,14 +52,14 @@ function islandBetween(from, to) {
 // are ignored, and so is any sphere that contains either end: a collider the
 // player stands in cannot hide what lies outside it, and a ring's own mount
 // cannot hide the ring.
-function hullBetween(ship, from, to) {
+function hullBetween(ship, from, to, colliders) {
   const start = deckLocal(ship, from);
   const end = deckLocal(ship, to);
   const length = start.distanceTo(end);
   if (length <= END_CAP) return false;
   const segment = new Line3(start, start.clone().lerp(end, (length - END_CAP) / length));
   const nearest = new Vector3();
-  for (const { part, local, r } of buildColliders(ship)) {
+  for (const { part, local, r } of colliders) {
     if (ship.parts[part].type === "empty") continue;
     if (local.distanceTo(start) < r || local.distanceTo(end) < r) continue;
     if (segment.closestPointToPoint(local, true, nearest).distanceTo(local) < r) return true;
@@ -67,9 +67,10 @@ function hullBetween(ship, from, to) {
   return false;
 }
 
-// True when nothing solid lies between two world points (Vector3s).
-export function lineOfSight(ship, from, to) {
-  return !islandBetween(from, to) && !hullBetween(ship, from, to);
+// True when nothing solid lies between two world points (Vector3s). Pass the
+// ship's colliders (contact.js buildColliders) to share them across many calls.
+export function lineOfSight(ship, from, to, colliders = buildColliders(ship)) {
+  return !islandBetween(from, to) && !hullBetween(ship, from, to, colliders);
 }
 
 // Whether a held or selected grapple target may still be used. Adds the
@@ -110,6 +111,7 @@ export function grappleCandidates(state, camera, input = { x: 0, z: 0 }) {
   const ix = unit(input?.x);
   const iz = unit(input?.z);
   const inputLen = Math.hypot(ix, iz);
+  const colliders = buildColliders(ship);
   return hooks.map((_, id) => {
     const world = anchor(ship, id);
     if (!world) {
@@ -128,7 +130,7 @@ export function grappleCandidates(state, camera, input = { x: 0, z: 0 }) {
     const align = world.clone().sub(camera.position).normalize().dot(direction);
     const ndc = world.clone().project(camera);
     const inView = Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && Math.abs(ndc.z) <= 1;
-    const inSight = lineOfSight(ship, sight, world);
+    const inSight = lineOfSight(ship, sight, world, colliders);
     const dx = world.x - eye.x;
     const dz = world.z - eye.z;
     const flat = Math.hypot(dx, dz);

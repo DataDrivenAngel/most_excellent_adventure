@@ -717,7 +717,7 @@ export function step(state, input = {}) {
     const line = p.rope;
     const rate = reel || (line.pull > 0 ? -1 : 0);
     line.pull -= DT;
-    line.length = Math.max(1.2, Math.min(24, line.length + rate * DT * 5));
+    line.length = Math.max(1.2, Math.min(MAX_RANGE, line.length + rate * DT * 5));
     const point = anchor(ship, line.index);
     constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
   }
