@@ -149,7 +149,7 @@ engines idle.
   later in the same pass can lower that part's health again; that is still one
   strike. Staying in
   contact or brushing the dock again before you leave its berth adds no more
-  damage. Casting off from a berth and leaving under full power takes none.
+  damage unless it is harder than the first. Casting off from a berth and leaving under full power takes none.
   (The dock has no model yet; the strike point is the dock point itself.)
 
 ## 8. Damage, repair and breakaway
@@ -173,7 +173,8 @@ engines idle.
 - **Helm loss:** on a custom hull, break the helm tile while at the helm. Look
   for: you leave the helm and stand on the nearest dock's island, near the dock,
   and you stay there and can walk. The ship carries on without you. Walk off
-  the island's edge: you fall, then stand on the island again.
+  the island's edge: you fall, then stand again on the landing of the dock
+  nearest your ship.
 
 ## When something feels wrong
 

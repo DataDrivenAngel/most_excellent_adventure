@@ -57,8 +57,10 @@ model existed.
   So a graze that opens the episode cannot hide the ram that follows, and
   jitter adds nothing. While the peak rises, health can drop on more than one
   tick of the same strike, and `ship.impact.health` follows the part each time.
-  A raise that lands on a different part charges that part only the extra
-  health, so the episode's total stays what its peak implies. A part a dock
+  Each raise is paid by the part that made it, even when that is not the part
+  struck first. A raise charges that part its own material's loss at the new
+  peak minus its loss at the old peak. So the episode's total equals the loss at
+  its peak only when every part it struck is the same material. A part a dock
   strike breaks detaches as debris like any other. The episode lasts while the
   hull touches the dock or sits in its berth, and ends after 30 ticks clear of
   both. A moored ship is never struck.
@@ -78,9 +80,10 @@ model existed.
   that altitude unpiloted.
 - **Deep fall.** A player more than 30 m below the deck respawns at the helm
   station. A custom hull whose helm is gone has no station, so it uses the same
-  recovery as a helm loss. Grounded is never set over empty air. The practice
-  island is small: a player who walks off its edge comes back once and stands
-  again.
+  recovery as a helm loss: the player is set down on the landing of the dock
+  nearest their ship, which need not be the island they fell from. Grounded is
+  never set over empty air. The practice island is small: a player who walks
+  off its edge is put back once per fall and stands again.
 - **Breakaway.** A part driven to zero health detaches as a free body that
   inherits the hull's velocity at its location. A rope anchored to it is
   released, and a ladder climb on it ends that tick.
