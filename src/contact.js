@@ -21,7 +21,7 @@ ball("hull", 4.95, -0.15, 0, 0.72);
 for (let i = 0; i < 4; i++) ball("hull", 5.3 + i * 0.36, 0.32 + i * 0.18, 0, 0.25);
 for (let y = 0; y <= 7.25; y += 0.5) ball("mast", 0, y, 0, 0.3);
 
-const solids = islands.map(({ wedges, cliffs }) => {
+export const solids = islands.map(({ wedges, cliffs }) => {
   const bounds = new Box3();
   const faces = [];
   for (const points of [...wedges.flat(), ...cliffs.flat()]) {
@@ -38,7 +38,7 @@ const solids = islands.map(({ wedges, cliffs }) => {
 // The hull's collider spheres in ship-local space: the static hull/mast/engine
 // shapes (fixed starter) plus one set per placed piece. Shared by collide (vs
 // islands) and dockImpact (vs a dock) so both attribute a strike the same way.
-function buildColliders(ship) {
+export function buildColliders(ship) {
   const colliders = custom(ship.parts) ? [] : shapes.slice();
   for (const [part, p] of pieces(ship.parts)) {
     const add = (x, y, z, r) =>
