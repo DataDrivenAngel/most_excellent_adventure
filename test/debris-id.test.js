@@ -54,3 +54,38 @@ test("a refit keeps a valid id counter", () => {
   install(s, example(false), true);
   assert.equal(s.ship.debrisNextId, 7);
 });
+
+test("a restored state without the counter gets integer ids before any refit", () => {
+  const s = createState();
+  install(s, example(false), true);
+  delete s.ship.debrisNextId;
+  const id = breakTile(s, cell(0, 1));
+  assert.equal(id, 0);
+  assert.equal(s.ship.debrisNextId, id + 1);
+});
+
+test("a corrupt counter resumes one past the largest live id", () => {
+  const s = createState();
+  install(s, example(false), true);
+  breakTile(s, cell(0, 1));
+  breakTile(s, cell(0, -1));
+  const largest = Math.max(...s.ship.debris.map((b) => b.id));
+  s.ship.debrisNextId = Number.NaN;
+  const id = breakTile(s, cell(1, 0));
+  assert.equal(id, largest + 1);
+  assert.equal(s.ship.debrisNextId, id + 1);
+});
+
+test("an unsafe counter never gives two bodies one id", () => {
+  for (const refit of [false, true]) {
+    const s = createState();
+    install(s, example(false), true);
+    s.ship.debrisNextId = 2 ** 53;
+    if (refit) install(s, example(false), true);
+    breakTile(s, cell(0, 1));
+    breakTile(s, cell(0, -1));
+    const ids = s.ship.debris.map((b) => b.id);
+    assert.equal(new Set(ids).size, ids.length, `refit ${refit}: ids ${ids}`);
+    assert.ok(ids.every(Number.isSafeInteger), `refit ${refit}: ids ${ids}`);
+  }
+});
