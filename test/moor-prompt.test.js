@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createState, moor, mooringCheck } from "../src/sim.js";
+import { docks } from "../src/terrain.js";
+
+// The module may not exist yet; load it softly so each row fails on its own.
+const words = await import("../src/moor-prompt.js").catch(() => ({}));
+
+const home = docks[0];
+
+function helm(dx, dy, speed = 0) {
+  const s = createState();
+  s.ship.pos.set(home.x + dx, home.y + dy, home.z);
+  s.ship.vel.set(speed, 0, 0);
+  s.piloting = true;
+  return s;
+}
+
+function prompt(state, touch) {
+  return words.mooringPrompt(state, mooringCheck(state), touch);
+}
+
+test("at the helm and moored, the prompt says how to cast off", () => {
+  const s = helm(0, 0);
+  assert.equal(moor(s), true);
+  assert.equal(prompt(s, false), "G · Cast off (or throttle up)");
+  assert.equal(prompt(s, true), "Throttle up to cast off");
+});
+
+test("at the helm, slow and in reach of a dock, the prompt offers to moor", () => {
+  const s = helm(2, 1, 1);
+  assert.equal(prompt(s, false), "G · Moor");
+  assert.equal(prompt(s, true), "Moor");
+});
+
+test("near a dock but failing the check, the prompt says why", () => {
+  const cases = [
+    [helm(0, 0, 3), "Too fast to moor"],
+    [helm(0, 6), "Too high to moor"],
+    [helm(0, -6), "Too low to moor"],
+    [helm(home.r + 1, 0), "Closer to moor"],
+    [helm(3 * home.r, 0), "Closer to moor"], // about three radii, inclusive
+  ];
+  for (const [state, text] of cases) {
+    assert.equal(prompt(state, false), text);
+    assert.equal(prompt(state, true), text);
+  }
+});
+
+test("beyond three dock radii there is no prompt", () => {
+  assert.equal(prompt(helm(3 * home.r + 0.5, 0), false), null);
+  assert.equal(prompt(helm(40, 0, 9), true), null);
+});
+
+test("away from the helm there is no prompt, moored or not", () => {
+  const near = helm(0, 0);
+  near.piloting = false;
+  assert.equal(prompt(near, false), null);
+  assert.equal(moor(near), true);
+  assert.equal(prompt(near, true), null);
+});
+
+test("with no dock to measure there is no prompt", () => {
+  const s = helm(0, 0);
+  s.ship.pos.x = Number.NaN;
+  assert.equal(prompt(s, false), null);
+});
+
+test("the touch button reads Cast off when moored and Moor when the check is ok", () => {
+  const moored = helm(0, 0);
+  moor(moored);
+  assert.equal(words.mooringButton(moored, mooringCheck(moored)), "Cast off");
+  const ready = helm(1, 0, 1);
+  assert.equal(words.mooringButton(ready, mooringCheck(ready)), "Moor");
+});
+
+test("the touch button hides when the check fails or the pilot is off the helm", () => {
+  for (const state of [helm(0, 0, 3), helm(0, 6), helm(home.r + 1, 0), helm(50, 0)]) {
+    assert.equal(words.mooringButton(state, mooringCheck(state)), null);
+  }
+  const deck = helm(0, 0);
+  moor(deck);
+  deck.piloting = false;
+  assert.equal(words.mooringButton(deck, mooringCheck(deck)), null);
+});
