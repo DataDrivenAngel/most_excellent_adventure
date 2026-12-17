@@ -23,6 +23,13 @@ and that is the same for everyone who plays it.
 - Valid cell indices are integers in `[-2^20, 2^20 - 1]`. So the world spans
   x and z in `[-100,663,296, 100,663,296)` m. Inside that range `96 cx` is an
   exact integer and every cell index fits a 32-bit integer without wrapping.
+- `x / 96` is correctly rounded, so a position just below a cell edge never
+  rounds up into the next cell: that would need the spacing of doubles near
+  `96 k` to be less than half the spacing near `k`, and multiplying by
+  96 = 1.5 x 2^6 never shrinks it that much. A test checks the double just
+  below each of several edges. One harmless exception: a negative x within
+  about 2e-322 m of zero underflows to -0 and lands in cell 0, not -1. No
+  island comes within 8.5 m of a cell edge, so no query result changes.
 
 ## 2. The random source
 
@@ -37,7 +44,8 @@ and that is the same for everyone who plays it.
 - A draw becomes a fraction `u = hash32(...) / 2^32` in `[0, 1)`. The division
   by a power of two is exact.
 - Why every engine gives the same numbers: ECMAScript defines `^`, `>>>`,
-  `Math.imul` and `Math.floor` exactly, and defines `+`, `-`, `*` and `/` as
+  `Math.imul`, `Math.floor`, `Math.min` and `Math.max` exactly, and defines
+  `+`, `-`, `*` and `/` as
   IEEE 754 double operations with round-to-nearest. The generator uses only
   these, the constant `Math.PI`, and comparisons. It uses no `Math.sqrt`,
   `Math.hypot`, `Math.pow` or `**`. Distance tests compare squared distances.
@@ -200,3 +208,20 @@ Node 24 over 2,000 queries:
   traces must not move, because the home region is unchanged.
 - Docs: `docs/netcode-handoff.md` (the `world.seed` field), `docs/architecture.md`
   and `docs/boundaries.md`.
+
+## 10. The job 1 module
+
+`src/worldgen.js` has no imports and no module state, and builds no geometry.
+
+- `cellOf(x, z)` returns `{ cx, cz }`, or `null` when either coordinate is not
+  a finite number inside the world.
+- `cellIslands(seed, cx, cz)` returns `[]` or one descriptor
+  `{ id, x, y, z, r, phase }`, the five numbers `island()` takes plus an id
+  `cell:<cx>:<cz>`. Home cells and invalid arguments return `[]`.
+- `islandsNear(seed, x, z, radius)` returns every island whose footprint
+  reaches the circle: the authored islands in reach first (ids `home:0` to
+  `home:3`, table order), then generated islands by cell, `cz` ascending, then
+  `cx` ascending. Invalid arguments return `[]`. `radius` must be a finite
+  number from 0 to 1000 m, which caps one call at 484 cells.
+- Every call returns fresh objects, so a caller that changes a result cannot
+  change a later one.
