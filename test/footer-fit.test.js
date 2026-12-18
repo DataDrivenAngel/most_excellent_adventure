@@ -532,15 +532,20 @@ function applies(sheet, query, width, features) {
 }
 
 function computed(sheet, element, width, features) {
+  const values = { ...INITIAL, display: element.tag === "span" ? "inline" : "block" };
+  for (const [name, { value }] of Object.entries(winners(sheet, element, width, features)))
+    values[name] = value;
+  return values;
+}
+
+function winners(sheet, element, width, features) {
   const winners = {};
   for (const candidate of candidates(sheet, element)) {
     if (!candidate.queries.every((q) => applies(sheet, q, width, features))) continue;
     const best = winners[candidate.name];
     if (!best || compareKeys(candidate.key, best.key) > 0) winners[candidate.name] = candidate;
   }
-  const values = { ...INITIAL, display: element.tag === "span" ? "inline" : "block" };
-  for (const [name, { value }] of Object.entries(winners)) values[name] = value;
-  return values;
+  return winners;
 }
 
 function compareKeys(a, b) {
@@ -656,7 +661,31 @@ function problems(css) {
       },
       "two-row wrap changed",
     );
-  return found;
+  // A zoomed browser can report a width between two whole pixels: there the
+  // footer must still either wrap onto two rows or clip, so the clip query
+  // must be the exact complement of the wrap query.
+  const between = [];
+  for (let step = -16; step <= 32; step++) between.push(wrap + step / 16);
+  for (const width of between)
+    for (const { id, footer } of layouts(sheet, width))
+      if (!twoRows(footer) && !clips(footer))
+        found.push(`#${id} at ${width}px: neither wraps nor clips`);
+  for (const footer of FOOTERS) {
+    const always = (f) => f;
+    always.key = "none";
+    const wrapQuery = winners(sheet, footer, wrap, always)["align-content"]?.queries ?? [];
+    const clipQuery = winners(sheet, footer, wrap + 1, always)["overflow-y"]?.queries ?? [];
+    for (const width of [...between, ...ABOVE.map((d) => wrap + d), wrap - 40])
+      for (const features of combinations(sheet.features)) {
+        const wraps = wrapQuery.every((q) => applies(sheet, q, width, features));
+        const clipsHere = clipQuery.every((q) => applies(sheet, q, width, features));
+        if (wraps === clipsHere)
+          found.push(
+            `#${footer.attrs.id} at ${width}px: the clip query is not the complement of the wrap query`,
+          );
+      }
+  }
+  return [...new Set(found)];
 }
 
 const css = STYLE;
@@ -743,6 +772,12 @@ const MUTANTS = [
     "#foot alone for the wrap rule",
     () => replace(css, WRAP, WRAP.replace("footer {", "#foot {")),
     "#flight: no width keeps the two-row footer",
+  ],
+  // A gap of one pixel between the two queries.
+  [
+    "a clip query one pixel above the wrap query",
+    () => withClipQuery("(min-width: 741px)"),
+    "740.5px: neither wraps nor clips",
   ],
   // More breakage of each kind.
   [
