@@ -115,6 +115,11 @@ browser side reads the simulation state and draws it.
 - `src/grapple-controls.js` — what a grapple or primary button press does
   (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
   setting. Client only; the sim never sees the setting.
+- `src/grapple-shot.js` — the grapple hook's flight, for drawing only: how far
+  along the hook is (`shotProgress`, at `HOOK_SPEED` within `MIN_FLIGHT` and
+  `MAX_FLIGHT`), the cord from the hand to the flying hook (`shotRope`) and
+  the settled rope with its sag (`settledRope`). Plain numbers; the caller
+  passes the time since the shot began. The sim never sees it.
 
 ### Rendering and UI side (browser)
 
@@ -139,6 +144,14 @@ browser side reads the simulation state and draws it.
   dock while the ship is free, and while it is moored the mooring rope and a
   small anchor (a shank, a stock and two flukes) lying at its end. Read-only;
   no colliders, no drop animation.
+- `src/grapple-view.js` — the grapple cord and a small hook. A new grapple
+  rope, or a switch to an anchor the grapple button would not call the same one
+  (`sameAnchor`), fires the hook from the hand on the sim clock
+  (`state.time`), so a paused game freezes it. In flight the cord runs from
+  the hand to the hook; once landed the hook rests on the anchor and the cord
+  sags as it always has. `render` in `game.js` makes one call to it. Read-only;
+  the sim's grapple rope starts pulling at once. It is separate from the
+  mooring rope in `mooring-view.js`.
 - `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
   `game.js` also uses for the VMG readout, and `buoyParts()`, the drawn mark as
   plain data (banded float, staff, ball top mark, line and balloon). No

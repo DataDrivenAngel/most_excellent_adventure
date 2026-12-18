@@ -6,6 +6,7 @@ import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
 import { grappleAction, loadGrappleMode, markerTap } from "./grapple-controls.js";
+import { makeGrappleView, ropeAnchor } from "./grapple-view.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog, healthOf } from "./hull.js";
@@ -18,7 +19,6 @@ import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
 import { makeShip } from "./ship.js";
 import {
-  anchor,
   atDock,
   attach,
   climbLadder,
@@ -75,6 +75,7 @@ scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, updateParts, wheel, gull, lamp } = makeShip();
 const debrisView = makeDebrisView(scene);
 const mooringView = makeMooringView(scene);
+const grappleView = makeGrappleView(scene);
 
 const yard = refit();
 const wind = makeWind(boat);
@@ -82,16 +83,8 @@ const touchScreen = matchMedia("(pointer: coarse)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lean = 0,
   dip = 0;
-// A segmented cord stays visible at arm's length and curves when slack.
-const line = new T.InstancedMesh(
-  new T.CylinderGeometry(0.014, 0.014, 1, 6),
-  new T.MeshLambertMaterial({ color: 0xffc764 }),
-  12,
-);
-const cordSegment = new T.Object3D();
 const up = new T.Vector3(0, 1, 0);
-line.frustumCulled = false;
-scene.add(boat, line);
+scene.add(boat);
 
 // A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
 // speed made good along the bearing to it. buoy.js holds its position and parts.
@@ -480,7 +473,7 @@ function render() {
     const preview = yard.preview(boat, updateParts);
     gloves.visible = false;
     pilot(state, yaw, false);
-    line.visible = false;
+    grappleView.hide();
     wind(state, true, yard.parts);
     updateSky(preview.position, state.time);
     renderer.render(scene, preview);
@@ -549,28 +542,14 @@ function render() {
   const glove = hands(state);
   camera.updateMatrixWorld();
   updateSky(camera.position, state.time);
-  line.visible = !!p.rope;
-  if (p.rope) {
-    const point = anchor(ship, p.rope.index);
-    const end = outside
+  grappleView.update(
+    p.rope,
+    ropeAnchor(ship, p.rope),
+    outside
       ? arm.localToWorld(new T.Vector3(0, -0.55, 0))
-      : glove.localToWorld(new T.Vector3(0, 0.169, 0.079));
-    const sag = Math.max(0, p.rope.length - end.distanceTo(point)) * 0.5;
-    let start = point;
-    for (let i = 0; i < line.count; i++) {
-      const t = (i + 1) / line.count;
-      const next = point.clone().lerp(end, t);
-      next.y -= 4 * t * (1 - t) * sag;
-      const dir = next.clone().sub(start);
-      cordSegment.position.lerpVectors(start, next, 0.5);
-      cordSegment.scale.y = dir.length() + 0.002;
-      cordSegment.quaternion.setFromUnitVectors(up, dir.normalize());
-      cordSegment.updateMatrix();
-      line.setMatrixAt(i, cordSegment.matrix);
-      start = next;
-    }
-    line.instanceMatrix.needsUpdate = true;
-  }
+      : glove.localToWorld(new T.Vector3(0, 0.169, 0.079)),
+    state.time,
+  );
   // Movement input in world space, matching update()'s stick-to-world mapping.
   const ix = T.MathUtils.clamp(keys.has("KeyD") - keys.has("KeyA") + touch.axes.x, -1, 1);
   const iz = T.MathUtils.clamp(keys.has("KeyS") - keys.has("KeyW") + touch.axes.z, -1, 1);
