@@ -93,3 +93,10 @@ test("the touch button hides when the check fails or the pilot is off the helm",
   deck.piloting = false;
   assert.equal(words.mooringButton(deck, mooringCheck(deck)), null);
 });
+
+test("too fast, the prompt names the brake: S on keys, the stick pulled back on touch", () => {
+  // At the helm, S and the touch stick pulled down both give thrust -1.
+  const s = helm(0, 0, 3.5);
+  assert.equal(prompt(s, false), "Too fast to moor · S brakes");
+  assert.equal(prompt(s, true), "Too fast to moor · pull back to brake");
+});
