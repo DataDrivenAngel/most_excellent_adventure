@@ -69,7 +69,7 @@ Sailing uses the Milestone 1 docks and route.
 | P0 | Make rudder authority depend on airflow. | Done (PR #19). Authority rises with airflow up to 2 m/s, with a floor of 0.78. |
 | P2 | Make fin damage and placement matter. | Open. Part of the Phase 5 item to extend failure to other force-producing modules. A damaged fin bites as hard as a healthy one, and position has no effect. |
 | P1 | Let the pilot reef the sail to reduce force. | Done. T cycles full, half and storm sail (100%, 50% and 20%). |
-| P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30). The player cannot select a buoy. |
+| P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30), now drawn as a banded mark with a top mark and a balloon. The player cannot select a buoy. |
 
 **Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record. Status: the voyage passes headless, not yet in a browser (`test/sail-home.test.js`). The engine-less starter runs downwind to the far dock in 61 s, beats home with 6 tacks in 188 s and moors both times. The placement comparison is not possible yet: `fly` in `src/sim.js` only checks that a mast is fitted and never reads where it stands.
 
