@@ -270,7 +270,9 @@ measured side by side in Node 24.
   check that finds the nearest dock in the fixed `docks` list and reports
   its index there, and the moor prompt in `src/game.js` reads
   `mooringCheck`. Docks on generated islands need that check to search docks
-  near the ship.
+  near the ship. With no dock in reach, the same check tries a shore of the
+  fixed `islands` list (`shoreAnchors` in `src/mooring-layout.js`), so shores
+  of generated islands need it to search islands near the ship as well.
 - `src/terrain.js`: route `groundAt` and `ceilingAt` by cell: the authored
   islands as now, generated ones through `shapeGroundAt` and `shapeCeilingAt`
   from a shape cache. Built in `src/worldshape.js`: the generated geometry and
@@ -292,8 +294,11 @@ measured side by side in Node 24.
 - `src/mooring-layout.js`: `postFor(dock)` stands a dock's post 1 m inside
   the rim of `islands[dock.island]`, from that island's `cliffs`, with its
   foot on `groundAt`. `dockPost`, `mooringLine` and `src/mooring-view.js`
-  index the fixed `docks` list. A dock on a generated island needs the rim
-  from its shape (`rings[RINGS - 1]`) and the post foot on `shapeGroundAt`.
+  index the fixed `docks` list for a dock berth. A shore berth's rope ends at
+  a stake on `postFoot` at its saved anchor, and `shoreAnchors` and `overTop`
+  read the rims of the fixed `islands` list. A dock on a generated island
+  needs the rim from its shape (`rings[RINGS - 1]`) and the post foot on
+  `shapeGroundAt`.
 - `src/refit.js`: tests a draft hull with `collide` over `solids`, so it
   must see the same nearby solids as `contact.js`.
 - `src/ruins.js`: sets each ruin's stones on `groundAt`, so a change to the

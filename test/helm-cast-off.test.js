@@ -4,6 +4,7 @@ import { WIND } from "../src/aero.js";
 import { cell, example } from "../src/hull.js";
 import { createState, install, moor, mooringCheck, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
+import * as cases from "./mooring-cases.js";
 
 // The ship spawns moored. At the helm, thrust or lift beyond a small deadband
 // casts off inside step, through the same unmoor path as the G key, so a replay
@@ -12,9 +13,11 @@ import { docks } from "../src/terrain.js";
 
 const FIVE_MINUTES = 60 * 60 * 5; // ticks at DT = 1/60 s
 
-// The game's spawn: berthed at the home dock in the ambient breeze.
-function berthed(piloting = true) {
+// The game's spawn: berthed at the home dock in the ambient breeze, with
+// `parts` installed first when given.
+function berthed(piloting = true, parts = undefined) {
   const s = createState();
+  if (parts) install(s, parts, true);
   s.ship.wind.set(WIND.x, 0, WIND.z);
   assert.equal(moor(s), true);
   if (piloting) toggleHelm(s);
@@ -23,17 +26,8 @@ function berthed(piloting = true) {
 
 const json = (s) => JSON.stringify(s);
 
-test("thrust at the helm casts off on the first tick and the ship gets under way", () => {
-  for (const thrust of [1, -1, 0.3]) {
-    const s = berthed();
-    const berth = s.ship.pos.clone();
-    step(s, { thrust });
-    assert.equal(s.ship.moored, null, `thrust ${thrust} stayed moored`);
-    assert.equal(s.ship.trialRunning, true);
-    for (let i = 0; i < 180; i++) step(s, { thrust });
-    assert.ok(s.ship.pos.distanceTo(berth) > 1, `thrust ${thrust} did not move the ship`);
-  }
-});
+test("thrust at the helm casts off on the first tick and the ship gets under way", () =>
+  cases.throttleCastsOff(dock));
 
 test("lift at the helm casts off and the ship climbs or sinks", () => {
   for (const lift of [1, -1]) {
@@ -46,34 +40,11 @@ test("lift at the helm casts off and the ship climbs or sinks", () => {
   }
 });
 
-test("casting off by throttle matches pressing G and then throttling", () => {
-  const byThrottle = berthed();
-  const byKey = berthed();
-  unmoor(byKey);
-  for (let i = 0; i < 90; i++) {
-    step(byThrottle, { thrust: 1, steer: 0.4 });
-    step(byKey, { thrust: 1, steer: 0.4 });
-  }
-  assert.equal(json(byThrottle), json(byKey));
-});
+test("casting off by throttle matches pressing G and then throttling", () =>
+  cases.throttleMatchesKey(dock));
 
-test("steering alone or a command inside the deadband stays moored", () => {
-  for (const command of [
-    { steer: 1 },
-    { steer: -1 },
-    { thrust: 0.05 },
-    { thrust: -0.05 },
-    { lift: 0.05 },
-    { lift: -0.04, thrust: 0.03, steer: 1 },
-    {},
-  ]) {
-    const s = berthed();
-    const berth = s.ship.pos.clone();
-    for (let i = 0; i < 300; i++) step(s, command);
-    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off`);
-    assert.ok(s.ship.pos.distanceTo(berth) < 1e-9);
-  }
-});
+test("steering alone or a command inside the deadband stays moored", () =>
+  cases.steerStaysMoored(dock));
 
 test("just outside the deadband casts off", () => {
   for (const command of [{ thrust: 0.06 }, { thrust: -0.06 }, { lift: 0.06 }, { lift: -0.06 }]) {
@@ -177,6 +148,13 @@ function arriving() {
   return s;
 }
 
+// The home dock as a site for the shared cast-off cases.
+const dock = {
+  berthed: (parts) => berthed(true, parts),
+  arriving,
+  trialOnCastOff: true,
+};
+
 const HELD = [
   { thrust: 0.0500001 },
   { thrust: 1 },
@@ -207,19 +185,8 @@ test("a moor made with thrust or lift held stays moored and keeps the trial", ()
   }
 });
 
-test("holding through 300 ticks stays moored; release one tick, then throttle casts off", () => {
-  for (const command of [{ thrust: 1 }, { lift: 1 }, { thrust: 1, lift: 1 }]) {
-    const s = arriving();
-    assert.equal(moor(s), true);
-    for (let i = 0; i < 300; i++) step(s, command);
-    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off while held`);
-    step(s, {});
-    assert.notEqual(s.ship.moored, null);
-    step(s, command);
-    assert.equal(s.ship.moored, null, `${JSON.stringify(command)} did not cast off`);
-    assert.equal(s.ship.trialRunning, true);
-  }
-});
+test("holding through 300 ticks stays moored; release one tick, then throttle casts off", () =>
+  cases.heldMoorSticks(dock));
 
 test("rising to a dock from below and pressing G with lift held keeps the berth", () => {
   // The reviewer's flow: below the dock the guide says too low, the pilot rises,
@@ -275,27 +242,6 @@ test("G casts off with input held, and the next ticks fly", () => {
   assert.ok(s.ship.pos.distanceTo(berth) > 1);
 });
 
-// Writes a JSON snapshot back into a live state of the same shape: vectors take
-// their numbers, everything else is copied, so the state really went through
-// JSON and the sim can step it.
-function restoreInto(live, plain) {
-  for (const [key, value] of Object.entries(plain)) {
-    const target = live[key];
-    if (target?.isVector3) target.set(value.x, value.y, value.z);
-    else if (
-      target &&
-      typeof target === "object" &&
-      value &&
-      typeof value === "object" &&
-      !Array.isArray(value)
-    )
-      restoreInto(target, value);
-    else live[key] = value;
-  }
-  for (const key of Object.keys(live)) if (!(key in plain)) delete live[key];
-  return live;
-}
-
 test("a state restored from JSON continues exactly as the original, armed or not", () => {
   const start = (armed) => {
     const s = arriving();
@@ -306,7 +252,7 @@ test("a state restored from JSON continues exactly as the original, armed or not
   };
   for (const armed of [true, false]) {
     const original = start(armed);
-    const copy = restoreInto(start(!armed), JSON.parse(json(original)));
+    const copy = cases.restoreInto(start(!armed), JSON.parse(json(original)));
     assert.equal(json(copy), json(original), `armed ${armed}: restore`);
     for (const command of [{ thrust: 1 }, {}, { thrust: 1 }]) {
       step(original, command);
@@ -333,53 +279,11 @@ test("a state with no or a non-boolean arming reads as not armed until a neutral
   }
 });
 
-test("a throttle on the tick the helm tile is gone leaves nobody casting off", () => {
-  // The helm tile can be gone before the helm-loss fallback drops the pilot
-  // (shot away, or a restored state); nobody is left to command the ship.
-  for (const command of [{ thrust: 1 }, { lift: 1 }, { thrust: -1, lift: -1 }]) {
-    const s = createState();
-    install(s, example(false), true);
-    s.ship.wind.set(WIND.x, 0, WIND.z);
-    assert.equal(moor(s), true);
-    toggleHelm(s);
-    step(s, {});
-    const helm = Object.keys(s.ship.parts).find((id) => s.ship.parts[id].type === "helm");
-    delete s.ship.parts[helm];
-    const berth = s.ship.pos.clone();
-    step(s, command);
-    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off`);
-    assert.equal(s.ship.trialRunning, false);
-    for (let i = 0; i < 120; i++) step(s, command);
-    assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, "the helmless ship left its berth");
-  }
-});
-
-test("a helm with no positive health casts nobody off", () => {
-  // Health 0 stays in parts until detachBroken runs later in the tick, so the
-  // cast-off must read the helm as gone the same way, or the ship leaves with
-  // nobody aboard.
-  for (const health of [0, -1, Number.NaN, "5", undefined]) {
-    for (const command of [{ thrust: 1 }, { lift: 1 }]) {
-      const label = `health ${String(health)} ${JSON.stringify(command)}`;
-      const s = createState();
-      install(s, example(false), true);
-      s.ship.wind.set(WIND.x, 0, WIND.z);
-      assert.equal(moor(s), true);
-      toggleHelm(s);
-      step(s, {});
-      assert.equal(s.ship.castOffArmed, true);
-      const helm = Object.values(s.ship.parts).find((p) => p.type === "helm");
-      if (health === undefined) delete helm.health;
-      else helm.health = health;
-      const berth = s.ship.pos.clone();
-      step(s, command);
-      assert.notEqual(s.ship.moored, null, `${label} cast off`);
-      assert.equal(s.ship.trialRunning, false, label);
-      for (let i = 0; i < 120; i++) step(s, command);
-      assert.ok(s.ship.pos.toArray().every(Number.isFinite), `${label} position not finite`);
-      assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, `${label} left its berth`);
-    }
-  }
+test("a helm gone or without positive health casts nobody off", () => {
+  // The tile can be gone before the helm-loss fallback drops the pilot (shot
+  // away, or a restored state), and health 0 stays in parts until
+  // detachBroken runs later in the tick; either way nobody commands the ship.
+  cases.helmlessStays(dock, () => example(false));
 });
 
 test("a refused helm toggle while piloting leaves the arming as it was", () => {

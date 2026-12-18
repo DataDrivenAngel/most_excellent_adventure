@@ -29,8 +29,8 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | Q / E | Reel in / pay out the rope | Descend (Q) |
 | E | Take the helm (on deck, untethered) | Leave the helm |
 | C | Climb a ladder or pull up a deck ledge | — |
-| G | — | Moor / cast off at a dock (thrust or lift also casts off) |
-| H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
+| G | — | Moor / cast off at a dock or an island's shore (thrust or lift also casts off) |
+| H | Repair the part under the reticle while moored at a dock | Repair the part under the reticle while moored at a dock |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
 | `-` / `=` | — | Altitude hold down / up 5 m |
@@ -186,27 +186,49 @@ engines idle.
   has two axes: any drag with real up or down travel is thrust and casts off.
 - **Return to a dock:** sail slowly up to a dock (one sits east of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
-  moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
-  moor** or **Closer to moor**. Pressing **G** while too fast does nothing; a
+  moor would fail: **Too fast to moor · S brakes** (touch: **pull back to
+  brake**), **Too high to moor**, **Too low to moor** or **Closer to moor**.
+  Hold **S** (or pull the touch stick back) to brake below 3 m/s. Pressing **G** while too fast does nothing; a
   fast approach costs health only if the hull touches the dock point (see
   **Dock strike** below). When the moor would succeed it reads
   **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
   button). Look for: the status reads **Moored** and the ship holds its berth
   against the wind. Keys still held from the approach do not cast off: the
   guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
-  off**) until you let go, then throttle casts off again.
+  off**) until you let go, then throttle casts off again. While you sail out
+  of the berth you just left, the guide gives no reason a moor would fail
+  until you are about half a second clear of that dock's berth circle;
+  **G · Moor** still shows if you slow down inside it. Turn back toward
+  that dock and the reasons show again (for example **Too fast to moor**).
 - **Find a dock:** look for a wooden post with a glowing lantern on the island
-  next to each dock, and a thin gold ring in the air that marks the berth circle
-  to stop inside. Look for: while moored, the ring is gone and a sagging rope
+  next to each dock, and a thin gold berth circle in the air that marks where
+  to stop. Look for: while moored, the berth circle is gone and a sagging rope
   runs from the hull to the post; the rope disappears the moment you cast off.
-- **Build while moored:** with the ship moored, press **B**. Look for: the
-  Shipyard opens even though you are not standing on deck, because the mooring
-  holds the ship.
+- **Build while moored:** with the ship moored at a dock, press **B**. Look
+  for: the Shipyard opens even though you are not standing on deck, because the
+  mooring holds the ship. Repair and the Shipyard need a dock: moored at a
+  shore, **B** opens the Shipyard only from the deck and **H** repairs nothing.
 - Press **G** again to cast off, then sail to the **destination dock** east of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
-- **Too fast:** come into a dock above 2 m/s and press **G** several times.
+- **Too fast:** come into a dock above 3 m/s and press **G** several times.
   Look for: the ship does not moor and takes no damage from the key presses.
+- **Moor at a shore:** away from the docks, slow below 3 m/s with the hull
+  alongside an island's edge (within about 6 m of the rim, a hull's width) and
+  no more than 4 m above or below its top. The practice island next to the
+  spawn dock works: drift a few metres sideways out of the dock's berth circle, along
+  the island's edge. Look
+  for: the guide reads **G · Moor at the shore** (touch: **Moor at the
+  shore**). Press **G**. Look for: the ship holds against the wind, a rope runs
+  from the nearest rail to a knee-high wooden stake just inside the edge and
+  stays above the ground all the way, also when you moored below the island's
+  top, there is no post or berth circle there, and the trial clock stops without a
+  result. Cast off (G or throttle): the stake goes with the rope, and no trial
+  starts until you leave a dock.
+- **No shore over a top:** hover a few metres over an island's top, away from
+  the docks, slow. Look for: no **G · Moor at the shore**; the guide reads
+  **Closer to moor** only near a dock. Fly out until the ship's middle is past
+  the edge: the shore is offered again.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
   for: one strike on the part that hit it. The contact guide reads "Dock
   contact", then the part's name and its health ("lost" if it broke away). Fly
@@ -247,17 +269,27 @@ engines idle.
   and cannot take it, and thrust, steering, lift, trim and reef do nothing. The
   ship falls out of the sky and you ride it down on the deck; jump or grapple
   off if you want to. A few seconds later the ship is back in the berth of the
-  last dock you moored at, moored, with every part at 100%. The guide reads
-  "Recovered at the dock · ship repaired" for 3 s. You are not at the helm, and
+  last dock you moored at (a shore berth does not count), moored, with every
+  part at 100%. The guide reads "Recovered at the dock · ship repaired" for
+  3 s. You are not at the helm, and
   keys held through the fall do not cast off. Take the helm (**E**) and throttle
   up, or press **G**, to fly off and do it again: it works every time. The
   return to the dock is a stopgap.
 
 ## Known limits
 
-- **Mooring rope through rock:** moored below dock height (the berth allows
-  down to 4 m below), the rope from the hull to the post can run through the
-  island's cliff. That is expected for now.
+- **Mooring rope on rough ground:** the rope bends over the island's edge and
+  keeps just above the ground, but it is drawn as ten straight pieces, so over
+  a ridge of the island's top one piece can dip up to about 5 cm into it. A
+  hull whose every rail point is tucked under the island's edge would still
+  draw its rope through the rock; no tested berth does that. That is expected
+  for now.
+- **Hints after a shore cast-off:** leaving a shore berth, the guide reads
+  **Too fast to moor** as soon as you pass 3 m/s. Only a dock berth holds the
+  hints back while you leave.
+- **Shore berth beside a dock:** a shore berth opens no dock contact episode,
+  so casting off from a shore just outside a dock's berth and sailing out
+  through the dock can strike it and cost health. That is expected for now.
 - **Grapple pull before the hook lands:** the rope pulls from the moment you
   grapple, up to 0.15 s before the hook is seen to land. The hook's flight is
   drawn only; the sim ties the rope at once.

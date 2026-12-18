@@ -185,6 +185,19 @@ test("missing ground round a foot is skipped, and with none the centre ground de
   assert.equal(layout.postFoot(1, 0, centreGone), null);
 });
 
+// Three rules the plane tests above cannot tell apart from their look-alikes: a
+// missing edge point is skipped, not read as height 0; the centre's own ground
+// is in the minimum; and a missing centre means no post, whatever the edge.
+test("off a plane, the foot skips missing edge ground, counts the centre and needs it", () => {
+  const raisedHalf = (x) => (x > 0.01 ? null : 1 - 0.5 * x);
+  assert.equal(layout.postFoot(0, 0, raisedHalf), 0.99, "height 1, downhill half missing");
+  const pit = (x, z) => Math.hypot(x, z);
+  const inPit = layout.postFoot(0, 0, pit);
+  assert.ok(inPit <= -0.01, `a pit under the centre: foot ${inPit}`);
+  const hole = (x, z) => (Math.hypot(x, z) < 0.05 ? null : 0.2);
+  assert.equal(layout.postFoot(0, 0, hole), null, "a hole under the centre only");
+});
+
 test("each post stands clear of the island's triangle seams", () => {
   // groundAt picks a wedge by angle, so a point on a seam can miss in one
   // engine and hit in another. A post 5 cm off in any direction is still on
@@ -209,6 +222,37 @@ test("each post stands clear of the island's triangle seams", () => {
 test("a bad dock index has no post", () => {
   for (const index of [-1, 99, 1.5, Number.NaN, "0", null, undefined]) {
     assert.equal(layout.dockPost(index), null, `index ${String(index)}`);
+  }
+});
+
+test("postFor and postFoot give null on bad input and never throw", () => {
+  const real = docks[0];
+  for (const [label, dock] of [
+    ["null", null],
+    ["undefined", undefined],
+    ["{}", {}],
+    ["island 'length'", { ...real, island: "length" }],
+    ["island '__proto__'", { ...real, island: "__proto__" }],
+    ["island '0'", { ...real, island: "0" }],
+    ["island 1.5", { ...real, island: 1.5 }],
+    ["island -1", { ...real, island: -1 }],
+    ["island 99", { ...real, island: 99 }],
+    ["x NaN", { ...real, x: Number.NaN }],
+    ["z Infinity", { ...real, z: Number.POSITIVE_INFINITY }],
+    ["x as a string", { ...real, x: String(real.x) }],
+    ["z missing", { x: real.x, island: real.island }],
+  ]) {
+    assert.equal(layout.postFor(dock), null, label);
+  }
+  assert.deepEqual(layout.postFor(real), layout.dockPost(0), "a real dock still gets its post");
+  for (const [x, z] of [
+    [Number.NaN, 0],
+    [0, Number.NaN],
+    [Number.POSITIVE_INFINITY, 0],
+    ["3", 0],
+    [undefined, 0],
+  ]) {
+    assert.equal(layout.postFoot(x, z), null, `postFoot(${String(x)}, ${String(z)})`);
   }
 });
 
@@ -318,6 +362,33 @@ test("a starter with one placed piece still ties off from its near rail", () => 
       }
     }
   }
+});
+
+test("a line from posts built once equals the line that builds its own post", () => {
+  const posts = docks.map((_, i) => layout.dockPost(i));
+  let lines = 0;
+  for (const parts of [undefined, example(false), example(true)])
+    for (const dock of docks)
+      for (const [dx, dy, dz] of [
+        [1, 1, -1],
+        [-2, -3, 1],
+        [0, 3.5, 2],
+        [2, 0, 2],
+      ])
+        for (const bank of [0, 0.35, -0.35])
+          for (let k = 0; k < 12; k++) {
+            const s = createState();
+            if (parts) install(s, structuredClone(parts), true);
+            s.ship.pos.set(dock.x + dx, dock.y + dy, dock.z + dz);
+            assert.equal(moor(s), true);
+            s.ship.yaw = (k * Math.PI) / 6;
+            s.ship.bank = bank;
+            const own = layout.mooringLine(s);
+            assert.ok(own);
+            assert.deepEqual(layout.mooringLine(s, posts), own);
+            lines++;
+          }
+  assert.equal(lines, 864);
 });
 
 test("the line is deterministic and the same from a state restored from JSON", () => {
