@@ -25,3 +25,9 @@ export function windsockPose(wind) {
     stretch: Math.min(MAX_STRETCH, REST_STRETCH + magnitude * STRETCH_GAIN),
   };
 }
+
+// The pose of the windsock on the mast of `ship`, the sim's ship state, read
+// as plain numbers.
+export function mastWindsockPose(ship) {
+  return windsockPose(ship.wind);
+}
