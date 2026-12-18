@@ -19,7 +19,9 @@ function besideShore(s) {
   const land = islands[1];
   const a = Math.PI / 32;
   let rim = 0;
-  while (groundAt(land.x + (rim + 0.05) * Math.cos(a), land.z + (rim + 0.05) * Math.sin(a)) !== null)
+  while (
+    groundAt(land.x + (rim + 0.05) * Math.cos(a), land.z + (rim + 0.05) * Math.sin(a)) !== null
+  )
     rim += 0.05;
   const top = groundAt(land.x + (rim - 1) * Math.cos(a), land.z + (rim - 1) * Math.sin(a));
   s.ship.vel.setScalar(0);
