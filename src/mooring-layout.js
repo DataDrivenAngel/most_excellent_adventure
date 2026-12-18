@@ -44,13 +44,16 @@ export const STARTER_CLEATS = [
 
 const finite = (...values) => values.every(Number.isFinite);
 
-// The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
-// segment ends), pulled POST_INSET toward the island centre, its foot sunk
-// POST_SINK into the ground there. Works for any dock with an island.
 export function dockPost(index) {
   if (!Number.isInteger(index) || index < 0 || index >= docks.length) return null;
-  const dock = docks[index];
-  const land = islands[dock.island];
+  return postFor(docks[index]);
+}
+
+// The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
+// segment ends), pulled POST_INSET toward the island centre, its foot set by
+// postFoot. Works for any dock point { x, z, island }, real or not.
+export function postFor(dock) {
+  const land = islands[dock?.island];
   if (!land) return null;
   const rim = land.cliffs.map((faces) => faces[0][0]);
   let best = null;
@@ -64,9 +67,18 @@ export function dockPost(index) {
   const inward = Math.hypot(land.x - best.x, land.z - best.z);
   const x = best.x + ((land.x - best.x) / inward) * POST_INSET;
   const z = best.z + ((land.z - best.z) / inward) * POST_INSET;
-  const ground = groundAt(x, z);
-  if (ground === null) return null;
-  return { x, y: ground - POST_SINK, z, height: POST_HEIGHT };
+  const y = postFoot(x, z);
+  if (y === null) return null;
+  return { x, y, z, height: POST_HEIGHT };
+}
+
+// The height of a post's foot centred at (x, z), from `ground` (groundAt, or a
+// stand-in for tests): POST_SINK below the ground at the centre, or null when
+// there is no ground there.
+export function postFoot(x, z, ground = groundAt) {
+  const centre = ground(x, z);
+  if (!Number.isFinite(centre)) return null;
+  return centre - POST_SINK;
 }
 
 function closestOnSegment(px, pz, ax, az, bx, bz) {
