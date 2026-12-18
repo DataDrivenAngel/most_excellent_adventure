@@ -17,7 +17,7 @@ import {
   ROPE_SEGMENTS,
   ropePoints,
 } from "./mooring-layout.js";
-import { docks } from "./terrain.js";
+import { docks, groundAt } from "./terrain.js";
 
 // Colours already in use: brass from blocks.js, the grapple cord in game.js,
 // and the dark trim of the starter hull in ship.js for the anchor's iron.
@@ -32,8 +32,21 @@ const LAMP_SIZE = 0.3;
 const STOCK_LENGTH = 0.36;
 const FLUKE_SPAN = 0.4;
 
+// The lamp's base: the old post's foot, or lower where the ground under one of
+// the cube's bottom corners (which reach past the foot's edge) is lower, so no
+// corner floats.
+function lampBase(foot) {
+  let base = foot.y;
+  for (const dx of [-1, 1])
+    for (const dz of [-1, 1]) {
+      const ground = groundAt(foot.x + (dx * LAMP_SIZE) / 2, foot.z + (dz * LAMP_SIZE) / 2);
+      if (ground !== null) base = Math.min(base, ground);
+    }
+  return base;
+}
+
 // Unlit and outside the fog, so a dock reads from a distance. A default the
-// owner can drop: remove this function and its call.
+// owner can drop: remove this function, lampBase and the call.
 function makeLamps(group) {
   const glow = new T.MeshBasicMaterial({ color: BRASS, fog: false });
   const box = new T.BoxGeometry(LAMP_SIZE, LAMP_SIZE, LAMP_SIZE);
@@ -42,7 +55,7 @@ function makeLamps(group) {
     const foot = dockPost(i);
     if (!foot) continue;
     const lamp = new T.Mesh(box, glow);
-    lamp.position.set(foot.x, foot.y + LAMP_SIZE / 2, foot.z);
+    lamp.position.set(foot.x, lampBase(foot) + LAMP_SIZE / 2, foot.z);
     group.add(lamp);
     lamps.push(lamp);
   }

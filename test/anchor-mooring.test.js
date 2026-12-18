@@ -26,8 +26,13 @@ const ANCHOR_MAX = 0.6;
 // centre, and never above it: it is set on the lowest ground round the old
 // post's foot.
 const LAMP_SINK = 0.1;
-// No bottom corner of the lamp is more than this (m) above the ground under it.
+// No bottom corner of the lamp is more than CORNER_FLOAT (m) above the ground
+// under it, nor more than CORNER_SINK into it. Resting on its lowest corner,
+// the lamp at dock 1 sinks 0.175 m at the opposite corner and 0.087 m at its
+// centre: the ground falls that much across the cube's diagonal. At dock 0
+// every corner is 0.010 m in.
 const CORNER_FLOAT = 0.001;
+const CORNER_SINK = 0.2;
 const CORNERS = [
   [1, 1],
   [1, -1],
@@ -267,7 +272,10 @@ test("each dock keeps a lamp, at the old post's foot, resting on the ground", ()
         corner <= CORNER_FLOAT,
         `dock ${i} corner ${dx},${dz}: ${corner} m above the ground`,
       );
-      assert.ok(corner >= -LAMP_SINK, `dock ${i} corner ${dx},${dz}: ${corner} m into the ground`);
+      assert.ok(
+        corner >= -CORNER_SINK,
+        `dock ${i} corner ${dx},${dz}: ${corner} m into the ground`,
+      );
     }
   }
 });
