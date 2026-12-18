@@ -16,9 +16,15 @@ import { Vector3 } from "../vendor/three.core.min.js";
 
 // Debris through long runs, rock sweeps, fast ships and JSON restores. Debris
 // is made the way the game makes it: a part's health reaches 0 and the next
-// step sheds it. Only the rock-sweep test drives debris.js directly, to launch
-// thousands of bodies at the terrain. Fixed inputs and a seeded PRNG only.
+// step sheds it. Two tests drive debris.js directly: the rock sweep, to launch
+// thousands of bodies at the terrain, and the bodies-only JSON copy, to reach
+// the lifetime cheaply. Fixed inputs and a seeded PRNG only.
+// Set SKYLARK_FULL_SOAK=1 to sweep 4,000 launches instead of 2,000 and to run
+// the JSON copy through the 20 s body lifetime instead of 2 s past the copy.
 
+const FULL = process.env.SKYLARK_FULL_SOAK === "1";
+const ROCK_LAUNCHES = FULL ? 4000 : 2000;
+const COPY_TICKS = FULL ? 1300 : 120;
 const OPEN_AIR = [0, 0, -20];
 
 function prng(seed) {
@@ -98,7 +104,7 @@ test("a body launched outside rock never ends a tick inside it", () => {
   const rand = prng(99);
   const failures = [];
   let landed = 0;
-  for (let n = 0; n < 4000 && failures.length < 5; n++) {
+  for (let n = 0; n < ROCK_LAUNCHES && failures.length < 5; n++) {
     const land = islands[Math.floor(rand() * islands.length)];
     const a = rand() * Math.PI * 2;
     const r = land.r * (0.6 + rand() * 0.8);
@@ -191,12 +197,44 @@ test("a JSON copy of the state with bodies mid-fall and at rest continues bit-id
   const states = new Set(a.ship.debris.map((d) => d.resting));
   assert.ok(states.has(false), "fixture: some bodies still falling");
   const b = roundTrip(a);
-  for (let i = 0; i < 1300; i++) {
+  let rested = false;
+  for (let i = 0; i < COPY_TICKS; i++) {
     step(a);
     step(b);
     assert.equal(JSON.stringify(b.ship.debris), JSON.stringify(a.ship.debris), `tick ${i}`);
+    rested ||= a.ship.debris.some((d) => d.resting);
   }
+  assert.ok(rested, "fixture: bodies came to rest after the copy");
   assert.equal(JSON.stringify(b), JSON.stringify(a));
+});
+
+// The cheap half of the copy rule, run by debris.js alone past the lifetime, so
+// the default run also restores bodies that rest and then expire.
+test("a JSON copy of bodies alone continues bit-identically until they expire", () => {
+  const rand = prng(5);
+  const land = islands[3];
+  const a = { debris: [], debrisNextId: 0 };
+  for (let i = 0; i < 12; i++) {
+    const x = land.x + rand() * 4 - 2;
+    const z = land.z + rand() * 4 - 2;
+    const pos = { x, y: groundAt(x, z) + 1 + rand() * 4, z };
+    spawnDebris(a, "tile", pos, { x: rand() * 6 - 3, y: rand() * 4, z: rand() * 6 - 3 });
+  }
+  for (let i = 0; i < 25; i++) stepDebris(a, DT);
+  assert.ok(
+    a.debris.some((d) => !d.resting),
+    "fixture: some bodies still falling",
+  );
+  const b = JSON.parse(JSON.stringify(a));
+  let rested = false;
+  for (let i = 0; i < DEBRIS_LIFETIME; i++) {
+    stepDebris(a, DT);
+    stepDebris(b, DT);
+    assert.equal(JSON.stringify(b), JSON.stringify(a), `tick ${i}`);
+    rested ||= a.debris.some((d) => d.resting);
+  }
+  assert.ok(rested, "fixture: bodies came to rest after the copy");
+  assert.equal(a.debris.length, 0, "fixture: every body expired");
 });
 
 // The HUD names the struck part from ship.impact for the impact display time,
