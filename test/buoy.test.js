@@ -127,6 +127,5 @@ test("game.js draws the buoy through buoy-view.js and measures toward BUOY", () 
   assert.match(source, /scene\.add\(makeBuoyView\(\)\)/);
   assert.doesNotMatch(source, /\b(?:const|let|var)\s+BUOY\b/);
   assert.doesNotMatch(source, /Vector3\(\s*1\s*,\s*0\s*,\s*-30\s*\)/);
-  assert.match(source, /BUOY\.x - ship\.pos\.x/);
-  assert.match(source, /BUOY\.z - ship\.pos\.z/);
+  assert.match(source, /speedMadeGood\(ship\.vel, ship\.pos, BUOY\)/);
 });

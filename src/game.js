@@ -17,6 +17,7 @@ import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
+import { speedMadeGood } from "./sail-trials.js";
 import { makeShip } from "./ship.js";
 import {
   anchor,
@@ -641,9 +642,7 @@ function render() {
     const vz = ship.vel.z;
     const sp = Math.hypot(vx, vz);
     // Leeway: signed angle between the heading and the horizontal velocity.
-    // Speed made good: velocity projected onto the unit bearing to the buoy.
-    // shortcut: inline duplicate of the math in src/sail-trials.js (the canonical
-    // tested version) so this HUD stays independent of that builder's module.
+    // shortcut: inline duplicate of leeway() in src/sail-trials.js.
     const leeway =
       sp > 1e-3
         ? Math.atan2(
@@ -651,10 +650,7 @@ function render() {
             Math.cos(Math.atan2(vz, vx) + ship.yaw),
           )
         : 0;
-    const bx = BUOY.x - ship.pos.x;
-    const bz = BUOY.z - ship.pos.z;
-    const bmag = Math.hypot(bx, bz);
-    const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
+    const vmg = speedMadeGood(ship.vel, ship.pos, BUOY);
     const heading = headingToCompass(ship.yaw);
     const hold = formatHold(ship);
     $("length").textContent =
