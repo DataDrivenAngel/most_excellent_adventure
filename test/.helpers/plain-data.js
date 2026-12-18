@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createState } from "../../src/sim.js";
 
 // The rule behind "JSON-clean": apart from the three.js vectors listed here,
 // state is plain data that a JSON copy restores exactly. It sits in a dot
@@ -16,18 +17,56 @@ export const VECTOR_PATHS = [
   "player.climb.from",
 ];
 
-// known: the one-object-one-path clause fails for player.climb.p (the ladder's own part record), tracked for the boundary-hardening change
-const SHARED_PATHS = ["player.climb.p"];
+// The kind of object the sim keeps at a vector path, taken from a fresh state.
+const VECTOR = Object.getPrototypeOf(createState().ship.pos);
+const AXES = ["x", "y", "z"];
 
-// The first value under `value` that a JSON copy would not restore exactly, as
-// "path: reason", or null. Vectors at VECTOR_PATHS must hold three finite
-// numbers. An object reached by two paths fails too: a JSON copy splits it in two.
-export function notPlain(value, path = "state", vectors = VECTOR_PATHS, seen = new Map()) {
-  const short = path.replace(/^state\./, "");
-  if (vectors.includes(short)) {
-    const { x, y, z } = value ?? {};
-    return [x, y, z].every(Number.isFinite) ? null : `${path}: not a finite vector`;
+// The first value under `state` that a JSON copy would not restore exactly, as
+// "path: reason", or null. A vector path must hold the sim's vector kind with
+// exactly the own keys x, y and z, each a finite number other than -0 (seeded
+// play on all four hulls, seeds 1 to 6, never leaves -0 in one). An object
+// reached by two paths fails, vectors included: a JSON copy splits it in two.
+export function notPlain(state) {
+  return walk(state, "state", new Map(), state);
+}
+
+// known: the one-object-one-path clause fails for player.climb.p (the ladder's own part record), tracked for the boundary-hardening change
+// So player.climb.p may be the same object as ship.parts[id] for one own id,
+// and nothing else. Decided from the state, not from which path came first.
+function shared(root, value, paths) {
+  const parts = root?.ship?.parts;
+  if (!paths.includes("state.player.climb.p") || parts === null || typeof parts !== "object") {
+    return false;
   }
+  const id = Object.keys(parts).find((key) => parts[key] === value);
+  return id !== undefined && paths.includes(`state.ship.parts.${id}`);
+}
+
+function vector(value, path, seen) {
+  if (value === null || typeof value !== "object") return `${path}: not a vector`;
+  if (Object.getPrototypeOf(value) !== VECTOR) {
+    return `${path}: a ${value.constructor?.name ?? "non-plain"} object, not a vector`;
+  }
+  if (seen.has(value)) return `${path}: the same object as ${seen.get(value)}`;
+  seen.set(value, path);
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== AXES.length || !AXES.every((k) => keys.includes(k))) {
+    return `${path}: own keys ${keys.map(String).join(", ")}, not x, y, z`;
+  }
+  for (const k of AXES) {
+    const d = Object.getOwnPropertyDescriptor(value, k);
+    if (d.get || d.set) return `${path}.${k}: an accessor`;
+    if (typeof d.value !== "number" || !Number.isFinite(d.value)) {
+      return `${path}.${k}: ${String(d.value)}`;
+    }
+    if (Object.is(d.value, -0)) return `${path}.${k}: -0`;
+  }
+  return null;
+}
+
+function walk(value, path, seen, root) {
+  const short = path.replace(/^state\./, "");
+  if (VECTOR_PATHS.includes(short)) return vector(value, path, seen);
   switch (typeof value) {
     case "number":
       if (!Number.isFinite(value)) return `${path}: ${value}`;
@@ -44,7 +83,8 @@ export function notPlain(value, path = "state", vectors = VECTOR_PATHS, seen = n
   }
   if (value === null) return null;
   if (seen.has(value)) {
-    return SHARED_PATHS.includes(short) ? null : `${path}: the same object as ${seen.get(value)}`;
+    const earlier = seen.get(value);
+    return shared(root, value, [path, earlier]) ? null : `${path}: the same object as ${earlier}`;
   }
   seen.set(value, path);
   const proto = Object.getPrototypeOf(value);
@@ -52,7 +92,7 @@ export function notPlain(value, path = "state", vectors = VECTOR_PATHS, seen = n
     if (proto !== Array.prototype) return `${path}: an array subclass`;
     for (let i = 0; i < value.length; i++) {
       if (!Object.hasOwn(value, i)) return `${path}[${i}]: a hole`;
-      const bad = notPlain(value[i], `${path}[${i}]`, vectors, seen);
+      const bad = walk(value[i], `${path}[${i}]`, seen, root);
       if (bad) return bad;
     }
     return Object.keys(value).length === value.length ? null : `${path}: extra array keys`;
@@ -65,14 +105,15 @@ export function notPlain(value, path = "state", vectors = VECTOR_PATHS, seen = n
     const d = Object.getOwnPropertyDescriptor(value, key);
     if (!d.enumerable) return `${path}.${key}: not enumerable`;
     if (d.get || d.set) return `${path}.${key}: an accessor`;
-    const bad = notPlain(d.value, `${path}.${key}`, vectors, seen);
+    const bad = walk(d.value, `${path}.${key}`, seen, root);
     if (bad) return bad;
   }
   return null;
 }
 
 // Fails unless the whole state is plain data and a JSON copy of each plain part
-// is deep-strictly equal to it.
+// is deep-strictly equal to it. The second check does not share the walker's
+// code, so a gap in one is not silently a gap in both.
 export function assertPlainState(state, where = "") {
   const bad = notPlain(state);
   assert.equal(bad, null, `${where} ${bad}`.trim());
