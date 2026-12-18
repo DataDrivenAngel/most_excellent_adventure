@@ -141,6 +141,23 @@ export function collide(ship, onlyPart) {
   return impact;
 }
 
+// Horizontal gap (m) from the hull to a world point (x, z): the distance from
+// the point to the nearest collider sphere's surface, through the sim's pose.
+// Negative when a sphere reaches past the point; null when no part has a
+// collider.
+export function hullGap(ship, x, z) {
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const center = new Vector3();
+  let gap = null;
+  for (const shape of buildColliders(ship)) {
+    if (ship.parts[shape.part].type === "empty") continue;
+    center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
+    const d = Math.hypot(center.x - x, center.z - z) - shape.r;
+    if (gap === null || d < gap) gap = d;
+  }
+  return gap;
+}
+
 // Attribute a dock strike to the hull part driven hardest into the dock,
 // mirroring the island attribution above: of the collider spheres touching the
 // dock's contact sphere, the one with the highest closing speed toward the dock

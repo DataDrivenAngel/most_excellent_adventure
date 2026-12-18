@@ -49,17 +49,23 @@ export function dockPost(index) {
 // (x, z) to that rim point (`edge`), `rise` is y minus the ground at the anchor.
 // Null for non-finite input or when no island has ground there.
 export function shoreAnchor(x, z, y) {
-  if (!finite(x, z, y)) return null;
   let best = null;
-  for (const [island, land] of islands.entries()) {
-    const edge = nearestRim(land, x, z);
-    if (!best || edge.d < best.edge.d) best = { island, land, edge };
-  }
-  if (!best) return null;
-  const point = inland(best.land, best.edge);
-  if (!point) return null;
-  const edge = { x: best.edge.x, z: best.edge.z };
-  return { island: best.island, ...point, distance: best.edge.d, rise: y - point.y, edge };
+  for (const shore of shoreAnchors(x, z, y))
+    if (shore && (!best || shore.distance < best.distance)) best = shore;
+  return best;
+}
+
+// shoreAnchor for each island in table order (null where the ground misses), or
+// an empty list for non-finite input.
+export function shoreAnchors(x, z, y) {
+  if (!finite(x, z, y)) return [];
+  return islands.map((land, island) => {
+    const rim = nearestRim(land, x, z);
+    const point = inland(land, rim);
+    if (!point) return null;
+    const edge = { x: rim.x, z: rim.z };
+    return { island, ...point, distance: rim.d, rise: y - point.y, edge };
+  });
 }
 
 // The point of an island's rim nearest (px, pz), kept SEAM_MARGIN off the

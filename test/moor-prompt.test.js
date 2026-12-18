@@ -8,9 +8,11 @@ const words = await import("../src/moor-prompt.js").catch(() => ({}));
 
 const home = docks[0];
 
+// Offsets run south of dock 0 (toward -z): island 0's shore is in reach east,
+// west and north of the dock, and these rows are about the dock alone.
 function helm(dx, dy, speed = 0) {
   const s = createState();
-  s.ship.pos.set(home.x + dx, home.y + dy, home.z);
+  s.ship.pos.set(home.x, home.y + dy, home.z - dx);
   s.ship.vel.set(speed, 0, 0);
   s.piloting = true;
   return s;
@@ -58,7 +60,7 @@ test("near a dock but failing the check, the prompt says why", () => {
 
 test("beyond three dock radii there is no prompt", () => {
   assert.equal(prompt(helm(3 * home.r + 0.5, 0), false), null);
-  assert.equal(prompt(helm(-20, 0, 9), true), null);
+  assert.equal(prompt(helm(20, 0, 9), true), null);
 });
 
 test("away from the helm there is no prompt, moored or not", () => {
