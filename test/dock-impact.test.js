@@ -540,3 +540,32 @@ test("dock contact runs are deterministic and the episode is plain data", () => 
   assert.deepEqual(JSON.parse(JSON.stringify(episode)), episode);
   assert.deepEqual(Object.keys(episode).sort(), ["berthed", "clear", "dock", "struck"]);
 });
+
+test("a non-finite ship pose or velocity touches no dock", () => {
+  // The mooring check calls such a ship "invalid"; the dock sensor must not
+  // turn it into a contact, or a NaN closing speed into a strike.
+  const cases = [
+    ["x NaN", (s) => s.ship.pos.setX(Number.NaN)],
+    ["y NaN", (s) => s.ship.pos.setY(Number.NaN)],
+    ["z Infinity", (s) => s.ship.pos.setZ(Number.POSITIVE_INFINITY)],
+    ["vel NaN", (s) => s.ship.vel.set(Number.NaN, 0, 0)],
+    ["vel Infinity", (s) => s.ship.vel.set(0, 0, Number.NEGATIVE_INFINITY)],
+    [
+      "yaw NaN",
+      (s) => {
+        s.ship.yaw = Number.NaN;
+      },
+    ],
+    [
+      "bank NaN",
+      (s) => {
+        s.ship.bank = Number.NaN;
+      },
+    ],
+  ];
+  for (const [label, spoil] of cases) {
+    const s = shipAt(dock.x, dock.z, [0.5, 0, 0]);
+    spoil(s);
+    assert.equal(dockContact(s.ship), null, label);
+  }
+});

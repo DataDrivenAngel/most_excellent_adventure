@@ -132,10 +132,11 @@ test("leaving the helm mid-climb re-captures where the pilot left it", () => {
   assert.notEqual(s.ship.altitudeManual, true);
 });
 
-test("a lift command while moored changes neither altitude nor hold", () => {
+test("a lift command inside the deadband while moored changes neither altitude nor hold", () => {
+  // A larger lift command at the helm casts off (helm-cast-off.test.js).
   const s = helm(5, 2);
   s.ship.moored = { x: s.ship.pos.x, y: s.ship.pos.y, z: s.ship.pos.z };
-  for (const lift of [1, -1, 0.5]) hold(s, lift, 30);
+  for (const lift of [0.05, -0.05, 0.02]) hold(s, lift, 30);
   assert.equal(s.ship.altitude, 2);
   assert.equal(s.ship.altitudeTarget, 5);
   assert.notEqual(s.ship.altitudeManual, true);
