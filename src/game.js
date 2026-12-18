@@ -3,7 +3,7 @@ import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
-import { grappleAction, loadGrappleMode } from "./grapple-controls.js";
+import { grappleAction, loadGrappleMode, markerTap } from "./grapple-controls.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -290,13 +290,14 @@ $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
 // With a mouse a ring marker is part of the scene: a press, move or release on
 // it does what it would do on the canvas behind it, so the mouse grapples only
-// the aimed target. A touch or pen tap on a marker grapples that ring. On a
-// device with both, each press is judged by the pointer that made it.
+// the aimed target. Only a touch or pen tap on a marker grapples that ring (a
+// key press on a focused marker does not). On a device with both, each press is
+// judged by the pointer that made it.
 markers.forEach((m, i) => {
-  let mousePress = false;
+  let lastPointerType;
   m.onpointerdown = (e) => {
-    mousePress = e.pointerType === "mouse";
-    if (mousePress) canvas.onpointerdown(e);
+    lastPointerType = e.pointerType;
+    if (e.pointerType === "mouse") canvas.onpointerdown(e);
   };
   m.onpointermove = (e) => {
     if (e.pointerType === "mouse") canvas.onpointermove(e);
@@ -305,9 +306,9 @@ markers.forEach((m, i) => {
     if (e.pointerType === "mouse") canvas.onpointerup(e);
   };
   m.oncontextmenu = (e) => e.preventDefault();
-  m.onclick = () => {
-    if (!mousePress) grapple("down", i);
-    mousePress = false;
+  m.onclick = (e) => {
+    if (markerTap({ pointerType: e.pointerType, detail: e.detail, lastPointerType }))
+      grapple("down", i);
   };
 });
 function press(code) {

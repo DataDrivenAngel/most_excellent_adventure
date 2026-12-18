@@ -69,3 +69,15 @@ export function grappleAction({ button, phase, tethered, current, target, mode }
   if (!tethered) return valid ? "attach" : "none";
   return valid && !sameAnchor(target, current) ? "switch" : "release";
 }
+
+// Whether a click on a ring marker is a touch or pen tap, the only press that
+// grapples the marker's ring. The click's own pointerType decides; a browser
+// that leaves it empty falls back to the type of the last pointerdown on the
+// marker. A click with detail 0 came from the keyboard, so it is never a tap.
+export function markerTap(click) {
+  if (!click || typeof click !== "object") return false;
+  const { pointerType, detail, lastPointerType } = click;
+  if (!Number.isFinite(detail) || detail < 1) return false;
+  const type = typeof pointerType === "string" && pointerType ? pointerType : lastPointerType;
+  return type === "touch" || type === "pen";
+}
