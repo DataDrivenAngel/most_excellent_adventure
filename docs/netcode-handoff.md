@@ -152,13 +152,13 @@ William can build on.
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
   validation/calculation boundaries, so `constructor`/`__proto__`/`toString`
   resolve to the safe default instead of an inherited member that would poison
-  mass or lift. Other lookups are not guarded: the part id in `repairPart`, the
-  `catalog[p.type]` lookups in `massOf` (`hull.js`), `massHeight` (`parts.js`),
-  `energyCapacity` (`sim.js`) and `buildColliders` (`contact.js`), and the part
-  id in the exported `anchor` (`sim.js`), which `attach` and `step` reach only
-  through `grappleTarget`. Only `assemble` (`blueprint.js`) checks a part type
-  against `catalog`, so a loaded design is safe and a parts object passed
-  straight to `install` is not.
+  mass or lift. Other lookups are not guarded, among them the part id in
+  `repairPart`, the `catalog[p.type]` lookups in `massOf` (`hull.js`),
+  `massHeight` (`parts.js`), `energyCapacity` (`sim.js`) and `buildColliders`
+  (`contact.js`), and the part id in the exported `anchor` (`sim.js`), which
+  `attach` and `step` reach only through `grappleTarget`. Only `assemble`
+  (`blueprint.js`) validates a part type before it reaches the sim, so a loaded
+  design is safe and a parts object passed straight to `install` is not.
 - **Stable part IDs; part iteration is sorted in two places only.** Part IDs are
   stable. `pieces(parts)` (`hull.js`) returns filtered `Object.entries` in
   insertion order without sorting, and most loops over parts use it, so float
