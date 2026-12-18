@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dockContact } from "../src/contact.js";
-import { example, materials } from "../src/hull.js";
+import { example } from "../src/hull.js";
+import { damage } from "../src/parts.js";
 import { createState, install, moor, step } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
@@ -27,9 +28,12 @@ function prng(seed) {
 
 const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
 
-// Health one strike at `speed` takes from a fresh part of `material`.
-function lossFor(material, speed) {
-  return speed > 3 ? Math.round(((speed - 3) * 12) / materials[material].durability) : 0;
+// Health one strike at `speed` takes from a fresh copy of `part`, by the sim's
+// own damage rule.
+function lossFor(part, speed) {
+  const probe = { part: { ...part, health: 100 } };
+  damage(probe, { part: "part", speed });
+  return 100 - probe.part.health;
 }
 
 // An approach line to dock `index`: a unit direction from the dock out to the
@@ -72,9 +76,9 @@ const metal = () => {
   return parts;
 };
 
-for (const [label, parts, material] of [
-  ["wooden starter", null, "wood"],
-  ["all-metal skiff", metal, "metal"],
+for (const [label, parts] of [
+  ["wooden starter", null],
+  ["all-metal skiff", metal],
 ]) {
   test(`${label}: any order of touches in one episode costs exactly its peak`, () => {
     const line = approach(0, parts);
@@ -83,15 +87,17 @@ for (const [label, parts, material] of [
       const s = rig(parts);
       const before = total(s);
       let peak = 0;
+      let struck = null;
       const touches = 2 + Math.floor(rand() * 6);
       for (let i = 0; i < touches; i++) {
         const hit = tick(s, line, line.touch, 1.5 + rand() * 9);
         assert.ok(hit, "fixture: the touch reaches the dock");
-        peak = Math.max(peak, hit.speed);
+        if (hit.speed > peak) [peak, struck] = [hit.speed, s.ship.parts[hit.part]];
         const gap = Math.floor(rand() * (REARM - 1));
         for (let k = 0; k < gap; k++) tick(s, line, 6, 0);
       }
-      assert.equal(before - total(s), lossFor(material, peak), `run ${run}, peak ${peak}`);
+      assert.ok(lossFor(struck, peak) > 0, `fixture: run ${run} struck`);
+      assert.equal(before - total(s), lossFor(struck, peak), `run ${run}, peak ${peak}`);
     }
   });
 }
@@ -120,27 +126,29 @@ function jitter(period) {
   const before = total(s);
   let peak = 0;
   let each = 0;
+  let part = null;
   for (let t = 0; t < 310; t++) {
     const touching = t % period === 0;
     const hit = tick(s, line, touching ? line.touch : 6, touching ? 4 : 0);
     if (!touching) continue;
     peak = Math.max(peak, hit.speed);
-    each += lossFor("wood", hit.speed);
+    part = s.ship.parts[hit.part];
+    each += lossFor(part, hit.speed);
   }
-  return { lost: before - total(s), peak, each };
+  return { lost: before - total(s), peak, each, part };
 }
 
 test("jitter that comes back within the rearm window costs one strike at its peak", () => {
   for (const period of [1, 2, 5, 29, REARM]) {
-    const { lost, peak } = jitter(period);
-    assert.equal(lost, lossFor("wood", peak), `period ${period}`);
+    const { lost, peak, part } = jitter(period);
+    assert.equal(lost, lossFor(part, peak), `period ${period}`);
   }
 });
 
 test("a touch after a full rearm window clear of the berth is a new strike", () => {
   for (const period of [REARM + 1, 60]) {
-    const { lost, each, peak } = jitter(period);
-    assert.ok(each > lossFor("wood", peak), "fixture: more than one touch");
+    const { lost, each, peak, part } = jitter(period);
+    assert.ok(each > lossFor(part, peak), "fixture: more than one touch");
     assert.equal(lost, each, `period ${period}`);
   }
 });
@@ -153,7 +161,8 @@ test("a touch at a second dock is its own strike, even straight after the first"
   const a = tick(s, first, first.touch, 6);
   const b = tick(s, second, second.touch, 6);
   assert.equal(s.ship.dockContact.dock, 1);
-  assert.equal(before - total(s), lossFor("wood", a.speed) + lossFor("wood", b.speed));
+  const cost = lossFor(s.ship.parts[a.part], a.speed) + lossFor(s.ship.parts[b.part], b.speed);
+  assert.equal(before - total(s), cost);
 });
 
 test("mooring in the middle of an episode adds nothing and refunds nothing", () => {
