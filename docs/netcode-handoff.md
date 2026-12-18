@@ -219,10 +219,11 @@ be read as having pre-committed their design.
   went through a copy, as any restore makes, is not cleared when its ladder
   breaks: a known gap. `ship.debris` is plain data and needs no conversion. A
   grapple rope is already plain data: `player.rope.index` is a ring index or a
-  `{ fixed }` / `{ local, part }` object of plain numbers and a part id, copied
-  at attach time. There is no plain-data `snapshot()`/`restore()` pair. Earlier
-  notes that one was merged were incorrect — it is not in the tree. A codec must
-  also carry non-obvious scalar state beyond pose/velocity that is easy to miss:
+  `{ fixed }` / `{ local }` / `{ local, part }` object of plain numbers and a
+  part id, copied at attach time. There is no plain-data
+  `snapshot()`/`restore()` pair. Earlier notes that one was merged were
+  incorrect — it is not in the tree. A codec must also carry
+  non-obvious scalar state beyond pose/velocity that is easy to miss:
   `sailTrim` and `reef`, the berth `ship.moored` (`null` or a plain
   `{ x, y, z }`), `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
