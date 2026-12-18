@@ -146,21 +146,16 @@ William can build on.
   spawner skip one. At the start of every tick it calls `groundAt` with the
   player's x and z (the previous-floor lookup), and `groundAt` returns null when
   x or z is infinite and otherwise throws when either is NaN. While a ship stays
-  moored, `fly` puts it back on its berth with zero velocity every tick,
-  whatever its position (the moored branch of `fly`), but it leaves yaw and bank
-  as they are. `step` reads the player's deck point before `fly`, so a player
-  aboard who is not at the helm throws on the first tick when the ship's
-  position, yaw or bank is non-finite. A pilot at the helm throws on the second
-  tick when yaw or bank is non-finite. For example, with the starter hull cast
-  off, the pilot at the helm, no thrust and the steady 6 m/s wind, an infinite
-  ship x or z keeps stepping at infinity, while an infinite ship height or
-  velocity makes the player's position NaN after one tick and `step` throws on
-  the second or third. So what `step` does with a non-finite pose depends on the
-  state: it may throw, keep stepping at infinity, or put the ship back on its
-  berth. While the ship stays moored, the berth saves a player aboard from a
-  non-finite velocity, at the helm or not, but only a pilot at the helm from a
-  non-finite position. A server must refuse a non-finite pose before stepping;
-  nothing in the sim does that today.
+  moored, `fly` puts it back on its berth with zero velocity and zero turn rate
+  every tick, whatever its position (the moored branch of `fly`), but it leaves
+  yaw and bank as they are. What `step` then does depends on what the player
+  aboard is doing, on the hull and on whether the ship is moored: it may throw
+  on the first tick or a later one, keep stepping with the player's position or
+  velocity non-finite, or carry on finite once the berth has put the ship back.
+  `test/non-finite-pose-record.test.js` records today's outcome for each thing a
+  player aboard can be doing; it describes the code, not a rule to keep. A
+  server must refuse a non-finite pose before stepping; nothing in the sim does
+  that today.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
