@@ -165,7 +165,11 @@ test("a touch at a second dock is its own strike, even straight after the first"
   assert.equal(before - total(s), cost);
 });
 
-test("casting off and brushing the dock inside the berthed episode adds nothing and refunds nothing", () => {
+// known: this pins a limit of the current rule, which a later change is expected to move. The
+// berthed episode lasts while the hull stays in the berth, so after a cast-off a ram there costs
+// nothing at any speed: moor, cast off, then 600 ticks into the dock at 8 or 20 m/s lose no health,
+// where a fresh approach at those speeds loses 49 and 100 in one tick.
+test("current rule: rams at 8 m/s in the berth after a cast-off stay in the berthed episode and cost nothing", () => {
   const line = approach(0);
   const s = rig();
   const before = total(s);
