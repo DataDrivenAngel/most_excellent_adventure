@@ -46,10 +46,14 @@ test("every dock gets a post, a lantern and a berth circle, built once", () => {
     const body = post.children.find((c) => c.geometry?.type === "CylinderGeometry");
     assert.ok(body, `dock ${i} post has no body`);
     assert.equal(body.geometry.parameters.radiusBottom, layout.POST_FOOT);
+    // The body stands on its foot and reaches the rope's end at the post top.
+    assert.equal(body.geometry.parameters.height, layout.POST_HEIGHT);
+    assert.equal(body.position.y, layout.POST_HEIGHT / 2);
     const lantern = post.children.find((c) => c.material?.type === "MeshBasicMaterial");
     assert.ok(lantern, `dock ${i} post has no lantern`);
     assert.equal(lantern.material.fog, false, "the lantern reads through the fog");
-    assert.ok(lantern.position.y >= layout.POST_HEIGHT, "the lantern sits on top of the post");
+    const above = lantern.position.y - layout.POST_HEIGHT;
+    assert.ok(above >= 0 && above <= 0.5, `the lantern sits on top of the post: ${above} m above`);
   }
 });
 
