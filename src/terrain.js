@@ -69,10 +69,10 @@ export const islands = [
 // a moored hull sits in open air.
 // shortcut: a point + radius, not a platform mesh. A dock has no pier.
 // mooring-view.js draws a berth circle at the dock point (hidden while moored)
-// and a mooring post with a lantern just inside the island's rim nearest it. Nothing stands on the dock point, and
-// contact.js treats it as a contact sensor that never pushes the hull out.
-// `island` is the index of the island the dock belongs to; dockLanding finds
-// solid ground on it.
+// and a mooring post with a lantern just inside the island's rim nearest it.
+// Nothing stands on the dock point, and contact.js treats it as a contact
+// sensor that never pushes the hull out. `island` is the index of the island
+// the dock belongs to; dockLanding finds solid ground on it.
 // The destination dock sits to the east (-z) of the (30, 0, 26) island, well beyond
 // its rim (r 17) so a moored hull sits in open air clear of the cliffs - the
 // target berth for a trial run from the practice island.
