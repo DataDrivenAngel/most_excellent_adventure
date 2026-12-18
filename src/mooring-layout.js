@@ -141,22 +141,21 @@ function tiePoints(parts) {
   return parts.hull?.type === "hull" ? [...STARTER_CLEATS, ...placed] : placed;
 }
 
-// The line from the moored hull to its dock's post, or null when not moored or
-// when the state cannot give finite numbers. The dock is the one nearest the
-// berth. The line starts at the tie point nearest the post top; on a tie the
-// first point in tiePoints order wins (cleats first, then Object.values order
-// for placed parts).
+// The line from the moored hull to where it is tied, or null when not moored
+// or when the state cannot give finite numbers. At a shore it ends at the
+// berth's stored anchor and names no dock. At a dock (or a berth saved before
+// shores, which has no kind) it ends at the top of the post of the dock nearest
+// the berth, recomputed so the rope always meets the drawn post. The line
+// starts at the tie point nearest that end; on a tie the first point in
+// tiePoints order wins (cleats first, then Object.values order for placed
+// parts).
 export function mooringLine(state) {
   const ship = state?.ship;
   if (!ship?.moored || !ship.parts || typeof ship.parts !== "object" || !ship.pos) return null;
   if (!finite(ship.pos.x, ship.pos.y, ship.pos.z, ship.yaw, ship.bank)) return null;
-  if (!finite(ship.moored.x, ship.moored.z)) return null;
-  const dock = nearestDock(ship.moored.x, ship.moored.z);
-  if (!dock) return null;
-  const index = docks.indexOf(dock);
-  const post = dockPost(index);
-  if (!post) return null;
-  const to = { x: post.x, y: post.y + post.height, z: post.z };
+  const end = berthEnd(ship.moored);
+  if (!end) return null;
+  const { to } = end;
   let best = null;
   for (const local of tiePoints(ship.parts)) {
     const from = toWorld(ship, local.x, local.y, local.z);
@@ -164,5 +163,20 @@ export function mooringLine(state) {
     if (!best || length < best.length) best = { from, length };
   }
   if (!best || !Number.isFinite(best.length)) return null;
-  return { dock: index, from: best.from, to, length: best.length };
+  return { dock: end.dock, from: best.from, to, length: best.length };
+}
+
+function berthEnd(moored) {
+  if (moored.kind === "shore") {
+    const a = moored.anchor;
+    if (!a || typeof a !== "object" || !finite(a.x, a.y, a.z)) return null;
+    return { dock: null, to: { x: a.x, y: a.y, z: a.z } };
+  }
+  if (!finite(moored.x, moored.z)) return null;
+  const dock = nearestDock(moored.x, moored.z);
+  if (!dock) return null;
+  const index = docks.indexOf(dock);
+  const post = dockPost(index);
+  if (!post) return null;
+  return { dock: index, to: { x: post.x, y: post.y + post.height, z: post.z } };
 }

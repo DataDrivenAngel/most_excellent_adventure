@@ -18,6 +18,8 @@ export function mooringPrompt({ piloting, ship }, check, touch) {
     return touch ? "Let go, then throttle up to cast off" : "G · Cast off";
   if (check.reason === "moored")
     return touch ? "Throttle up to cast off" : "G · Cast off (or throttle up)";
+  if (check.ok && check.kind === "shore")
+    return touch ? "Moor at the shore" : "G · Moor at the shore";
   if (check.ok) return touch ? "Moor" : "G · Moor";
   if (!why[check.reason] || !(check.distance <= NEAR_RADII * check.radius)) return null;
   return why[check.reason](check, touch);
