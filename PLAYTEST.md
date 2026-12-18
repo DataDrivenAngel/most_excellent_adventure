@@ -256,8 +256,9 @@ engines idle.
   and cannot take it, and thrust, steering, lift, trim and reef do nothing. The
   ship falls out of the sky and you ride it down on the deck; jump or grapple
   off if you want to. A few seconds later the ship is back in the berth of the
-  last dock you moored at, moored, with every part at 100%. The guide reads
-  "Recovered at the dock · ship repaired" for 3 s. You are not at the helm, and
+  last dock you moored at (a shore berth does not count), moored, with every
+  part at 100%. The guide reads "Recovered at the dock · ship repaired" for
+  3 s. You are not at the helm, and
   keys held through the fall do not cast off. Take the helm (**E**) and throttle
   up, or press **G**, to fly off and do it again: it works every time. The
   return to the dock is a stopgap.

@@ -229,20 +229,22 @@ William can build on.
   `ship.foundered` is `null` or `{ since, dock }`: `since` is the `state.time`
   of the founder and `dock` the index in `terrain.js` `docks` the ship will be
   recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
-  at (0 at the start). `ship.recoveredAt` is `null` or the `state.time` of the
-  last recovery. `step` founders the ship when its root part is at 0 health and
-  recovers it after `FOUNDER_DELAY` or at the altitude floor, moored through
-  `moor` (so `castOffArmed` is `false` and the berth episode is open). Of the
-  out-of-band calls only `moor` writes one of these fields, `lastDock`; no
-  command sets them. `lastDock` and `foundered.dock` name a dock only when the
-  value is an integer that is an own index of `docks` (`Number.isInteger` and
-  `Object.hasOwn`); anything else, the string `"1"` included, means dock 0, and
-  a `foundered` record without a finite `since` recovers on the next tick.
-  `step` checks the record after it adds `DT` to `state.time`, so a `since`
-  later than `state.time + DT` also recovers on the next tick. A `since` at
-  most one tick ahead (up to and including `state.time + DT`) is waited out
-  like a real founder: `FOUNDER_DELAY` from `since`, or the altitude floor. A
-  JSON round trip mid-founder continues identically (`test/founder.test.js`).
+  at (0 at the start); a shore moor leaves it. A recovery writes a dock berth,
+  `kind` `"dock"` with its post's `anchor`. `ship.recoveredAt` is `null` or
+  the `state.time` of the last recovery. `step` founders the ship when its
+  root part is at 0 health and recovers it after `FOUNDER_DELAY` or at the
+  altitude floor, moored through `moor` (so `castOffArmed` is `false` and the
+  berth episode is open). Of the out-of-band calls only `moor` writes one of
+  these fields, `lastDock`; no command sets them. `lastDock` and
+  `foundered.dock` name a dock only when the value is an integer that is an own
+  index of `docks` (`Number.isInteger` and `Object.hasOwn`); anything else, the
+  string `"1"` included, means dock 0, and a `foundered` record without a finite
+  `since` recovers on the next tick. `step` checks the record after it adds `DT`
+  to `state.time`, so a `since` later than `state.time + DT` also recovers on
+  the next tick. A `since` at most one tick ahead (up to and including
+  `state.time + DT`) is waited out like a real founder: `FOUNDER_DELAY` from
+  `since`, or the altitude floor. A JSON round trip mid-founder continues
+  identically (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
