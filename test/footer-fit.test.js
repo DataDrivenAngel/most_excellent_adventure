@@ -905,7 +905,7 @@ const MUTANTS = [
   ],
   [
     "a later padding-inline",
-    () => replace(css, AT_820, AT_960.replace(" }", " padding-inline: 6px; }")),
+    () => replace(css, AT_820, AT_820.replace(" }", " padding-inline: 6px; }")),
     "padding-left 6px",
   ],
   [
