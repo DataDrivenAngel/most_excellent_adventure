@@ -52,6 +52,37 @@ test("trim and reef do not change how a foundered ship moves", () => {
   assert.ok(ships[0].ship.pos.z > 0.1, "the crosswind still pushes the wreck downwind");
 });
 
+// The test above compares foundered ships with each other, which holds for any
+// neutral sail. This one pins the neutral sail itself at trim 0: in a wind dead
+// along the heading a sail at trim 0 makes no lift, so the wreck moves exactly
+// as one in still air, whatever trim and reef are stored. At any other trim the
+// sail would make lift and push it sideways.
+test("a foundered ship's sail sits at trim 0 whatever is stored", () => {
+  const wreck = (wind, settings) => {
+    const s = ship(settings, true);
+    s.ship.wind.set(...wind);
+    s.ship.yaw = 0;
+    s.ship.vel.x = 0;
+    s.ship.vel.z = 0;
+    return s;
+  };
+  const calm = wreck([0, 0, 0], {});
+  const ships = [
+    wreck([8, 0, 0], { sailTrim: 1, reef: 1 }),
+    wreck([8, 0, 0], { sailTrim: 0, reef: 1 }),
+    wreck([8, 0, 0], { sailTrim: -1, reef: 0.2 }),
+  ];
+  for (let t = 1; t <= TICKS; t++) {
+    step(calm);
+    for (const s of ships) step(s);
+    assert.ok(calm.ship.foundered, `tick ${t}: still foundered`);
+    const want = motion(calm);
+    for (const [i, s] of ships.entries())
+      for (const [k, v] of motion(s).entries())
+        assert.ok(Object.is(v, want[k]), `tick ${t}, ship ${i}: ${k} ${v} vs ${want[k]}`);
+  }
+});
+
 test("the same settings do change how a ship that never founders moves", () => {
   const ships = SETTINGS.map((settings) => ship(settings, false));
   for (let t = 1; t <= TICKS; t++) for (const s of ships) step(s);

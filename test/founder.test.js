@@ -794,6 +794,17 @@ for (const field of ["lastDock", "foundered.dock"]) {
   });
 }
 
+// The founder record a snapshot carries names a real dock: a bad lastDock is
+// stored as dock 0, a valid one as itself.
+test("founder stores the dock index the recovery will use", () => {
+  for (const [value, want] of [...BAD_DOCKS.map((bad) => [bad, 0]), [0, 0], [1, 1]]) {
+    const s = underway();
+    s.ship.lastDock = value;
+    sink(s);
+    assert.equal(s.ship.foundered.dock, want, `lastDock ${typeof value} ${String(value)}`);
+  }
+});
+
 // A corrupt founder record has no time to wait from, so it is due at once: the
 // next tick recovers the ship at dock 0, even where it would never reach the
 // altitude floor (resting on the practice island's top).
