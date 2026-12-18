@@ -12,26 +12,16 @@ import {
   toggleHelm,
 } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
+import { assertPlainState } from "./.helpers/plain-data.js";
 
 // Cross-feature check: a dock strike breaks the part the player is roped to
 // while an altitude hold is set and debris from an earlier break is still in
-// flight. Everything must stay finite and JSON-clean, and a second run must be
-// identical. Fixed inputs only.
+// flight. After every tick the state must be plain data that a JSON copy
+// restores (see .helpers/plain-data.js), and a second run must be identical.
+// Fixed inputs only.
 
 const HELM = cell(-2, 0);
 const ENGINE = cell(-2, 2);
-
-function nonFinite(value, path = "state", seen = new Set()) {
-  if (typeof value === "number") return Number.isFinite(value) ? null : `${path}=${value}`;
-  if (value === undefined) return `${path} is undefined`;
-  if (!value || typeof value !== "object" || seen.has(value)) return null;
-  seen.add(value);
-  for (const [k, v] of Object.entries(value)) {
-    const bad = nonFinite(v, `${path}.${k}`, seen);
-    if (bad) return bad;
-  }
-  return null;
-}
 
 function run() {
   const s = createState();
@@ -62,11 +52,8 @@ function run() {
   const trace = [];
   for (let i = 0; i < 600; i++) {
     step(s, {});
-    const bad = nonFinite(s);
-    assert.equal(bad, null, `tick ${i}: ${bad}`);
-    const json = JSON.stringify(s);
-    assert.deepEqual(JSON.parse(json), JSON.parse(JSON.stringify(JSON.parse(json))));
-    if (i % 60 === 0) trace.push(json);
+    assertPlainState(s, `tick ${i}`);
+    if (i % 60 === 0) trace.push(JSON.stringify(s));
   }
   return { after, trace, end: JSON.stringify(s) };
 }
@@ -119,12 +106,9 @@ function fromBerth() {
   });
   for (let i = 0; i < 600; i++) {
     step(s, { thrust: 1, lift: 1 });
-    const bad = nonFinite(s);
-    assert.equal(bad, null, `tick ${i}: ${bad}`);
+    assertPlainState(s, `tick ${i}`);
   }
-  const end = JSON.stringify(s);
-  assert.equal(JSON.stringify(JSON.parse(end)), end, "JSON-clean");
-  return { after, end };
+  return { after, end: JSON.stringify(s) };
 }
 
 test("a throttle cast-off, then a dock strike breaking the roped helm, stays clean and repeats", () => {

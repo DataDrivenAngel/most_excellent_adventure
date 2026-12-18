@@ -14,6 +14,7 @@ import {
   unmoor,
 } from "../../src/sim.js";
 import { Vector3 } from "../../vendor/three.core.min.js";
+import { assertPlainState, notPlain } from "./plain-data.js";
 
 // Shared by the seeded-play-*.test.js files. It sits in a dot folder because
 // `node --test` with no arguments loads every .js file under test/ except
@@ -32,19 +33,6 @@ function prng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// First non-finite or undefined value reachable from `value`, as a path, or null.
-function nonFinite(value, path = "state", seen = new Set()) {
-  if (typeof value === "number") return Number.isFinite(value) ? null : `${path}=${value}`;
-  if (value === undefined) return `${path} is undefined`;
-  if (!value || typeof value !== "object" || seen.has(value)) return null;
-  seen.add(value);
-  for (const [k, v] of Object.entries(value)) {
-    const bad = nonFinite(v, `${path}.${k}`, seen);
-    if (bad) return bad;
-  }
-  return null;
 }
 
 function badHealth(parts) {
@@ -92,11 +80,11 @@ export function play(seed, hull, ticks = TICKS) {
       };
     act(s, rand, hull);
     step(s, { ...command, jump: rand() < 0.03 });
-    const bad = nonFinite(s) ?? badHealth(s.ship.parts);
+    const bad = notPlain(s) ?? badHealth(s.ship.parts);
     if (bad) return { error: `tick ${tick}: ${bad}` };
     if (s.ship.debris.length > DEBRIS_CAP) return { error: `tick ${tick}: debris over the cap` };
+    if (tick % 500 === 0) assertPlainState(s, `tick ${tick}`);
   }
-  const json = JSON.stringify(s);
-  if (JSON.stringify(JSON.parse(json)) !== json) return { error: "state is not JSON-clean" };
-  return { final: json };
+  assertPlainState(s, "end");
+  return { final: JSON.stringify(s) };
 }
