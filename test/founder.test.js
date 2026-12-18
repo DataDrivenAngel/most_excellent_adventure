@@ -573,6 +573,63 @@ for (const how of ["falling", "rope"]) {
   });
 }
 
+// A rope fixed to an island names no ship part, so the recovery leaves it and
+// the player hanging on it alone, as it leaves a player ashore. The anchor is
+// under island 3, 20 m from the home berth.
+test("a player on a rope to an island keeps it through the recovery", () => {
+  const ISLAND = { x: 30, y: -6, z: 26 };
+  const s = underway();
+  sink(s);
+  const ticks = untilRecovered(revive(s));
+  const { player, ship } = s;
+  player.pos.set(ISLAND.x, ISLAND.y - 3, ISLAND.z);
+  player.vel.set(0, 0, 0);
+  player.grounded = false;
+  player.onIsland = false;
+  s.piloting = false;
+  attach(s, { fixed: ISLAND });
+  assert.deepEqual(player.rope?.index, { fixed: ISLAND }, "roped to the island");
+  for (let i = 0; i < ticks - 1; i++) step(s);
+  assert.ok(ship.foundered, "the last foundered tick");
+  const rope = structuredClone(player.rope);
+  const pose = player.pos.clone();
+  step(s);
+  assert.equal(ship.foundered, null, "recovered");
+  assert.deepEqual(player.rope, rope, "the rope is kept");
+  assert.ok(player.pos.distanceTo(pose) < 0.01, `moved ${player.pos.distanceTo(pose)} m`);
+  for (let i = 0; i < 120; i++) step(s);
+  assert.ok(player.rope, "still on the rope two seconds later");
+  const reach = player.pos.distanceTo(new Vector3(ISLAND.x, ISLAND.y, ISLAND.z));
+  assert.ok(reach < player.rope.length + 1, `${reach} m from the anchor`);
+  assert.ok(!player.grounded, "not put on the deck");
+});
+
+// A rope that a restored state carries in a broken shape names no fixed anchor,
+// so the recovery ends it like a rope to the ship, without throwing.
+test("a corrupt rope ends at the recovery without throwing", () => {
+  const BAD_ROPES = [
+    true,
+    "x",
+    {},
+    { index: null },
+    { index: "x", length: 3 },
+    { index: { fixed: null }, length: 3 },
+    { index: { fixed: { x: Number.NaN, y: 0, z: 0 } }, length: 3, pull: 0 },
+  ];
+  for (const bad of BAD_ROPES) {
+    const label = JSON.stringify(bad);
+    const s = underway();
+    sink(s);
+    const ticks = untilRecovered(revive(s));
+    for (let i = 0; i < ticks - 1; i++) step(s);
+    s.player.rope = bad;
+    assert.doesNotThrow(() => step(s), `${label}: step threw`);
+    assert.equal(s.ship.foundered, null, `${label}: recovered`);
+    assert.equal(s.player.rope, null, `${label}: the rope ends`);
+    assertFinite(s, label);
+  }
+});
+
 test("a player on a ladder is recovered aboard with the climb ended", () => {
   const s = createState();
   install(s, lookout(), true);
