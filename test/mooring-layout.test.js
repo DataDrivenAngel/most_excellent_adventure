@@ -4,6 +4,7 @@ import { example } from "../src/hull.js";
 import { anchor, createState, install, moor } from "../src/sim.js";
 import { docks, groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
+import { Object3D } from "../vendor/three.module.min.js";
 
 const layout = await import("../src/mooring-layout.js").catch(() => ({}));
 
@@ -27,22 +28,28 @@ function mooredAt(dockIndex, parts) {
   return s;
 }
 
-// The world point of each candidate on the hull, through the sim's own pose.
-function candidates(ship) {
-  const placed = Object.entries(ship.parts).filter(([, p]) => Number.isFinite(p.x));
-  if (placed.length > 0)
-    return placed.map(([part]) => anchor(ship, { local: new Vector3(), part }));
-  return layout.STARTER_CLEATS.map((c) => anchor(ship, { local: new Vector3(c.x, c.y, c.z) }));
+// Each candidate tie point on the hull, ship-local.
+function localCandidates(ship) {
+  const placed = Object.values(ship.parts).filter((p) => Number.isFinite(p.x));
+  if (placed.length > 0) return placed.map((p) => ({ x: p.x, y: p.y ?? 0, z: p.z }));
+  return layout.STARTER_CLEATS;
 }
 
-function nearestCandidate(ship, to) {
+function nearest(points, to) {
   let best = null;
-  for (const point of candidates(ship)) {
+  for (const point of points) {
     const d = Math.hypot(point.x - to.x, point.y - to.y, point.z - to.z);
     if (!best || d < best.d) best = { point, d };
   }
   return best.point;
 }
+
+// The candidate nearest `to`, posed through the sim's own deckWorld (anchor).
+const nearestCandidate = (ship, to) =>
+  nearest(
+    localCandidates(ship).map((c) => anchor(ship, { local: new Vector3(c.x, c.y, c.z) })),
+    to,
+  );
 
 const near = (a, b, label) => {
   for (const k of ["x", "y", "z"]) assert.ok(Math.abs(a[k] - b[k]) < 1e-9, `${label} ${k}`);
@@ -122,6 +129,36 @@ test("turning half a circle at the berth moves the line to the nearest part", ()
       starts.push(line.from);
     }
     assert.notDeepEqual(starts[0], starts[8], "the far side of the hull should take the line");
+  }
+});
+
+// The renderer poses the ship as rotation.set(bank, yaw, 0, "YXZ"): roll about
+// the bow axis first, then yaw. A ship-local point through that pose.
+function rendered(ship, local) {
+  const body = new Object3D();
+  body.position.set(ship.pos.x, ship.pos.y, ship.pos.z);
+  body.rotation.set(ship.bank, ship.yaw, 0, "YXZ");
+  body.updateMatrixWorld(true);
+  return body.localToWorld(new Vector3(local.x, local.y, local.z));
+}
+
+test("banked or level, the line starts where the sim and the renderer put the hull point", () => {
+  for (const parts of [undefined, example(true)]) {
+    for (const bank of [0, 0.35, -0.35]) {
+      const s = mooredAt(0, parts);
+      s.ship.bank = bank;
+      for (let k = 0; k < 16; k++) {
+        s.ship.yaw = (k * Math.PI) / 8;
+        const line = layout.mooringLine(s);
+        const label = `bank ${bank} yaw step ${k}`;
+        near(line.from, nearestCandidate(s.ship, line.to), `${label} sim`);
+        const drawn = nearest(
+          localCandidates(s.ship).map((c) => rendered(s.ship, c)),
+          line.to,
+        );
+        near(line.from, drawn, `${label} renderer`);
+      }
+    }
   }
 });
 
