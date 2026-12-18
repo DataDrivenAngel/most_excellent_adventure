@@ -67,9 +67,9 @@ export const islands = [
 // radius a ship may moor within. The practice island (1, 0, 12) gets a dock to
 // its east (-z, which the HUD compass reads as east), clear of the cliff faces so
 // a moored hull sits in open air.
-// A dock has no pier or platform mesh. mooring-view.js draws a berth circle at
-// the dock point (hidden while moored) and a mooring post with a lantern just
-// inside the island's rim nearest it. Nothing stands on the dock point, and
+// shortcut: a point + radius, not a platform mesh. A dock has no pier.
+// mooring-view.js draws a berth circle at the dock point (hidden while moored)
+// and a mooring post with a lantern just inside the island's rim nearest it. Nothing stands on the dock point, and
 // contact.js treats it as a contact sensor that never pushes the hull out.
 // `island` is the index of the island the dock belongs to; dockLanding finds
 // solid ground on it.
