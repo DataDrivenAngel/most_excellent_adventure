@@ -128,14 +128,14 @@ test("pinned shapes: a change to the shape must be deliberate", () => {
       .update(JSON.stringify(islandShape(d)))
       .digest("hex");
   const [first] = cellIslands(20261217, 1, 0);
-  assert.equal(digest(first), "a960bcd5dfa359acd53defd02a18c7034b64c885e24950e0cd79aa5ebe0c934e");
+  assert.equal(digest(first), "73f2da7007d248af355572801b86d369f577383f24964ea8728b83fffb838fc6");
   assert.equal(
     digest(EXTREMES[2]),
-    "fb3efd7f83002cd8adf4dad75939d5ba1376e86133b6e252ea3c7633de74c146",
+    "17aa3105bd40b8f43b408ee32f72b0060bf4fbaef437d7901853c5a2822104c5",
   );
   const shape = islandShape(first);
-  assert.deepEqual(shape.rings[0][0], [177.4930632555817, -2.4738064196437253, 76.09122458527806]);
-  assert.deepEqual(shape.base[5], [179.55017207322408, -4.755155841696868, 80.32406121418407]);
+  assert.deepEqual(shape.rings[0][0], [126.79066286212935, 7.0935799595068625, 72.03766116461595]);
+  assert.deepEqual(shape.base[5], [129.65775672806075, 2.0692564777522735, 79.50555511623408]);
 });
 
 test("two fresh processes build the same bytes", () => {

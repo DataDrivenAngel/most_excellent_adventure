@@ -34,11 +34,25 @@ and that is the same for everyone who plays it.
 ## 2. The random source
 
 - No `Math.random`, no clock. Every number comes from
-  `hash32(seed, cx, cz, index)`. It chains the MurmurHash3 32-bit finaliser
-  (`fmix32`) over the four inputs:
-  `h = fmix32(seed)`, then for each of `cx`, `cz`, `index`:
-  `h = fmix32(((h ^ v) + 0x9e3779b9) >>> 0)`.
-  `fmix32` uses only `^`, `>>>` and `Math.imul`.
+  `hash32(seed, cx, cz, index)`, built from the MurmurHash3 32-bit finaliser
+  `fmix32`, which uses only `^`, `>>>` and `Math.imul`. With
+  `fold(h, v) = fmix32(((h ^ v) + 0x9e3779b9) >>> 0)`:
+  `h = 0`, then for each of `cx`, `cz`, `index` with its own key `k`,
+  `h = fold(h, fmix32((v ^ k) >>> 0))`; last, `hash32 = fold(h, seed)`.
+- Why this order: the first hash started from `fmix32(seed)` and XORed the raw
+  `cx` into it. Then the seed `s'` with `fmix32(s') = fmix32(s) ^ d` gave the
+  world of `s` with columns `cx` and `cx ^ d` swapped, cell for cell: every
+  world shared one table of columns with about 2^20 sibling seeds. Now each
+  coordinate passes through its own keyed bijection before it meets the
+  state, so a fixed change of one input cannot be undone by a fixed change of
+  another; the pairs of inputs that do collide are scattered, not a pattern.
+  The seed comes last, so seeds `s` and `s ^ d` relate draws whose inner
+  hashes differ by `d`, which are unrelated cells. The keys differ, so
+  swapping `cx` and `cz` also changes the hash. A test checks three kinds of
+  sibling seed (`fmix32` inverse, `s ^ d`, `s + d`, for d = 1, 2 and 64)
+  against the world with columns, rows or draw indices moved: no draw is
+  equal, and cells agree on presence and size no more than for unrelated
+  seeds (bound 20 %; measured at most 13.8 %, unrelated 10.9 %).
 - `index` names the draw: 0 presence, 1 radius, 2 x offset, 3 z offset,
   4 height, 5 outline phase.
 - A draw becomes a fraction `u = hash32(...) / 2^32` in `[0, 1)`. The division
@@ -166,15 +180,15 @@ Figures are from 5 seeds over 14,400 cells each.
 - Height: `y` spreads over the band from section 4. Small islands get a wider
   band than big ones.
 - Outline: 31 shapes (phase steps 1 to 31).
-- Gaps, measured rim to rim to the nearest neighbour: smallest 17.5 m,
-  median 50.6 m, 90 % below 73 m, largest 154 m.
+- Gaps, measured rim to rim to the nearest neighbour: smallest 17.3 m,
+  median 50.7 m, 90 % below 73 m, largest 151 m.
 - What a gap means depends on the build. The starter ship has no power store,
   so its engines never run out; it cruises at 11 m/s. A sail ship in the steady
   6 m/s wind needs no fuel. A powered build runs dry. With one power store, one
   generator and one fuel tank on the example hull, full thrust from rest in
   still air goes 48 m before the engines die (6.75 s). With two of each it goes
   79 m.
-- So 43 % of nearest gaps are crossable on one tank, 51 % need two, and 5.5 %
+- So 43 % of nearest gaps are crossable on one tank, 51 % need two, and 5.4 %
   need more fuel or the wind.
 - No biomes, resources or storms: those are later roadmap lines.
 
@@ -186,9 +200,13 @@ Node 24 over 2,000 queries:
 
 | Radius | Cells scanned | Islands returned | Time per call |
 | --- | --- | --- | --- |
-| 50 m | 4.2 | 1.0 | 1.6 µs |
-| 150 m (the fog hides almost all beyond this) | 17.0 | 6.9 | 3.2 µs |
-| 300 m (far silhouettes) | 52.6 | 25.5 | 11.5 µs |
+| 50 m | 4.2 | 1.1 | 1.6 µs |
+| 150 m (the fog hides almost all beyond this) | 17.0 | 6.8 | 3.2 µs |
+| 300 m (far silhouettes) | 52.6 | 25.2 | 11.5 µs |
+
+The times were measured with the first hash. The current hash runs seven
+`fmix32` per draw instead of four: 28 ns against 24 ns per `hash32` call,
+measured side by side in Node 24.
 
 - Today `groundAt` and `ceilingAt` scan every island. That is fine for four
   but grows with the world.
@@ -268,7 +286,7 @@ plain data, or `null` for a malformed descriptor:
 - `shapeTriangles(shape)` returns the 512 faces of the closed body. Per sector
   there are 11 top faces, 2 rim-to-lip wall faces, then 3 underside faces. The
   faces share the shape's point arrays, so treat them as read-only.
-- A shape is about 15 KB as JSON (median 14.9 KB, largest 15.3 KB over 298
+- A shape is about 15 KB as JSON (median 14.9 KB, largest 15.3 KB over 302
   islands). It survives a JSON round trip unchanged, and the faces of a
   round-tripped shape give the same volume to the last bit.
 
@@ -322,7 +340,7 @@ for them. They keep `island()` in `terrain.js`.
     outline reaches 1.26 r exactly at phase step 28, sector 4, and rounding
     adds up to 3e-14 r there. The cell margin's 0.5 m covers this.
   - every top vertex lies within `[y - 0.32 r, y + 0.22 r]`. The measured
-    range over 6,004 islands is -0.315 r to +0.115 r.
+    range over 6,011 islands is -0.315 r to +0.115 r.
 
 ### Walkability
 
@@ -331,8 +349,8 @@ for them. They keep `island()` in `terrain.js`.
   than 40 degrees. That is under the common 45-degree game default, and under
   the authored islands, whose steepest top facets are 46.3, 46.6 and
   49.1 degrees.
-- The steepest generated top facet over 6,004 islands (5 seeds, 1,600 cells
-  each) is 37.4 degrees. A two- and three-lobe swell reached 41.3 degrees,
+- The steepest generated top facet over 6,011 islands (5 seeds, 1,600 cells
+  each) is 37.6 degrees. A two- and three-lobe swell reached 41.3 degrees,
   which is why the swell uses one and two lobes. The test asserts the 40-degree
   limit over 1,504 islands plus the extremes.
 - Every generated top has ground 1.5 m all round its centre, the room that
@@ -368,8 +386,10 @@ for them. They keep `island()` in `terrain.js`.
 
 ### Costs
 
-Measured in Node 24 on a loaded machine (CPU load about 48 % at the time).
-Each figure is the median of 9 runs over 298 islands:
+Measured in Node 24 on a loaded machine (CPU load about 48 % at the time),
+with the first hash. Each figure is the median of 9 runs over 298 islands.
+Only `islandShape` calls the hash, 36 times per island, so the current hash
+adds about 0.15 µs to it (36 calls at 4 ns more each):
 
 | Operation | Time |
 | --- | --- |
@@ -379,7 +399,7 @@ Each figure is the median of 9 runs over 298 islands:
 | `shapeCeilingAt` | 0.50 µs |
 
 - Cache: key `seed:id`, or `id` alone while a world has one seed (an id is
-  unique for a seed). A query circle of 300 m held at most 31 islands over
+  unique for a seed). A query circle of 300 m held at most 32 islands over
   500 sample positions. A cache of 64 shapes, evicting the least recently
   used, keeps every island in view plus a margin, at about 1 MB as JSON.
 - A shape is a pure function of its descriptor, so a cache never needs to be

@@ -60,6 +60,11 @@ const DRAW_HEIGHT = 4;
 const DRAW_PHASE = 5;
 // Golden-ratio constant that separates the chained hash inputs.
 const GOLDEN = 0x9e3779b9;
+// Arbitrary distinct keys, one per coordinate, so cx and cz pass through
+// different bijections and swapping them gives a different hash.
+const KEY_CX = 0x68e31da4;
+const KEY_CZ = 0xb5297a4d;
+const KEY_INDEX = 0x1b56c4e9;
 
 // MurmurHash3 32-bit finaliser.
 function fmix32(h) {
@@ -72,10 +77,14 @@ function fmix32(h) {
 }
 
 const fold = (h, value) => fmix32(((h ^ value) + GOLDEN) >>> 0);
+const mixIn = (h, value, key) => fold(h, fmix32((value ^ key) >>> 0));
 
-// Unsigned 32-bit hash of (seed, cx, cz, index). Integer ops only.
+// Unsigned 32-bit hash of (seed, cx, cz, index). Integer ops only. Each
+// coordinate is mixed on its own before it meets the state, and the seed is
+// folded in last, so no change of seed can undo a fixed change of one
+// coordinate: a sibling seed is not a rearranged world (see the design note).
 export function hash32(seed, cx, cz, index) {
-  return fold(fold(fold(fmix32(seed), cx), cz), index);
+  return fold(mixIn(mixIn(mixIn(0, cx, KEY_CX), cz, KEY_CZ), index, KEY_INDEX), seed);
 }
 
 const isSeed = (seed) => Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
