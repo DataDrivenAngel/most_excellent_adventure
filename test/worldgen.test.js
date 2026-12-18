@@ -403,6 +403,7 @@ test("the jitter is evenly spread, without stripes, over 10,000 cells", () => {
   const rows = new Map();
   const xs = [];
   const zs = [];
+  const rs = [];
   for (const {
     cx,
     cz,
@@ -413,6 +414,7 @@ test("the jitter is evenly spread, without stripes, over 10,000 cells", () => {
     const oz = offset(island.z, cz, island.r);
     xs.push(ox);
     zs.push(oz);
+    rs.push(island.r);
     rows.set(`${cx},${cz}`, ox);
   }
   assert.ok(xs.length > 7000);
@@ -433,7 +435,32 @@ test("the jitter is evenly spread, without stripes, over 10,000 cells", () => {
     n++;
   }
   assert.ok(Math.abs(sum / n) < 0.05, `correlation ${sum / n}`);
+  // The x, z and size draws are independent. With about 7,500 islands an
+  // unrelated pair correlates within about 0.012 (one standard deviation);
+  // the bound is 0.04. Reusing one draw for x and z on the big islands alone
+  // (r > 18, about 13 % of them) gives about 0.13.
+  for (const [a, b, name] of [
+    [xs, zs, "x and z"],
+    [rs, xs, "r and x"],
+    [rs, zs, "r and z"],
+  ])
+    assert.ok(Math.abs(correlation(a, b)) < 0.04, `${name}: ${correlation(a, b)}`);
 });
+
+function correlation(a, b) {
+  const mean = (values) => values.reduce((s, v) => s + v, 0) / values.length;
+  const ma = mean(a);
+  const mb = mean(b);
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let k = 0; k < a.length; k++) {
+    ab += (a[k] - ma) * (b[k] - mb);
+    aa += (a[k] - ma) * (a[k] - ma);
+    bb += (b[k] - mb) * (b[k] - mb);
+  }
+  return ab / Math.sqrt(aa * bb);
+}
 
 test("cellOf maps positions to integer cells and survives JSON", () => {
   assert.deepEqual(cellOf(0, 0), { cx: 0, cz: 0 });
