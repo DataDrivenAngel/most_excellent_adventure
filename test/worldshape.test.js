@@ -10,6 +10,7 @@ import {
   DECK_LOW,
   FOOTPRINT,
   islandsNear,
+  MAX_CELL,
   MAX_RADIUS,
   MIN_RADIUS,
   PHASE_STEP,
@@ -37,9 +38,10 @@ const SEEDS = [1, 7, 20261217, 4000000000, 0xffffffff];
 // snaps a walker to any slope; 40 degrees stays under the authored islands'
 // steepest facet (49 degrees) and the common 45-degree game default.
 const MAX_TOP_SLOPE = 40;
-// Relative rounding allowed on the 1.26 outline bound (the generator's cell
-// margin keeps 0.5 m of slack for it).
-const ROUNDING = 1e-12;
+// Rounding (m) allowed on the 1.26 outline bound. It grows with the distance
+// from the origin: at the world edge a coordinate's last bit is 1.5e-8 m. The
+// generator's cell margin keeps 0.5 m of slack for it.
+const ROUNDING = 1e-6;
 const roundTrip = (value) => JSON.parse(JSON.stringify(value));
 const extreme = (r, y, steps) => ({
   id: `test:${r}:${steps}`,
@@ -74,6 +76,16 @@ function generated(perSeed) {
   return found;
 }
 const MANY = [...EXTREMES, ...generated(300)];
+// Islands in the four corner blocks of the world, where coordinates are about
+// 1e8 m and rounding is largest.
+const FAR = SEEDS.flatMap((seed) => {
+  const found = [];
+  for (const z0 of [-MAX_CELL, MAX_CELL - 4])
+    for (const x0 of [-MAX_CELL, MAX_CELL - 4])
+      for (let cz = z0; cz < z0 + 4; cz++)
+        for (let cx = x0; cx < x0 + 4; cx++) found.push(...cellIslands(seed, cx, cz));
+  return found;
+});
 
 function normal([a, b, c]) {
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -189,16 +201,14 @@ test("the cliffs keep island()'s proportions", () => {
 });
 
 test("every vertex stays inside the generator's footprint and height bands", () => {
-  for (const d of MANY) {
+  assert.ok(FAR.length > 200 && FAR.every((d) => Math.abs(d.x) > 1e8 && Math.abs(d.z) > 1e8));
+  for (const d of [...MANY, ...FAR]) {
     const shape = islandShape(d);
     const points = [...shape.rings.flat(), ...shape.lip, ...shape.base, shape.tip];
     for (const [px, , pz] of points) {
       const dx = px - d.x;
       const dz = pz - d.z;
-      assert.ok(
-        Math.sqrt(dx * dx + dz * dz) <= FOOTPRINT * d.r * (1 + ROUNDING),
-        `${d.id} footprint`,
-      );
+      assert.ok(Math.sqrt(dx * dx + dz * dz) <= FOOTPRINT * d.r + ROUNDING, `${d.id} footprint`);
     }
     for (const [, py] of shape.rings.flat()) {
       assert.ok(py >= d.y - RISE_LOW * d.r && py <= d.y + RISE_HIGH * d.r, `${d.id} top ${py}`);

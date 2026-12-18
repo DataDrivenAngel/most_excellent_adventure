@@ -392,11 +392,17 @@ for them. They keep `island()` in `terrain.js`.
   0.84 of the rim offset, and the tip 1.24 r below the centre. The base depth
   is `0.55 +- 0.12` of r, drawn from the hash per sector, where `island()` uses
   `sin(26 i + phase)`.
-- Bounds, tested over 1,504 islands (5 seeds) and four extreme descriptors
-  (r 5 and 22 at both ends of the height band, phase steps 1, 28 and 31):
-  - every vertex lies within `1.26 r (1 + 1e-12)` of the centre in x-z. The
-    outline reaches 1.26 r exactly at phase step 28, sector 4, and rounding
-    adds up to 3e-14 r there. The cell margin's 0.5 m covers this.
+- Bounds, tested over 1,504 islands near the origin (5 seeds), 239 islands in
+  the four corner blocks of the world (4 by 4 cells each, coordinates about
+  1e8 m) and four extreme descriptors (r 5 and 22 at both ends of the height
+  band, phase steps 1, 28 and 31):
+  - every vertex lies within `1.26 r + 1e-6 m` of the centre in x-z. The
+    outline reaches 1.26 r exactly at phase step 28, sector 4. Rounding adds
+    to it, and grows with the distance from the origin. Measured over 6,003
+    islands near the origin, the excess is at most 1.6e-13 m. Over 1,454
+    islands in the corner blocks (8 by 8 cells), it is at most 1.0e-8 m, about
+    one unit in the last place of a 1e8 m coordinate. The cell margin's 0.5 m
+    covers this.
   - every top vertex lies within `[y - 0.32 r, y + 0.22 r]`. The measured
     range over 6,011 islands is -0.315 r to +0.115 r.
 
