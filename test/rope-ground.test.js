@@ -360,3 +360,25 @@ test("no rope runs through an island, even from a cleat tucked under its rim", (
   assert.ok(ropes > 2500, `${ropes} ropes`);
   assert.deepEqual(deep.slice(0, 5), [], `${deep.length} of ${ropes} ropes cut into an island`);
 });
+
+// No dock in the table hangs a rope low over the ground after the rim bend, so
+// lines across each island's top, dock (stake null) and shore (with a stake),
+// check the lift directly.
+test("a rope hung low across an island's top is lifted clear at every point, dock or shore", () => {
+  for (const [index, land] of islands.entries())
+    for (const stake of [null, { x: 0, y: 0, z: 0, height: 0.8 }]) {
+      const label = `island ${index} ${stake ? "shore" : "dock"}`;
+      const end = (dx) => {
+        const x = land.x + dx * land.r * 0.7;
+        return { x, y: groundAt(x, land.z) + 0.15, z: land.z };
+      };
+      const from = end(-1);
+      const to = end(1);
+      const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+      const line = { dock: stake ? null : 0, stake, from, to, length };
+      assert.equal(clears(plainRope(line, layout.ROPE_SEGMENTS)), false, `${label}: hangs clear`);
+      const points = layout.ropePoints(line);
+      assert.deepEqual(points[0], from, label);
+      assert.deepEqual(belowGround(points.slice(1, -1)), [], label);
+    }
+});
