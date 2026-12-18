@@ -818,3 +818,42 @@ test("a corrupt founder record is recovered on the next tick", () => {
     }
   }
 });
+
+// A founder record whose since is later than state.time cannot be waited out
+// (1e308 never would be), so it is due at once, like one without a finite since.
+test("a founder record from the future is recovered within a tick", () => {
+  const home = docks[0];
+  const FUTURE = {
+    "time + 1": (t) => t + 1,
+    "time + 1e6": (t) => t + 1e6,
+    1e308: () => 1e308,
+    Infinity: () => Number.POSITIVE_INFINITY,
+  };
+  for (const [name, since] of Object.entries(FUTURE)) {
+    for (const where of ["open air", "island top"]) {
+      const label = `since ${name} over ${where}`;
+      const s = underway();
+      s.ship.parts.hull.health = 0;
+      if (where === "island top") {
+        s.ship.pos.set(1, 2.5, 12);
+        s.ship.vel.set(0, 0, 0);
+        s.ship.altitude = 2.5;
+        s.ship.yaw = 0;
+      }
+      s.ship.foundered = { since: since(s.time), dock: 0 };
+      const copy = revive(s);
+      for (let i = 0; i < 2 && s.ship.foundered; i++) {
+        step(s);
+        step(copy);
+      }
+      assert.equal(s.ship.foundered, null, `${label}: not recovered`);
+      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assertFinite(s, label);
+      for (let i = 0; i < 60; i++) {
+        step(s, { thrust: 1 });
+        step(copy, { thrust: 1 });
+      }
+      assert.equal(JSON.stringify(copy), JSON.stringify(s), `${label}: JSON round trip`);
+    }
+  }
+});
