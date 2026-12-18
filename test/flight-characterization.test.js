@@ -26,6 +26,10 @@ function assertShip(state, expected) {
   for (const field of ["yaw", "turn", "bank", "rollRate", "drive", "altitude"])
     close(ship[field], expected[field], field);
   assert.equal(ship.impact, null);
+  // Only a recovery clears a founder, and it sets recoveredAt: so these runs
+  // never took the root to zero.
+  assert.equal(ship.foundered, null);
+  assert.equal(ship.recoveredAt, null);
 }
 
 // Each run casts off from the spawn berth at the home dock, as the game does.
