@@ -44,12 +44,24 @@ export function spawnDebris(ship, type, pos, vel) {
   const values = [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z];
   if (!values.every(Number.isFinite)) return null;
   const [x, y, z, vx, vy, vz] = values;
+  repairDebrisId(ship);
   const body = { id: ship.debrisNextId, type, x, y, z, vx, vy, vz, age: 0, resting: false };
   ship.debrisNextId += 1;
   ship.debris.push(body);
   // Ids only grow and removal keeps order, so the front is always the oldest.
   if (ship.debris.length > DEBRIS_CAP) ship.debris.splice(0, ship.debris.length - DEBRIS_CAP);
   return body;
+}
+
+// The one id counter rule, applied where an id is allocated and on refit: a
+// counter that is not a safe non-negative integer (missing from a restored
+// state, say) resumes one past the largest live id, or 0 with no bodies.
+export function repairDebrisId(ship) {
+  const next = ship.debrisNextId;
+  if (Number.isSafeInteger(next) && next >= 0) return;
+  let resume = 0;
+  for (const { id } of ship.debris) if (Number.isSafeInteger(id) && id >= resume) resume = id + 1;
+  ship.debrisNextId = resume;
 }
 
 // Advance every body one tick of dt seconds and drop expired ones, in order.
