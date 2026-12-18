@@ -194,8 +194,7 @@ $("resume").onclick = () => pause(false);
 
 // Power and fuel charge gauges, overlaid on the HUD. Native <meter> elements are
 // accessible and render a bar without extra CSS. Each row hides when its store is
-// absent; values are read defensively in render() so this works before and after
-// the energy sim slice lands.
+// absent (no power store or fuel tank fitted); values are read defensively in render().
 function makeGauge(label) {
   const row = document.createElement("div");
   row.style.cssText = "display:flex;align-items:center;gap:6px";

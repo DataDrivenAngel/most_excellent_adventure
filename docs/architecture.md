@@ -129,12 +129,12 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef` and the mooring state directly, and set the
-altitude hold through `setAltitudeTarget` (clamped to the flight band; a
-non-finite value switches the hold off), rather than passing them through the
-`step` input object. The simulation never imports `game.js` or the renderer.
-Input always flows in as plain data. State flows out as JavaScript objects
-whose positions and velocities are Three.js `Vector3`s.
+`ship.sailTrim`, `ship.reef` and the mooring state directly, repair a part
+through `repairPart`, and set the altitude hold through `setAltitudeTarget`
+(clamped to the flight band; a non-finite value switches the hold off), rather
+than passing them through the `step` input object. The simulation never imports
+`game.js` or the renderer. Input always flows in as plain data. State flows out
+as JavaScript objects whose positions and velocities are Three.js `Vector3`s.
 
 ## Cross-cutting boundaries
 
