@@ -142,8 +142,9 @@ model existed.
   trial clock is reset. `ship.recoveredAt` records the time. A player on the
   deck or a ladder is put at the helm station, or on the nearest deck square of
   a hull without a helm. A player ashore stays where they are. A player in the
-  air keeps falling, and the deep-fall rule sets them down. Any rope or climb
-  ends. The guide line shows "Hull lost · sinking" while foundered and
+  air keeps falling, and the deep-fall rule sets them down. A climb and a rope
+  to the ship end. A rope fixed to an island is kept, with the player on it.
+  The guide line shows "Hull lost · sinking" while foundered and
   "Recovered at the dock · ship repaired" for `RECOVERED_SHOW` (3 s) after
   (`founderLabel`). The constants are in `src/founder.js`, and
   `test/founder.test.js` checks the rule.

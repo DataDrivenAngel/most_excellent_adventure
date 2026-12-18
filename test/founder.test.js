@@ -595,7 +595,9 @@ test("a player on a rope to an island keeps it through the recovery", () => {
   const pose = player.pos.clone();
   step(s);
   assert.equal(ship.foundered, null, "recovered");
-  assert.deepEqual(player.rope, rope, "the rope is kept");
+  // The step itself still counts the rope's pull timer down.
+  assert.deepEqual(player.rope?.index, rope.index, "the rope is kept");
+  assert.equal(player.rope.length, rope.length, "at its length");
   assert.ok(player.pos.distanceTo(pose) < 0.01, `moved ${player.pos.distanceTo(pose)} m`);
   for (let i = 0; i < 120; i++) step(s);
   assert.ok(player.rope, "still on the rope two seconds later");
