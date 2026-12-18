@@ -72,22 +72,22 @@ William can build on.
   `climbLadder(state)` and `grabLedge(state)` take no caller arguments: each
   starts a climb only when the state has a ladder or a ledge in reach. Grapple
   release has no sim function: browser code sets `player.rope` to `null`
-  (`toggleRope` in `game.js`). Grapple attach, release and switch (an `attach`
-  while already tethered re-anchors the rope) are still client-called actions,
-  not command fields: the client decides which one a button press means
-  (`grappleAction` in `src/grapple-controls.js`) and the sim validates only the
-  target `attach` is given. The Toggle/Hold grapple setting is a client
-  preference in `localStorage` and never enters sim state. `install` does more
-  than swap the parts: it clears `impact`, the debris bodies, `altitudeManual`,
-  the rope and any climb, and refills `power` and `fuel` to the new design's
-  maxima, so a refit is also an energy reset. Known gaps a server must close:
-  `unmoor` on a ship that was never moored still starts a trial run
-  (`trialRunning` turns true); `repairPart` takes an inherited key as a part id,
-  so `"__proto__"` sets `health` on `Object.prototype`; `install` keeps the
-  caller's parts object by reference, so the caller's later edits reach live
-  state; and `install` accepts any part type, so an unknown type, or an
-  inherited name such as `"constructor"`, makes the next `step` throw. **Never
-  call any out-of-band function with client-supplied data** — the server
+  (`grapple` and the Space key in `game.js`). Grapple attach, release and switch
+  (an `attach` while already tethered re-anchors the rope) are still
+  client-called actions, not command fields: the client decides which one a
+  button press means (`grappleAction` in `src/grapple-controls.js`) and the sim
+  validates only the target `attach` is given. The Toggle/Hold grapple setting
+  is a client preference in `localStorage` and never enters sim state. `install`
+  does more than swap the parts: it clears `impact`, the debris bodies,
+  `altitudeManual`, the rope and any climb, and refills `power` and `fuel` to
+  the new design's maxima, so a refit is also an energy reset. Known gaps a
+  server must close: `unmoor` on a ship that was never moored still starts a
+  trial run (`trialRunning` turns true); `repairPart` takes an inherited key as
+  a part id, so `"__proto__"` sets `health` on `Object.prototype`; `install`
+  keeps the caller's parts object by reference, so the caller's later edits
+  reach live state; and `install` accepts any part type, so an unknown type, or
+  an inherited name such as `"constructor"`, makes the next `step` throw.
+  **Never call any out-of-band function with client-supplied data** — the server
   validates and resolves (anchors, reach, seat) before touching sim state. A
   netcode command layer must validate all of these, not only the movement/helm
   fields.
@@ -248,17 +248,20 @@ be read as having pre-committed their design.
   `game.js`, the sim calls `toggleHelm` (E, the touch Helm button and the
   Shipyard's **Take the helm** button), `moor` and `unmoor` (G and the touch
   **Moor** / **Cast off** button; `moor` also runs at spawn and on reset),
-  `setAltitudeTarget`, `repairPart` (H), `attach`, `climbLadder` and `grabLedge`
-  (C and the touch Climb button); the direct writes to `sailTrim` and `reef`
-  (the `[`/`]` and T keys), the rope release (`player.rope = null`), the ambient
-  wind (`ship.wind`, at spawn and on reset) and a reset that replaces the whole
-  state with `createState()`; in `refit.js`, `install` on Apply, which takes the
-  draft as it is, including the `health` of 100 that **Repair all** writes to
-  every draft part in browser code; and in the development playground
-  (`playground.js`), the player's start pose and `onIsland`, rope release,
-  `attach`, and a reset that replaces `player` and `ship` and sets `time` and
-  `piloting`. A cast-off by thrust or lift at the helm is decided inside `step`,
-  so it is not on this list.
+  `setAltitudeTarget`, `repairPart` (H), `attach` (right click, F, the touch
+  Grapple button and a touch or pen tap on a ring marker), `climbLadder` and
+  `grabLedge` (C and the touch Climb button); the direct writes to `sailTrim`
+  and `reef` (the `[`/`]` and T keys), the rope release (`player.rope = null`,
+  from right click, F, Space, the touch button, and in Hold mode the button's
+  release, a pause or the window losing focus), the ambient wind (`ship.wind`,
+  at spawn and on reset) and a reset that replaces the whole state with
+  `createState()`; in `refit.js`, `install` on Apply, which takes the draft as
+  it is, including the `health` of 100 that **Repair all** writes to every draft
+  part in browser code; and in the development playground (`playground.js`), the
+  player's start pose and `onIsland`, rope release, `attach`, and a reset that
+  replaces `player` and `ship` and sets `time` and `piloting`. A cast-off by
+  thrust or lift at the helm is decided inside `step`, so it is not on this
+  list.
 - **No prediction, reconciliation or interpolation.**
 
 ## Open architecture decisions reserved for William

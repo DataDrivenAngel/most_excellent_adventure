@@ -122,9 +122,9 @@ own.
 
 - **Fixed time step.** One tick is `DT = 1 / 60` seconds. The simulation never
   reads the wall clock; `state.time` is a running sum of `DT`.
-- **Inputs are plain data.** `step(state, input)` takes a plain object
-  (`x`, `z`, `jump`, `thrust`, `steer`, `lift`, `reel`). No browser event or DOM
-  reaches the simulation.
+- **Inputs are plain data.** `step(state, input)` takes a plain object (`x`,
+  `z`, `jump`, `sprint`, `thrust`, `steer`, `lift`, `reel`). No browser event or
+  DOM reaches the simulation.
 - **No randomness.** The world is built from fixed numbers. Island shapes are
   procedural but seeded by constants, so they are identical every run.
 - **No renderer.** The simulation imports only `vendor/three.core.min.js`, the

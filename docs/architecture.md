@@ -127,7 +127,7 @@ stats, and `sim.js` reads those stats to fly the ship. The renderer draws the
 same `parts` record as meshes.
 
 1. `game.js` reads keyboard, mouse or touch and builds a plain input object
-   (`x`, `z`, `jump`, `thrust`, `steer`, `lift`, `reel`).
+   (`x`, `z`, `jump`, `sprint`, `thrust`, `steer`, `lift`, `reel`).
 2. It calls `step(state, input)` on a fixed 60 Hz clock, decoupled from the render
    rate. One render frame may advance several ticks or none.
 3. `step` advances the ship and player, runs `collide` against the islands, and
