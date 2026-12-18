@@ -1,5 +1,6 @@
 // The one-line mooring prompt and the touch button label, from the mooring
-// check. Pure: no DOM, no three.js, so node tests cover every row.
+// check and the dock table. Pure: no DOM, so node tests cover every row.
+import { docks } from "./terrain.js";
 
 // How far from a dock (in dock radii) the prompt explains a refused moor.
 const NEAR_RADII = 3;
@@ -14,10 +15,16 @@ const why = {
 // True while the ship is still leaving the dock it cast off from: the dock
 // contact episode that mooring opened (see dockStrike in sim.js) stays open
 // until the ship has been clear of that berth and dock for 30 ticks. Hints for
-// that dock, and for the shore beside it, would only nag the pilot then.
+// that dock, and for the shore beside it, would only nag the pilot then. A ship
+// closing on the dock again gets them back; at rest it is not closing.
 function leaving(ship, check) {
   const episode = ship?.dockContact;
-  return episode?.berthed === true && (check.kind === "shore" || check.dock === episode.dock);
+  if (episode?.berthed !== true) return false;
+  if (check.kind !== "shore" && check.dock !== episode.dock) return false;
+  const dock = docks[episode.dock];
+  if (!dock || !ship.pos || !ship.vel) return true;
+  const closing = ship.vel.x * (dock.x - ship.pos.x) + ship.vel.z * (dock.z - ship.pos.z);
+  return !(closing > 0);
 }
 
 export function mooringPrompt({ piloting, ship }, check, touch) {

@@ -184,7 +184,8 @@ engines idle.
   off**) until you let go, then throttle casts off again. While you sail out
   of the berth you just left, the guide gives no reason a moor would fail
   until you are about half a second clear of that dock's berth circle;
-  **G · Moor** still shows if you slow down inside it.
+  **G · Moor** still shows if you slow down inside it. Turn back toward
+  that dock and the reasons show again (for example **Too fast to moor**).
 - **Find a dock:** look for a wooden post with a glowing lantern on the island
   next to each dock, and a thin gold berth circle in the air that marks where
   to stop. Look for: while moored, the berth circle is gone and a sagging rope
