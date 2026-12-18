@@ -301,9 +301,14 @@ test("the netcode handoff says a dock berth's anchor is a legacy point", () => {
   ])
     assert.ok(doc.includes(said), `the handoff does not say "${said}"`);
 
-  const state = createState();
-  const post = layout.dockPost(0);
-  assert.deepEqual(state.ship.moored.anchor, { x: post.x, y: post.y + post.height, z: post.z });
-  const end = layout.mooringLine(state).to;
-  assert.ok(end.y < post.y + 1, "the rope ends on the ground, not at the post top");
+  for (const [i, dock] of docks.entries()) {
+    const s = createState();
+    s.ship.pos.set(dock.x, dock.y, dock.z);
+    assert.equal(moor(s), true);
+    const post = layout.dockPost(i);
+    const top = { x: post.x, y: post.y + post.height, z: post.z };
+    assert.deepEqual(s.ship.moored.anchor, top, `dock ${i}: the berth keeps the old post top`);
+    const end = layout.mooringLine(s).to;
+    assert.ok(end.y < top.y - 1, `dock ${i}: the rope ends on the ground, not at the post top`);
+  }
 });
