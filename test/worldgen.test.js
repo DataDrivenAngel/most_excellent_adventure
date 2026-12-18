@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALTITUDE_CEILING, ALTITUDE_FLOOR, createState, step, toggleHelm } from "../src/sim.js";
 import { docks, islands } from "../src/terrain.js";
+import * as worldgen from "../src/worldgen.js";
 import {
   AUTHORED,
   CELL_SIZE,
@@ -673,6 +674,92 @@ test("hash32 and cellMargin are total: junk counts as 0 or as the largest island
   for (const value of junk) assert.equal(cellMargin(value), largest, String(value));
   assert.equal(cellMargin(), largest);
   assert.equal(cellMargin(5), FOOTPRINT * 5 + SHIP_GAP / 2 + 0.5);
+});
+
+const throwing = (name) => ({
+  [name]() {
+    throw new Error(`${name} called`);
+  },
+});
+const trapAll = new Proxy(
+  {},
+  Object.fromEntries(
+    ["get", "has", "ownKeys", "getOwnPropertyDescriptor", "getPrototypeOf"].map((trap) => [
+      trap,
+      () => {
+        throw new Error(`${trap} trap`);
+      },
+    ]),
+  ),
+);
+const JUNK = [
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  Number.NEGATIVE_INFINITY,
+  null,
+  undefined,
+  "1",
+  true,
+  [],
+  {},
+  1n,
+  Symbol("junk"),
+  throwing("valueOf"),
+  throwing("toString"),
+  trapAll,
+];
+
+// Every number anywhere inside a result is finite.
+function assertFinite(value, where) {
+  if (typeof value === "number") assert.ok(Number.isFinite(value), `${where}: ${value}`);
+  else if (typeof value === "object" && value !== null)
+    for (const [k, v] of Object.entries(value)) assertFinite(v, `${where}.${k}`);
+}
+
+test("every layout function is total and its result holds only finite numbers", () => {
+  const calls = {
+    cellIslands: [[7, 3, 3], []],
+    cellMargin: [[12], cellMargin(MAX_RADIUS)],
+    cellOf: [[10, -20], null],
+    hash32: [[7, 3, -4, 2], undefined],
+    islandsNear: [[7, 0, 0, 50], []],
+  };
+  // A new exported function must be added here.
+  const exported = Object.entries(worldgen).filter(([, value]) => typeof value === "function");
+  assert.deepEqual(
+    exported.map(([name]) => name),
+    Object.keys(calls),
+  );
+  for (const [name, call] of exported) {
+    const [args, refusal] = calls[name];
+    for (let k = 0; k < args.length; k++)
+      for (const value of JUNK) {
+        const result = call(...args.with(k, value));
+        assertFinite(result, `${name} argument ${k}`);
+        if (name === "hash32")
+          assert.ok(Number.isInteger(result) && result >= 0 && result < 2 ** 32);
+        else assert.deepEqual(result, refusal, `${name} argument ${k}`);
+      }
+  }
+});
+
+test("cellMargin gives a radius outside the band the margin of the largest island", () => {
+  const margin = (r) => FOOTPRINT * r + SHIP_GAP / 2 + 0.5;
+  assert.equal(cellMargin(MIN_RADIUS), margin(MIN_RADIUS));
+  assert.equal(cellMargin(12), margin(12));
+  assert.equal(cellMargin(MAX_RADIUS), margin(MAX_RADIUS));
+  const outside = [
+    MIN_RADIUS - 1e-9,
+    0,
+    -0,
+    -5,
+    -1e308,
+    -Number.MAX_VALUE,
+    MAX_RADIUS + 1e-9,
+    1e308,
+    Number.MAX_VALUE,
+  ];
+  for (const r of outside) assert.equal(cellMargin(r), margin(MAX_RADIUS), String(r));
 });
 
 // Functions and operators the language standard leaves implementation-
