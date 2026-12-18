@@ -18,7 +18,7 @@ function berthed() {
   return s;
 }
 
-test("every dock gets a post, a lantern and a berth ring, built once", () => {
+test("every dock gets a post, a lantern and a berth circle, built once", () => {
   const scene = new Group();
   const v = view.makeMooringView(scene);
   assert.equal(v.posts.length, docks.length);
@@ -31,7 +31,7 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
     assert.equal(ring.position.y, docks[i].y);
     assert.equal(ring.position.x, docks[i].x);
     assert.equal(ring.position.z, docks[i].z);
-    // The ring traces the berth: the dock's radius, lying flat, unscaled.
+    // The berth circle traces the berth: the dock's radius, lying flat, unscaled.
     assert.equal(ring.geometry.parameters.radius, docks[i].r);
     assert.equal(ring.rotation.x, Math.PI / 2);
     assert.equal(ring.rotation.y, 0);
@@ -46,14 +46,18 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
     const body = post.children.find((c) => c.geometry?.type === "CylinderGeometry");
     assert.ok(body, `dock ${i} post has no body`);
     assert.equal(body.geometry.parameters.radiusBottom, layout.POST_FOOT);
+    // The body stands on its foot and reaches the rope's end at the post top.
+    assert.equal(body.geometry.parameters.height, layout.POST_HEIGHT);
+    assert.equal(body.position.y, layout.POST_HEIGHT / 2);
     const lantern = post.children.find((c) => c.material?.type === "MeshBasicMaterial");
     assert.ok(lantern, `dock ${i} post has no lantern`);
     assert.equal(lantern.material.fog, false, "the lantern reads through the fog");
-    assert.ok(lantern.position.y >= layout.POST_HEIGHT, "the lantern sits on top of the post");
+    const above = lantern.position.y - layout.POST_HEIGHT;
+    assert.ok(above >= 0 && above <= 0.5, `the lantern sits on top of the post: ${above} m above`);
   }
 });
 
-test("rings show only while the ship is not moored, the rope only while it is", () => {
+test("berth circles show only while the ship is not moored, the rope only while it is", () => {
   const v = view.makeMooringView(new Group());
   const free = createState();
   v.update(free);
@@ -81,15 +85,15 @@ test("the view never writes to state", () => {
 test("the rope sags below the straight line by an amount set by its length", () => {
   const line = layout.mooringLine(berthed());
   const out = { x: 0, y: 0, z: 0 };
-  view.ropePoint(line, 0, out);
+  layout.ropePoint(line, 0, out);
   assert.deepEqual(out, line.from);
-  view.ropePoint(line, 1, out);
+  layout.ropePoint(line, 1, out);
   for (const k of ["x", "y", "z"]) assert.ok(Math.abs(out[k] - line.to[k]) < 1e-9);
-  view.ropePoint(line, 0.5, out);
+  layout.ropePoint(line, 0.5, out);
   const straight = (line.from.y + line.to.y) / 2;
-  assert.ok(Math.abs(straight - out.y - view.ropeSag(line.length)) < 1e-9);
-  assert.ok(view.ropeSag(line.length) > 0);
-  assert.ok(view.ropeSag(10) > view.ropeSag(5), "a longer rope sags more");
+  assert.ok(Math.abs(straight - out.y - layout.ropeSag(line.length)) < 1e-9);
+  assert.ok(layout.ropeSag(line.length) > 0);
+  assert.ok(layout.ropeSag(10) > layout.ropeSag(5), "a longer rope sags more");
 });
 
 // The drawn rope, segment by segment, from the instance matrices.
@@ -129,19 +133,18 @@ function* mooredSweep() {
           }
 }
 
-// Segment i spans ropePoint(i / N) to ropePoint((i + 1) / N) and is drawn
+// Segment i spans rope points i and i + 1 (ropePoints) and is drawn
 // ROPE_OVERLAP longer, half past each end. The instance matrices are float32:
 // with every coordinate under 64 m a translation entry rounds by at most
 // 2^-24 * 64 = 3.8e-6 m, so under 6.6e-6 m over three axes, and the rotation
-// and scale entries (under 2 m, times 0.5) add under 1e-7 m. FLOAT32_SLACK
-// covers both.
+// and scale entries (times 0.5) add about 1e-7 m: 1.03e-7 m for entries under
+// 2, and the real entries are under 1.4. FLOAT32_SLACK covers both.
 const ROPE_OVERLAP = 0.002;
 const FLOAT32_SLACK = 1e-5;
 const WORLD_BOUND = 64;
 
 test("each drawn rope segment spans its own two rope points", () => {
   const v = view.makeMooringView(new Group());
-  const point = { x: 0, y: 0, z: 0 };
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
   let states = 0;
   for (const s of mooredSweep()) {
@@ -152,7 +155,7 @@ test("each drawn rope segment spans its own two rope points", () => {
     const label = `dock ${line.dock} yaw ${s.ship.yaw.toFixed(2)} bank ${s.ship.bank}`;
     for (const [i, pair] of ends.entries()) {
       for (const [j, end] of pair.entries()) {
-        const at = view.ropePoint(line, (i + j) / ends.length, point);
+        const at = layout.ropePoints(line)[i + j];
         assert.ok(
           Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z)) < WORLD_BOUND,
           `${label}: the float32 slack assumes coordinates under ${WORLD_BOUND} m`,

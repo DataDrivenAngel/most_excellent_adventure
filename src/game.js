@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
+import { BUOY, buoyParts } from "./buoy.js";
 import { makeDebrisView } from "./debris-view.js";
 import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
@@ -18,6 +19,7 @@ import { addRuins, inscriptionAt } from "./ruins.js";
 import { makeShip } from "./ship.js";
 import {
   anchor,
+  atDock,
   attach,
   climbLadder,
   createState,
@@ -92,13 +94,18 @@ line.frustumCulled = false;
 scene.add(boat, line);
 
 // A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
-// speed made good along the bearing to it.
-const BUOY = new T.Vector3(1, 0, -30);
-const buoy = new T.Mesh(
-  new T.ConeGeometry(0.8, 2.4, 8),
-  new T.MeshStandardMaterial({ color: 0xff5522 }),
-);
-buoy.position.copy(BUOY);
+// speed made good along the bearing to it. buoy.js holds its position and parts.
+const buoy = new T.Group();
+for (const part of buoyParts()) {
+  const geometry =
+    part.shape === "sphere"
+      ? new T.SphereGeometry(part.radius, 16, 10)
+      : new T.CylinderGeometry(part.radius, part.radius, part.height, 16);
+  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: part.color }));
+  mesh.position.y = part.y;
+  buoy.add(mesh);
+}
+buoy.position.set(BUOY.x, BUOY.y, BUOY.z);
 scene.add(buoy);
 
 // A steady ambient breeze so the sail is live in-game (the windsock reads it).
@@ -142,9 +149,9 @@ function reset() {
 }
 function canRefit() {
   const p = state.player;
-  // While moored the ship holds its berth, so building is always allowed; the
+  // At a dock the berth holds the ship, so building is always allowed; the
   // sim is paused during the yard and the mooring hold resumes on leaving it.
-  if (!paused && state.ship.moored) return true;
+  if (!paused && atDock(state.ship)) return true;
   return !paused && p.grounded && !p.rope && !p.onIsland;
 }
 function pause(value) {
@@ -338,9 +345,9 @@ function press(code) {
     if (state.ship.moored) unmoor(state);
     else moor(state);
   }
-  // Dock repair (H): restore the part under the reticle to full health while moored.
+  // Dock repair (H): restore the part under the reticle to full health at a dock.
   // Free for now (supplies/crafting parked), like the yard's Repair all for one part.
-  if (code === "KeyH" && state.ship.moored && typeof selected === "object" && selected?.part) {
+  if (code === "KeyH" && atDock(state.ship) && typeof selected === "object" && selected?.part) {
     repairPart(state.ship.parts, selected.part);
   }
   if (code === "KeyC") {
@@ -602,7 +609,7 @@ function render() {
   $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
   const aimedPart = surface ? selected.part : null;
-  if (ship.moored && aimedPart && ship.parts[aimedPart] && healthOf(ship.parts[aimedPart]) < 100) {
+  if (atDock(ship) && aimedPart && ship.parts[aimedPart] && healthOf(ship.parts[aimedPart]) < 100) {
     $("guide").hidden = false;
     $("guide").textContent =
       `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;
