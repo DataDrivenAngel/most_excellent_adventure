@@ -66,10 +66,13 @@ export function dockPost(index) {
 
 // The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
 // segment ends), pulled POST_INSET toward the island centre, its foot set by
-// postFoot. Works for any dock point { x, z, island }, real or not.
+// postFoot. Works for any dock point { x, z, island }, real or not: null unless
+// x and z are finite numbers and island indexes the island table.
 export function postFor(dock) {
-  const land = islands[dock?.island];
-  if (!land) return null;
+  const index = dock?.island;
+  if (!Number.isInteger(index) || index < 0 || index >= islands.length) return null;
+  if (!finite(dock.x, dock.z)) return null;
+  const land = islands[index];
   const point = inland(land, nearestRim(land, dock.x, dock.z));
   if (!point) return null;
   const y = postFoot(point.x, point.z);
@@ -130,8 +133,9 @@ function inland(land, rim) {
 // stand-in for tests): FOOT_MARGIN below the lowest ground at the centre and
 // round the edge, so never above the centre's ground. Edge points with no
 // ground (off the rim, on a seam) are skipped; with none, the centre decides.
-// Null when there is no ground at the centre.
+// Null when x or z is not a finite number or there is no ground at the centre.
 export function postFoot(x, z, ground = groundAt) {
+  if (!finite(x, z)) return null;
   const centre = ground(x, z);
   if (!Number.isFinite(centre)) return null;
   let lowest = centre;
