@@ -1,6 +1,6 @@
 # Architecture
 
-[Development boundaries](boundaries.md) define the data contracts and concurrent file ownership for Phase 2 and Phase 4. [ADR 0001](adr/0001-physics-engine.md) records the proposed physics-engine decision.
+[Development boundaries](boundaries.md) define the data contracts and concurrent file ownership for Phase 2 and Phase 4. [ADR 0001](adr/0001-physics-engine.md) records the accepted physics-engine decision, with adoption deferred.
 
 The game is static client-side files. There is no build step and no server yet.
 `index.html` loads `src/game.js`, which runs the browser and drives a headless
@@ -133,7 +133,8 @@ Some pilot actions are out-of-band: the key handlers in `game.js` set
 altitude hold through `setAltitudeTarget` (clamped to the flight band; a
 non-finite value switches the hold off), rather than passing them through the
 `step` input object. The simulation never imports `game.js` or the renderer.
-Input always flows in as plain data, and state always flows out as plain data.
+Input always flows in as plain data. State flows out as JavaScript objects
+whose positions and velocities are Three.js `Vector3`s.
 
 ## Cross-cutting boundaries
 

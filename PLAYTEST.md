@@ -28,6 +28,7 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | F | Grapple, or release the rope | — |
 | C | Climb a ladder or pull up a deck ledge | — |
 | G | — | Moor / cast off at a dock |
+| H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
 | `-` / `=` | — | Altitude hold down / up 5 m |

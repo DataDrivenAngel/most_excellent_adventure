@@ -29,7 +29,7 @@ model existed.
   `parts.js` adds to the ship's mass. Heavier cargo climbs less.
 - **Fin and rudder.** A fin bleeds off sideways drift. Rudder authority scales
   with the apparent airflow over the control surface, so a fast or windward ship
-  answers the helm fully and a near-stationary one only weakly.
+  answers the helm fully and a near-stationary one keeps 78% authority.
 - **Energy.** With a power store fitted, engines draw charge and go dead when it
   empties; a generator burns fuel to recharge the store. With no store, engines
   are unlimited, exactly as before.
@@ -167,9 +167,8 @@ npm ci --registry https://registry.npmjs.org/
 npm run check
 ```
 
-The `--registry` flag is required. The machine's default npm points at an internal
-registry that returns 401 for these packages; the public registry installs them
-cleanly.
+`.npmrc` already pins the public npm registry for this project, so the
+`--registry` flag only repeats it.
 
 `npm run check` runs Biome (`biome check src test bench`) and then the tests
 (`node --test`). Both must pass. The suite grows with each feature, so this page
