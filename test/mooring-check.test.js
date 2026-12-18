@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as prompt from "../src/moor-prompt.js";
+import * as parts from "../src/parts.js";
 import * as sim from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 
@@ -142,4 +143,24 @@ test("moor() succeeds exactly when mooringCheck says ok", () => {
         const { ok } = sim.mooringCheck(s);
         assert.equal(sim.moor(s), ok, `dx ${dx} dy ${dy} speed ${speed}`);
       }
+});
+
+// One number for "slow enough not to be hurt" and "slow enough to moor".
+test("the moor speed limit is the speed below which a contact costs no health", () => {
+  for (const [speed, reason] of [
+    [2.9, "ok"],
+    [3, "ok"],
+    [3.1, "fast"],
+  ]) {
+    const check = sim.mooringCheck(at(home.x, home.y, home.z, [speed, 0, 0]));
+    assert.equal(check.reason, reason, `speed ${speed}`);
+  }
+  assert.equal(parts.HARMLESS_SPEED, 3);
+  const hull = () => ({ hull: { type: "hull", health: 100 } });
+  const soft = hull();
+  parts.damage(soft, { part: "hull", speed: parts.HARMLESS_SPEED });
+  assert.equal(soft.hull.health, 100);
+  const hard = hull();
+  parts.damage(hard, { part: "hull", speed: 3.1 + 1 });
+  assert.ok(hard.hull.health < 100);
 });
