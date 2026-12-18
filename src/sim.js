@@ -72,11 +72,14 @@ const CHARGE_PER_FUEL = 1;
 // The one mooring rule, read by moor() and by the screen. Reads state only and
 // returns plain data: the nearest dock's index in docks, the horizontal
 // distance to its centre, rise (ship height minus dock height), ship speed, and
-// the first failed limit as reason ("moored", "invalid", "no-dock", "far",
-// "height", "fast"), else "ok". Every limit is inclusive.
+// the first failed limit as reason ("moored", "foundered", "invalid",
+// "no-dock", "far", "height", "fast"), else "ok". Every limit is inclusive.
 export function mooringCheck(state) {
-  const check = berthCheck(state.ship);
-  return state.ship.moored ? { ...check, ok: false, reason: "moored" } : check;
+  const { ship } = state;
+  const check = berthCheck(ship);
+  if (ship.moored) return { ...check, ok: false, reason: "moored" };
+  // moor() refuses a foundered ship wherever it is, so the screen must too.
+  return ship.foundered ? { ...check, ok: false, reason: "foundered" } : check;
 }
 
 // mooringCheck without the moored test: moor() re-berths a ship that is
@@ -988,13 +991,15 @@ export function step(state, input = {}) {
   // cast-off arms on a neutral helm tick or a tick with nobody at the helm.
   // A custom hull with no working helm tile has nobody to command it. A helm
   // without positive numeric health is broken (detachBroken removes it later
-  // in this tick), so it counts as gone here.
+  // in this tick), so it counts as gone here. Likewise a root at 0 founders
+  // later in this tick, and a foundered ship answers no control.
   if (ship.moored) {
     const held =
       Math.abs(command.thrust) > CAST_OFF_DEADBAND || Math.abs(command.lift) > CAST_OFF_DEADBAND;
     const helm = moduleOf(ship.parts, "helm");
     const helmless = custom(ship.parts) && !(typeof helm?.health === "number" && helm.health > 0);
-    if (piloting && held && ship.castOffArmed === true && !helmless) unmoor(state);
+    const lost = ship.foundered || !(healthOf(ship.parts.hull) > 0);
+    if (piloting && held && ship.castOffArmed === true && !helmless && !lost) unmoor(state);
     else ship.castOffArmed = !piloting || !held;
   }
   state.time += DT;
