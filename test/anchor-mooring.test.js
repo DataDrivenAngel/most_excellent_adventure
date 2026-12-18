@@ -26,6 +26,14 @@ const ANCHOR_MAX = 0.6;
 // centre, and never above it: it is set on the lowest ground round the old
 // post's foot.
 const LAMP_SINK = 0.1;
+// No bottom corner of the lamp is more than this (m) above the ground under it.
+const CORNER_FLOAT = 0.001;
+const CORNERS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
 // The rope's end is within this (m) of its height rule.
 const END_TOLERANCE = 0.001;
 // How far (m) the rope's end may lie from the oracle's nearest top point: the
@@ -251,5 +259,15 @@ test("each dock keeps a lamp, at the old post's foot, resting on the ground", ()
     const underside = lamp.position.y - lamp.geometry.parameters.height / 2;
     const gap = underside - groundAt(lamp.position.x, lamp.position.z);
     assert.ok(gap <= 0 && gap >= -LAMP_SINK, `dock ${i}: underside ${gap} m from the ground`);
+    const half = lamp.geometry.parameters.width / 2;
+    for (const [dx, dz] of CORNERS) {
+      const ground = groundAt(lamp.position.x + dx * half, lamp.position.z + dz * half);
+      const corner = underside - ground;
+      assert.ok(
+        corner <= CORNER_FLOAT,
+        `dock ${i} corner ${dx},${dz}: ${corner} m above the ground`,
+      );
+      assert.ok(corner >= -LAMP_SINK, `dock ${i} corner ${dx},${dz}: ${corner} m into the ground`);
+    }
   }
 });
