@@ -68,11 +68,13 @@ model existed.
   `SHORE_REACH`, 6 m: about the starter's beam (its engine spheres reach 3.02 m
   to each side, 6.04 m in all), so a ship can lie a hull's width off the rim
   but cannot tie up across a wider channel. The check runs every frame, so it
-  skips the hull work over a top and any island whose rim cannot be in reach
-  (by bounding radii), with the same result as without the skips. The height (4 m from the ground at the anchor) and
-  speed limits are the dock's. A dock in reach always wins. A shore moor holds
-  the pose on the same path as a dock, opens no dock contact episode and
-  records no docking speed; it stops a running trial with no result, and
+  skips any island whose rim cannot be in reach, by bounding radii taken from
+  the island's corners and the parts alone, and builds the hull's colliders
+  only when some island is left; over a top it does no hull work. The result
+  is the same as without the skips. The height (4 m from the ground at the
+  anchor) and speed limits are the dock's. A dock in reach always wins. A
+  shore moor holds the pose on the same path as a dock, opens no dock contact
+  episode and records no docking speed; it stops a running trial with no result, and
   casting off from a shore starts no trial. Only docks start and finish
   trials. Repair and the Shipyard need a dock: `atDock` is true only for a dock
   berth (or one saved before shores), and dock repair (H), its guide line and
@@ -106,9 +108,10 @@ model existed.
   no dock damage until it has left the berth for 30 ticks. A test pins this, so
   changing it is a deliberate choice. Real dock colliders and berth geometry are
   follow-up work. A shore berth opens no episode, so a ship that casts off from
-  a shore beside a dock and passes through the dock's sensor can strike it: in
-  a sweep of 9,488 such cast-offs near a dock, 1,735 lost health. This is a
-  known limit, not a change from before shores.
+  a shore beside a dock and passes through the dock's sensor can strike it: of
+  9,404 such cast-offs within 10 m of a dock (full thrust or lift either way,
+  120 ticks each), 1,726 lost health to a dock strike. This is a known limit,
+  not a change from before shores.
 - **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
   the pilot leaves the helm. The sim sets them down on the dock's island at
   `dockLanding(dock)` for the nearest dock: the first point toward the island's
