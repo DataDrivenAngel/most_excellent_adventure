@@ -936,11 +936,12 @@ function dockIndex(value) {
 // True once a foundered ship is due back: FOUNDER_DELAY seconds after it
 // foundered, or as soon as it has fallen to the altitude floor. Half a tick of
 // slack keeps the delay to an exact tick despite rounding in state.time. A
-// record without a finite since has no time to wait from, so it is due at once.
+// record without a finite since, or with one later than state.time, has no
+// time to wait from, so it is due at once.
 function recoveryDue(state) {
   const { ship } = state;
   const since = ship.foundered.since;
-  if (!Number.isFinite(since)) return true;
+  if (!Number.isFinite(since) || since > state.time) return true;
   return state.time - since >= FOUNDER_DELAY - DT / 2 || ship.pos.y <= ALTITUDE_FLOOR;
 }
 

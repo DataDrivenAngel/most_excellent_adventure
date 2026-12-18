@@ -176,7 +176,7 @@ William can build on.
   command sets them. `lastDock` and `foundered.dock` name a dock only when the
   value is an integer that is an own index of `docks` (`Number.isInteger` and
   `Object.hasOwn`); anything else, the string `"1"` included, means dock 0, and
-  a `foundered` record without a finite `since` recovers on the next tick. A JSON round trip mid-founder continues identically
+  a `foundered` record without a finite `since`, or with one later than `state.time`, recovers on the next tick. A JSON round trip mid-founder continues identically
   (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
