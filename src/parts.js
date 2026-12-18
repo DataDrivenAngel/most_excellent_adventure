@@ -68,10 +68,15 @@ export function stats(parts) {
   };
 }
 
+// Closing speed (m/s) up to which a contact costs no health. The mooring check
+// uses the same number as its speed limit, so "slow enough not to be hurt" and
+// "slow enough to moor" are one speed a player can learn.
+export const HARMLESS_SPEED = 3;
+
 export function damage(parts, { part, speed }) {
   const struck = parts[part];
-  if (speed <= 3 || struck.type === "empty") return;
-  const loss = Math.round(((speed - 3) * 12) / materialOf(struck).durability);
+  if (speed <= HARMLESS_SPEED || struck.type === "empty") return;
+  const loss = Math.round(((speed - HARMLESS_SPEED) * 12) / materialOf(struck).durability);
   struck.health = Math.max(0, healthOf(struck) - loss);
 }
 

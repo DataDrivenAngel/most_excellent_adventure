@@ -32,18 +32,24 @@ browser side reads the simulation state and draws it.
   `step(state, input)` advances it one tick. It covers player movement and
   jumping, the grapple rope (`attach`, `constrain`), ladder climbing and
   deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
-  mooring to a dock (`mooringCheck`, `moor`, `unmoor`), and passenger contact
-  with the moving deck. Each tick it folds in lift, sail aerodynamics, fins,
-  energy draw and the altitude hold, which manual lift overrides and the lift
-  limit binds, casts a moored ship off when the pilot gives a new thrust or lift
-  command, and sheds a broken placed part as free debris.
+  mooring at a dock or an island's shore (`mooringCheck`, `moor`, `unmoor`),
+  and passenger contact with the moving deck. Each tick it folds in lift, sail
+  aerodynamics, fins, energy draw and the altitude hold, which manual lift
+  overrides and the lift limit binds, casts a moored ship off when the pilot
+  gives a new thrust or lift command, and sheds a broken placed part as free
+  debris.
 - `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
   body and `stepDebris` moves every body one tick: gravity, a terminal speed,
   landing on island tops, a cap, a lifetime and a kill plane. Debris does not
   touch the ship, the player or other debris and deals no damage.
 - `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
-  deepest overlap and returns the struck part and impact speed.
+  deepest overlap and returns the struck part and impact speed. For the shore
+  mooring check, `liveColliders(ship)` skips spheres whose part is gone,
+  `hullCircles` places them through the pose as seen from above, and
+  `circlesGap` gives the horizontal gap from them to a point. `hullReach(parts)`
+  bounds how far the parts' spheres reach from the ship origin, so the dock
+  sensor and the shore check can skip what is out of reach.
 - `src/worldgen.js` — the seeded island layout: `cellOf`, `cellIslands` and
   `islandsNear` return plain island descriptors from a world seed. Not wired
   into the game yet ([world generation](../plans/world-generation.md)).
@@ -109,6 +115,11 @@ browser side reads the simulation state and draws it.
 - `src/grapple-controls.js` — what a grapple or primary button press does
   (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
   setting. Client only; the sim never sees the setting.
+- `src/grapple-shot.js` — the grapple hook's flight, for drawing only: how far
+  along the hook is (`shotProgress`, at `HOOK_SPEED` within `MIN_FLIGHT` and
+  `MAX_FLIGHT`), the cord from the hand to the flying hook (`shotRope`) and
+  the settled rope with its sag (`settledRope`). Plain numbers; the caller
+  passes the time since the shot began. The sim never sees it.
 
 ### Rendering and UI side (browser)
 
@@ -120,12 +131,24 @@ browser side reads the simulation state and draws it.
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
-- `src/mooring-layout.js` — pure dock layout: `dockPost(i)` puts a post on each
-  dock's island just inside the rim, and `mooringLine(state)` gives the line
-  from the moored hull's nearest tie point to that post, as plain numbers.
-- `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
-  while the ship is free, and the mooring rope while it is moored. Read-only;
-  no colliders.
+- `src/mooring-layout.js` — pure mooring layout: `dockPost(i)` puts a post on
+  each dock's island just inside the rim, `shoreAnchors(x, z, y)` finds each
+  island's tie point on its shore from its geometry, and
+  `mooringLine(state)` gives the line from the moored hull's nearest tie point
+  (skipping any tucked under an island) to the post top or the top of a stake
+  at the shore anchor, and `ropePoints(line)` the points the rope is drawn
+  through, kept above the ground, as plain numbers.
+- `src/mooring-view.js` — the dock posts with lanterns, a berth circle per dock
+  while the ship is free, and the mooring rope (with the stake at a shore)
+  while it is moored. Read-only; no colliders.
+- `src/grapple-view.js` — the grapple cord and a small hook. A new grapple
+  rope, or a switch to an anchor the grapple button would not call the same one
+  (`sameAnchor`), fires the hook from the hand on the sim clock
+  (`state.time`), so a paused game freezes it. In flight the cord runs from
+  the hand to the hook; once landed the hook rests on the anchor and the cord
+  sags as it always has. `render` in `game.js` makes one call to it. Read-only;
+  the sim's grapple rope starts pulling at once. It is separate from the
+  mooring rope in `mooring-view.js`.
 - `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
   `game.js` also uses for the VMG readout, and `buoyParts()`, the drawn mark as
   plain data (banded float, staff, ball top mark, line and balloon). No

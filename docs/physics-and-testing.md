@@ -52,18 +52,50 @@ model existed.
   a non-finite value; `fly` re-checks the stored target each tick.
   `ship.altitudeManual` is true while a lift command overrides the hold, and
   false while moored.
-- **Mooring.** `mooringCheck(state)` is the one mooring rule. A ship in a dock's
-  berth (within its radius and 4 m of its height) at 2 m/s or less may moor;
-  otherwise the check names the first failed limit as its reason (`"moored"`,
-  `"foundered"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`).
-  `moor` decides through it, and the guide line and the touch button read it. A
-  refused attempt changes nothing. A moored ship holds the berth until G casts
-  off, or until the pilot at a working helm gives thrust or lift past the 0.05
-  deadband: `step` then calls `unmoor` before that tick's flight. Steering alone
-  stays moored. A founder also ends the mooring, and a ship whose root part is
-  at 0 never casts off from the helm. Only a new command casts off: a successful
-  moor clears `ship.castOffArmed`, and a moored tick with a neutral helm or
-  nobody at it, or taking the helm, sets it again.
+- **Mooring.** `mooringCheck(state)` is the one mooring rule. A slow ship (at
+  most 3 m/s, `MOOR_MAX_SPEED`, which is `HARMLESS_SPEED` in `parts.js`, the
+  speed below which a contact costs no health) in a dock's berth (within its
+  radius and 4 m of its height) may moor; otherwise the check names the first
+  failed limit as its reason (`"moored"`, `"foundered"`, `"invalid"`,
+  `"no-dock"`, `"far"`, `"height"` or `"fast"`). `moor` decides through it, and
+  the guide line and the touch button read it. A refused attempt changes
+  nothing. A moored ship holds the berth until G casts off, or until the pilot
+  at a working helm gives thrust or lift past the 0.05 deadband: `step` then
+  calls `unmoor` before that tick's flight. Steering alone stays moored. A
+  founder also ends the mooring, and a ship whose root part is at 0 never casts
+  off from the helm. Only a new command casts off: a successful moor clears
+  `ship.castOffArmed`, and a moored tick with a neutral helm or nobody at it,
+  or taking the helm, sets it again.
+- **Shore mooring.** Outside every dock's berth, a ship can moor at the
+  nearest island shore instead, but only beside an island: when the ship's
+  origin is inside any island's rim polygon (over a top, by a crossing count
+  on the rim's corners, exact on the wedge seams) no shore is offered, and the
+  check gives the reason a ship out of reach gets. A bow or a wing reaching
+  over the rim is fine. For each island, `shoreAnchors` takes the rim
+  point nearest the ship (kept off the wedge seams, as a dock post is) and the
+  ground 1 m inland of it; the island whose rim point is nearest the hull's
+  collider spheres (`circlesGap`) is the shore, so a ship in a channel ties to
+  the shore it lies beside. It is in reach when that gap is at most
+  `SHORE_REACH`, 6 m: about the starter's beam (its engine spheres reach 3.02 m
+  to each side, 6.04 m in all), so a ship can lie a hull's width off the rim
+  but cannot tie up across a wider channel. The check runs every frame, so it
+  skips any island whose rim cannot be in reach, by bounding radii taken from
+  the island's corners and the parts alone, and builds the hull's colliders
+  only when some island is left; over a top it does no hull work. The result
+  is the same as without the skips. The height (4 m from the ground at the
+  anchor) and speed limits are the dock's. A dock in reach always wins. A
+  shore moor holds the pose on the same path as a dock, opens no dock contact
+  episode, records no docking speed and leaves `ship.lastDock`, so a founder
+  at a shore recovers at the last dock (`test/shore-founder.test.js`); it
+  stops a running trial with no result, and casting off from a shore starts
+  no trial. Only docks start and finish trials. Repair and the Shipyard need a
+  dock: `atDock` is true only for a dock berth (or one saved before shores), and
+  dock repair (H), its guide line and the Shipyard opened off deck ask it
+  (`test/at-dock.test.js`). Tests: every island at eight bearings (a scripted
+  1.5 m/s approach, then 600 ticks moored in the wind with no overlap and no
+  health lost), the refusals, a dock winning, the shared cast-off cases, trials,
+  a JSON round trip, a legacy berth with no kind, and determinism
+  (`test/shore-mooring.test.js`).
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can
@@ -88,7 +120,11 @@ model existed.
   has a cost: a ship that casts off, stays in the berth and rams the dock takes
   no dock damage until it has left the berth for 30 ticks. A test pins this, so
   changing it is a deliberate choice. Real dock colliders and berth geometry are
-  follow-up work.
+  follow-up work. A shore berth opens no episode, so a ship that casts off from
+  a shore beside a dock and passes through the dock's sensor can strike it: of
+  9,404 such cast-offs within 10 m of a dock (full thrust or lift either way,
+  120 ticks each), 1,726 lost health to a dock strike. This is a known limit,
+  not a change from before shores.
 - **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
   the pilot leaves the helm. The sim sets them down on the dock's island at
   `dockLanding(dock)` for the nearest dock: the first point toward the island's
@@ -151,23 +187,23 @@ model existed.
   all in `recover()` in `sim.js`, so a later design can replace it. The ship is
   recovered `FOUNDER_DELAY` (6 s) after the founder, or on the tick after the
   hull reaches the altitude floor, whichever comes first. It is put in the berth
-  of the dock it last moored at (`ship.lastDock`, set by `moor`, 0 at the start;
-  a value that is not a dock index means dock 0), moored through `moor`, at
-  rest, heading 0. It is a fresh berth: the cast-off is not armed, so keys held
-  through the founder do not cast it off. Every part still fitted goes back to
-  100 health, as Repair all does. Parts that broke away stay lost. Power and
-  fuel are refilled. Debris and the impact are cleared, the hold is off and the
-  trial clock is reset. `ship.recoveredAt` records the time. A player on the
-  deck or a ladder is put at the helm station, or on the nearest deck square of
-  a hull without a helm. A player ashore stays where they are. A player in the
-  air keeps falling, and the deep-fall rule sets them down. A climb ends. A
-  player on the deck, at the helm or on a ladder loses any rope, even one fixed
-  to an island. A rope to the ship always ends. A player ashore, or hanging in
-  the air from a rope fixed to an island, keeps that rope and stays where they
-  are. The guide line shows "Hull lost · sinking" while foundered and "Recovered
-  at the dock · ship repaired" for `RECOVERED_SHOW` (3 s) after
-  (`founderLabel`). The constants are in `src/founder.js`, and
-  `test/founder.test.js` checks the rule.
+  of the dock it last moored at (`ship.lastDock`, set by a dock moor and left
+  as it was by a shore moor, 0 at the start; a value that is not a dock index
+  means dock 0), moored through `moor`, at rest, heading 0. It is a fresh berth:
+  the cast-off is not armed, so keys held through the founder do not cast it
+  off. Every part still fitted goes back to 100 health, as Repair all does.
+  Parts that broke away stay lost. Power and fuel are refilled. Debris and the
+  impact are cleared, the hold is off and the trial clock is reset.
+  `ship.recoveredAt` records the time. A player on the deck or a ladder is put
+  at the helm station, or on the nearest deck square of a hull without a helm. A
+  player ashore stays where they are. A player in the air keeps falling, and the
+  deep-fall rule sets them down. A climb ends. A player on the deck, at the helm
+  or on a ladder loses any rope, even one fixed to an island. A rope to the ship
+  always ends. A player ashore, or hanging in the air from a rope fixed to an
+  island, keeps that rope and stays where they are. The guide line shows "Hull
+  lost · sinking" while foundered and "Recovered at the dock · ship repaired"
+  for `RECOVERED_SHOW` (3 s) after (`founderLabel`). The constants are in
+  `src/founder.js`, and `test/founder.test.js` checks the rule.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its

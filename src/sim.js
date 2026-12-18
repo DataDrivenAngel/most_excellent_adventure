@@ -14,14 +14,22 @@ import {
   supported,
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
-import { damage, repairPart, starter, stats } from "./parts.js";
+import { damage, HARMLESS_SPEED, repairPart, starter, stats } from "./parts.js";
 import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide, dockContact } from "./contact.js";
+import {
+  circlesGap,
+  collide,
+  dockContact,
+  hullCircles,
+  hullReach,
+  liveColliders,
+} from "./contact.js";
 import { repairDebrisId, spawnDebris, stepDebris } from "./debris.js";
 import { FOUNDER_DELAY, FOUNDER_SINK } from "./founder.js";
+import { dockPost, overTop, shoreAnchors } from "./mooring-layout.js";
 import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -45,11 +53,23 @@ const SAIL_AREA = 12;
 // shape or speed - refine when the hull models lateral resistance.
 const SAIL_LEEWAY = 0.35;
 // Mooring limits: the ship must be this slow (m/s) and this close in altitude
-// (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
-const MOOR_MAX_SPEED = 2;
+// (m) to a dock to moor. The speed limit is HARMLESS_SPEED, the speed up to
+// which a contact (island or dock) costs no health, so the two rules are one
+// number. shortcut: fixed thresholds, not tuned per hull size.
+const MOOR_MAX_SPEED = HARMLESS_SPEED;
 const MOOR_MAX_RISE = 4;
+// Away from a dock, a ship may moor at an island's shore when the nearest rim
+// point is within this horizontal gap (m) of its nearest collider sphere. It
+// is about the starter's beam (its engine spheres reach 2.46 + 0.56 m to each
+// side, 6.04 m in all), so a ship can lie a hull's width off the rim but cannot
+// tie up across a wider channel. The rise and speed limits are the dock's.
+const SHORE_REACH = 6;
+// Margin (m) on the island skip in nearestShore, far above rounding error.
+const SKIP_SLACK = 0.01;
+// The dock posts are fixed by the terrain, so they are found once.
+const posts = docks.map((_, i) => dockPost(i));
 // Closing speed (m/s) above which a contact counts as an impact and shows on
-// the HUD; parts.damage only removes health above 3 m/s.
+// the HUD; parts.damage only removes health above HARMLESS_SPEED.
 const IMPACT_SPEED = 1;
 // Seconds an impact stays on ship.impact for the HUD.
 const IMPACT_SHOW = 1.5;
@@ -78,10 +98,18 @@ const ENGINE_DRAW = 300;
 const CHARGE_PER_FUEL = 1;
 
 // The one mooring rule, read by moor() and by the screen. Reads state only and
-// returns plain data: the nearest dock's index in docks, the horizontal
-// distance to its centre, rise (ship height minus dock height), ship speed, and
-// the first failed limit as reason ("moored", "foundered", "invalid",
-// "no-dock", "far", "height", "fast"), else "ok". Every limit is inclusive.
+// returns plain data. A ship inside a dock's berth (horizontally) is checked
+// against that dock, kind "dock": dock is its index in docks, radius its berth
+// radius, distance the horizontal distance to its centre, rise the ship height
+// minus the dock height, anchor the top of its mooring post. Otherwise, for a
+// ship whose origin is over no island's top (see shoreAnchors), a shore in
+// reach (see SHORE_REACH) is checked, kind "shore": dock null, radius
+// SHORE_REACH, distance the hull's gap to the rim, rise the ship height minus
+// the ground at the shore anchor, anchor that point. With neither, reason is
+// "far" with the nearest dock's numbers and kind and anchor null. speed is the
+// ship speed. reason is the first failed limit ("moored", "foundered",
+// "invalid", "no-dock", "far", "height", "fast"), else "ok". Every limit is
+// inclusive.
 export function mooringCheck(state) {
   const { ship } = state;
   const check = berthCheck(ship);
@@ -90,32 +118,79 @@ export function mooringCheck(state) {
   return ship.foundered ? { ...check, ok: false, reason: "foundered" } : check;
 }
 
+// Dock repair and the Shipyard off deck need a dock berth. A berth saved
+// before shores has no kind and is a dock berth.
+export function atDock(ship) {
+  return Boolean(ship?.moored) && ship.moored.kind !== "shore";
+}
+
 // mooringCheck without the moored test: moor() re-berths a ship that is
 // already moored, so it decides on geometry and speed alone.
 function berthCheck(ship) {
   const speed = ship.vel.length();
   const { x, y, z } = ship.pos;
-  const unplaced = { ok: false, dock: null, radius: null, distance: null, rise: null };
+  const unplaced = {
+    ok: false,
+    dock: null,
+    radius: null,
+    distance: null,
+    rise: null,
+    kind: null,
+    anchor: null,
+  };
   // NaN fails every `>` limit test below and would read as ok, so reject it here.
   if (![x, y, z, speed].every(Number.isFinite))
     return { ...unplaced, reason: "invalid", speed: null };
   const dock = nearestDock(x, z);
+  const index = docks.indexOf(dock);
+  const distance = dock && Math.hypot(x - dock.x, z - dock.z);
+  if (dock && distance <= dock.r) {
+    const post = posts[index];
+    const anchor = post && { x: post.x, y: post.y + post.height, z: post.z };
+    const fields = { dock: index, radius: dock.r, distance, rise: y - dock.y, speed };
+    return limited({ ...fields, kind: "dock", anchor });
+  }
+  const { shore, gap } = nearestShore(ship);
+  if (shore && gap <= SHORE_REACH) {
+    const anchor = { x: shore.x, y: shore.y, z: shore.z };
+    const fields = { dock: null, radius: SHORE_REACH, distance: gap, rise: shore.rise, speed };
+    return limited({ ...fields, kind: "shore", anchor });
+  }
   if (!dock) return { ...unplaced, reason: "no-dock", speed };
-  const distance = Math.hypot(x - dock.x, z - dock.z);
-  const rise = y - dock.y;
+  const fields = { dock: index, radius: dock.r, distance, rise: y - dock.y, speed };
+  return { ok: false, reason: "far", ...fields, kind: null, anchor: null };
+}
+
+// Of each island's shore anchor (nearest the ship's origin), the one whose rim
+// point lies nearest the hull, with that gap; so a ship in a channel ties up to
+// the shore its hull is beside. An island is skipped when its rim cannot come
+// within SHORE_REACH of any sphere (by its corner farthest from the centre and
+// hullReach, the farthest a sphere edge can lie from the ship's origin, plus a
+// margin for rounding): that gap is out of reach, and an island in reach always
+// beats it, so the berth is chosen exactly as without the skip. The colliders
+// are built once, and only when some island is left.
+function nearestShore(ship) {
+  let best = { shore: null, gap: null };
+  const { x, y, z } = ship.pos;
+  if (overTop(x, z) || !ship.parts || typeof ship.parts !== "object") return best;
+  const shores = shoreAnchors(x, z, y, SHORE_REACH + hullReach(ship.parts) + SKIP_SLACK);
+  if (!shores.some(Boolean)) return best;
+  const colliders = liveColliders(ship);
+  if (colliders.length === 0) return best;
+  const circles = hullCircles(ship, colliders);
+  for (const shore of shores) {
+    const gap = shore && circlesGap(circles, shore.edge.x, shore.edge.z);
+    if (gap !== null && (best.gap === null || gap < best.gap)) best = { shore, gap };
+  }
+  return best;
+}
+
+// A check in reach of a dock or shore, with its height and speed limits applied.
+function limited(fields) {
   let reason = "ok";
-  if (distance > dock.r) reason = "far";
-  else if (Math.abs(rise) > MOOR_MAX_RISE) reason = "height";
-  else if (speed > MOOR_MAX_SPEED) reason = "fast";
-  return {
-    ok: reason === "ok",
-    reason,
-    dock: docks.indexOf(dock),
-    radius: dock.r,
-    distance,
-    rise,
-    speed,
-  };
+  if (Math.abs(fields.rise) > MOOR_MAX_RISE) reason = "height";
+  else if (fields.speed > MOOR_MAX_SPEED) reason = "fast";
+  return { ok: reason === "ok", reason, ...fields };
 }
 
 // True when the ship's origin is inside a dock's berth: within its radius
@@ -125,8 +200,8 @@ function inBerth(ship, dock) {
   return reach <= dock.r && Math.abs(ship.pos.y - dock.y) <= MOOR_MAX_RISE;
 }
 
-// Try to moor to the nearest dock, deciding through the mooring check; then the
-// ship holds that berth until unmoored. A refused attempt changes nothing: dock
+// Try to moor at the dock or shore the mooring check finds; then the ship holds
+// the pose it has until unmoored. A refused attempt changes nothing: dock
 // damage comes from contact (see dockStrike), never from pressing the key.
 // Returns whether it moored.
 export function moor(state) {
@@ -134,20 +209,29 @@ export function moor(state) {
   if (ship.foundered) return false;
   const check = berthCheck(ship);
   if (!check.ok) return false;
-  // Trial timing (roadmap sec 4): record the speed this trial arrived at and
-  // stop the clock as the ship berths.
-  ship.dockingSpeed = ship.vel.length();
+  // Trial timing (roadmap sec 4): a dock records the speed this trial arrived
+  // at; any moor stops the clock. Only docks start and finish a trial.
+  if (check.kind === "dock") ship.dockingSpeed = ship.vel.length();
   ship.trialRunning = false;
-  ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
+  ship.moored = {
+    x: ship.pos.x,
+    y: ship.pos.y,
+    z: ship.pos.z,
+    kind: check.kind,
+    anchor: check.anchor,
+  };
   // Keys held from the approach must not undo the berth: the helm casts off
   // only on a new command, after a neutral tick (see step).
   ship.castOffArmed = false;
   ship.vel.setScalar(0);
   ship.turn = 0;
   // A berthed ship counts as touching its dock, so casting off and brushing
-  // the dock on the way out is not a fresh strike.
-  ship.dockContact = { dock: check.dock, clear: 0, struck: 0, berthed: true };
-  ship.lastDock = check.dock;
+  // the dock on the way out is not a fresh strike. A shore opens no episode
+  // and leaves lastDock, so a founder still recovers at the last dock.
+  if (check.kind === "dock") {
+    ship.dockContact = { dock: check.dock, clear: 0, struck: 0, berthed: true };
+    ship.lastDock = check.dock;
+  }
   return true;
 }
 
@@ -219,11 +303,16 @@ function dockStrike(state) {
 }
 
 // Release a moored ship so it answers wind, lift and the pilot again. Leaving a
-// dock starts (resets) the trial clock for the next run (roadmap sec 4).
+// dock starts (resets) the trial clock for the next run (roadmap sec 4);
+// leaving a shore starts nothing. A berth without a kind (a state saved before
+// shores existed) was a dock.
 export function unmoor(state) {
-  state.ship.moored = null;
-  state.ship.trialRunning = true;
-  state.ship.trialTime = 0;
+  const { ship } = state;
+  const shore = ship.moored?.kind === "shore";
+  ship.moored = null;
+  if (shore) return;
+  ship.trialRunning = true;
+  ship.trialTime = 0;
 }
 
 export function createState() {
@@ -244,7 +333,7 @@ export function createState() {
       wind: new Vector3(),
       sailTrim: 0, // heading offset applied to the sail, radians (0 = sheeted to the hull)
       reef: 1, // sail-area factor in [0, 1] (1 = full sail)
-      moored: null, // { x, y, z } berth while moored to a dock, else null
+      moored: null, // { x, y, z, kind, anchor } while moored at a dock or shore, else null
       // { dock, clear, struck, berthed } while touching or berthed at docks[dock], see dockStrike
       dockContact: null,
       debris: [], // plain free bodies shed from broken sections, see debris.js

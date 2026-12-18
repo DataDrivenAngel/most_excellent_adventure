@@ -5,9 +5,10 @@ import { docks, islands } from "./terrain.js";
 // Contact radius (m) of a dock for impact attribution. shortcut: a sphere at
 // the dock point; there is no pier.
 const DOCK_RADIUS = 1;
-// Broad-phase bounds (m) for the dock sensor: the fixed starter's shapes stay
-// within STARTER_REACH of the ship origin, and no shape reaches farther than
-// PIECE_REACH from its own piece (the sail's top sphere is about 5.1 m up).
+// Broad-phase bounds (m) for the dock sensor and the shore check: the fixed
+// starter's shapes stay within STARTER_REACH of the ship origin, and no shape
+// reaches farther than PIECE_REACH from its own piece (the sail's top sphere is
+// about 5.1 m up).
 const STARTER_REACH = 8;
 const PIECE_REACH = 6;
 
@@ -57,7 +58,7 @@ export function buildColliders(ship) {
       for (let i = -3; i <= 3; i++) add(0, 3.6, i * 0.58, 0.32);
     }
     if (p.type === "helm") add(0.3, 0.7, 0, 0.46);
-    if (catalog[p.type].access) {
+    if (catalog[p.type]?.access) {
       const [dx, dz] = directions[p.rotation];
       for (let i = 0; i < 8; i++) {
         const t = (i + 0.5) / 8;
@@ -141,6 +142,49 @@ export function collide(ship, onlyPart) {
   return impact;
 }
 
+// buildColliders without the spheres whose part is gone (a damaged or corrupt
+// restored ship), so the check the screen reads every frame never throws. No
+// parts object gives none.
+export function liveColliders(ship) {
+  if (!ship.parts || typeof ship.parts !== "object") return [];
+  return buildColliders(ship).filter((shape) => {
+    const type = ship.parts[shape.part]?.type;
+    return type !== undefined && type !== "empty";
+  });
+}
+
+// Colliders seen from above, through the sim's pose: each centre's world x and
+// z, and its radius r.
+export function hullCircles(ship, colliders) {
+  const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
+  const center = new Vector3();
+  return colliders.map((shape) => {
+    center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
+    return { x: center.x, z: center.z, r: shape.r };
+  });
+}
+
+// Horizontal gap (m) from hullCircles to a world point (x, z): the distance
+// from the point to the nearest circle's edge. Negative when a circle reaches
+// past the point; null when there are no circles.
+export function circlesGap(circles, x, z) {
+  let gap = null;
+  for (const c of circles) {
+    const d = Math.hypot(c.x - x, c.z - z) - c.r;
+    if (gap === null || d < gap) gap = d;
+  }
+  return gap;
+}
+
+// How far (m) any collider sphere's edge can reach from the ship's origin,
+// from the parts alone, without building the spheres.
+export function hullReach(parts) {
+  return pieces(parts).reduce(
+    (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + PIECE_REACH),
+    STARTER_REACH,
+  );
+}
+
 // Attribute a dock strike to the hull part driven hardest into the dock,
 // mirroring the island attribution above: of the collider spheres touching the
 // dock's contact sphere, the one with the highest closing speed toward the dock
@@ -177,11 +221,7 @@ export function dockContact(ship) {
   const { pos, vel } = ship;
   const pose = [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, ship.yaw, ship.bank];
   if (!pose.every(Number.isFinite)) return null;
-  const reach =
-    pieces(ship.parts).reduce(
-      (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + PIECE_REACH),
-      STARTER_REACH,
-    ) + DOCK_RADIUS;
+  const reach = hullReach(ship.parts) + DOCK_RADIUS;
   for (const [index, dock] of docks.entries()) {
     const { x, y, z } = ship.pos;
     if (Math.hypot(x - dock.x, y - dock.y, z - dock.z) >= reach) continue;

@@ -137,23 +137,33 @@ William can build on.
   the value `true` counts as armed, so a restored state without the field, or
   with a non-boolean, stays moored until one neutral tick.
 - **One mooring rule, exported.** `mooringCheck(state)` reads state only and
-  returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
-  `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
-  horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"foundered"`, `"invalid"`, `"no-dock"`, `"far"`,
-  `"height"` or `"fast"`. A foundered ship is `"foundered"` wherever it is,
-  because `moor` refuses it. A non-finite ship position or speed is
-  `"invalid"`, with every numeric field `null`, so a corrupt state is never ok
-  to moor. `moor` decides through the
-  same rule (it still re-berths an already moored ship); any refused `moor`,
-  `"fast"` included, changes nothing. The HUD prompt and touch button read the
-  same rule, so they cannot disagree with the sim. A server can call it to check
-  a moor request before calling `moor`. The dock sensor (`dockContact` in
-  `contact.js`) reports no touch for a ship with a non-finite position,
-  velocity, yaw or bank, so `dockStrike` never strikes it; an open episode then
-  counts clear ticks and ends. That is true of the dock rule alone. `step` never
-  refuses a non-finite ship or player pose; only the dock sensor and the debris
-  spawner skip one. At the start of every tick it calls `groundAt` with the
+  returns plain data:
+  `{ ok, reason, kind, dock, radius, distance, rise, speed, anchor }`. `kind`
+  is `"dock"` when the ship is inside a dock's berth, `"shore"` when it is
+  outside every berth with an island's shore in reach, else `null`. At a dock,
+  `dock` is its index in `docks` (`terrain.js`), `radius` its berth radius,
+  `distance` horizontal to its centre, `rise` ship height minus dock height,
+  and `anchor` the `{ x, y, z }` top of its mooring post. At a shore, `dock`
+  is `null`, `radius` is the shore reach (6 m), `distance` the hull's gap to
+  the rim, `rise` ship height minus the ground at the anchor, and `anchor` the
+  shore point. With `kind` `null` (`"far"`), the numbers are the nearest
+  dock's and `anchor` is `null`. `reason` is one of `"ok"`, `"moored"`,
+  `"foundered"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`. A
+  foundered ship is `"foundered"` wherever it is, because `moor` refuses it. A
+  non-finite ship position or speed is `"invalid"`, with every numeric field,
+  `kind` and `anchor` `null`, so a corrupt state is never ok to moor. `moor`
+  decides through the same rule (it still re-berths an already moored ship);
+  any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
+  touch button read the same rule, so they cannot disagree with the sim. The
+  prompt also reads `ship.dockContact`: while a berthed episode is open it
+  holds back the refusal hints, so a client needs that field to show the
+  same line. A server can call it to check a moor request before calling
+  `moor`. The dock sensor (`dockContact` in `contact.js`) reports no touch for
+  a ship with a non-finite position, velocity, yaw or bank, so `dockStrike`
+  never strikes it; an open episode then counts clear ticks and ends. That is
+  true of the dock rule alone. `step` never refuses a non-finite ship or player
+  pose; only the dock sensor and the debris spawner skip one. At the start of
+  every tick it calls `groundAt` with the
   player's x and z (the previous-floor lookup), and `groundAt` returns null when
   x or z is infinite and otherwise throws when either is NaN. While a ship stays
   moored, `fly` puts it back on its berth with zero velocity and zero turn rate
@@ -223,20 +233,22 @@ William can build on.
   `ship.foundered` is `null` or `{ since, dock }`: `since` is the `state.time`
   of the founder and `dock` the index in `terrain.js` `docks` the ship will be
   recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
-  at (0 at the start). `ship.recoveredAt` is `null` or the `state.time` of the
-  last recovery. `step` founders the ship when its root part is at 0 health and
-  recovers it after `FOUNDER_DELAY` or at the altitude floor, moored through
-  `moor` (so `castOffArmed` is `false` and the berth episode is open). Of the
-  out-of-band calls only `moor` writes one of these fields, `lastDock`; no
-  command sets them. `lastDock` and `foundered.dock` name a dock only when the
-  value is an integer that is an own index of `docks` (`Number.isInteger` and
-  `Object.hasOwn`); anything else, the string `"1"` included, means dock 0, and
-  a `foundered` record without a finite `since` recovers on the next tick.
-  `step` checks the record after it adds `DT` to `state.time`, so a `since`
-  later than `state.time + DT` also recovers on the next tick. A `since` at
-  most one tick ahead (up to and including `state.time + DT`) is waited out
-  like a real founder: `FOUNDER_DELAY` from `since`, or the altitude floor. A
-  JSON round trip mid-founder continues identically (`test/founder.test.js`).
+  at (0 at the start); a shore moor leaves it. A recovery writes a dock berth,
+  `kind` `"dock"` with its post's `anchor`. `ship.recoveredAt` is `null` or
+  the `state.time` of the last recovery. `step` founders the ship when its
+  root part is at 0 health and recovers it after `FOUNDER_DELAY` or at the
+  altitude floor, moored through `moor` (so `castOffArmed` is `false` and the
+  berth episode is open). Of the out-of-band calls only `moor` writes one of
+  these fields, `lastDock`; no command sets them. `lastDock` and
+  `foundered.dock` name a dock only when the value is an integer that is an own
+  index of `docks` (`Number.isInteger` and `Object.hasOwn`); anything else, the
+  string `"1"` included, means dock 0, and a `foundered` record without a finite
+  `since` recovers on the next tick. `step` checks the record after it adds `DT`
+  to `state.time`, so a `since` later than `state.time + DT` also recovers on
+  the next tick. A `since` at most one tick ahead (up to and including
+  `state.time + DT`) is waited out like a real founder: `FOUNDER_DELAY` from
+  `since`, or the altitude floor. A JSON round trip mid-founder continues
+  identically (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -265,12 +277,15 @@ be read as having pre-committed their design.
   `snapshot()`/`restore()` pair. Earlier notes that one was merged were
   incorrect — it is not in the tree. A codec must also carry
   non-obvious scalar state beyond pose/velocity that is easy to miss:
-  `sailTrim` and `reef`, the berth `ship.moored` (`null` or a plain
-  `{ x, y, z }`), `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
-  `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, the
-  founder fields `foundered`, `lastDock` and `recoveredAt`, the debris id
-  counter `debrisNextId`, without which a restored state would reuse
+  `sailTrim` and `reef`, `power`/`fuel` and their maxima
+  (`maxPower`/`maxFuel`), `altitudeTarget` and `altitudeManual`, the trial
+  fields (`trialTime`, `dockingSpeed`, `trialRunning`), the berth
+  `ship.moored` (`null`, or `{ x, y, z, kind, anchor }`: the held position,
+  `kind` `"dock"` or `"shore"`, and `anchor` the plain `{ x, y, z }` the rope
+  ties to; a berth saved before shores, with no `kind`, is a dock, and casting
+  off from it starts a trial), the cast-off arming `castOffArmed`, the founder
+  fields `foundered`, `lastDock` and `recoveredAt`, the debris id counter
+  `debrisNextId`, without which a restored state would reuse
   ids, and the dock contact episode `ship.dockContact` (`null` or
   `{ dock, clear, struck, berthed }`: `dock` is an index into `terrain.js`
   `docks`, `clear` counts whole ticks clear of that dock and its berth, `struck`

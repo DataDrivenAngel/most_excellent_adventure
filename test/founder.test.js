@@ -3,6 +3,7 @@ import test from "node:test";
 import { FOUNDER_DELAY, FOUNDER_SINK, founderLabel, RECOVERED_SHOW } from "../src/founder.js";
 import { cell, example, lookout, piece, supported } from "../src/hull.js";
 import { mooringButton, mooringPrompt } from "../src/moor-prompt.js";
+import { dockPost } from "../src/mooring-layout.js";
 import { damage, starter } from "../src/parts.js";
 import {
   ALTITUDE_FLOOR,
@@ -32,6 +33,14 @@ const HULLS = { starter, custom: () => example(true) };
 const DELAY_TICKS = Math.round(FOUNDER_DELAY / DT);
 
 const finite = (v) => [v.x, v.y, v.z].every(Number.isFinite);
+
+// The dock berth moor() writes at a dock's point: the held position, kind
+// "dock" and the top of the dock's post the rope ties to.
+function berth(dock) {
+  const post = dockPost(docks.indexOf(dock));
+  const anchor = { x: post.x, y: post.y + post.height, z: post.z };
+  return { x: dock.x, y: dock.y, z: dock.z, kind: "dock", anchor };
+}
 
 // Every number reachable from `value` is finite.
 function assertFinite(value, label, path = "state") {
@@ -359,7 +368,7 @@ test("recovery moors the ship at its last dock, repaired, refilled and cleared",
   assert.equal(ship.foundered, null, "recovered");
   const dock = docks[0];
   assert.deepEqual(ship.pos.toArray(), [dock.x, dock.y, dock.z]);
-  assert.deepEqual(ship.moored, { x: dock.x, y: dock.y, z: dock.z });
+  assert.deepEqual(ship.moored, berth(dock));
   assert.deepEqual(ship.vel.toArray(), [0, 0, 0]);
   for (const field of ["yaw", "turn", "bank", "rollRate", "drive", "trialTime"])
     assert.equal(ship[field], 0, field);
@@ -411,7 +420,7 @@ test("a founder recovers at the dock the ship last moored at", () => {
   assert.equal(s.ship.foundered.dock, 1);
   untilRecovered(s);
   assert.deepEqual(s.ship.pos.toArray(), [far.x, far.y, far.z]);
-  assert.deepEqual(s.ship.moored, { x: far.x, y: far.y, z: far.z });
+  assert.deepEqual(s.ship.moored, berth(far));
   assert.equal(s.ship.lastDock, 1);
 });
 
@@ -476,12 +485,12 @@ test("a pilot holding thrust through a founder and recovery stays moored", () =>
   assert.ok(s.ship.foundered);
   untilRecovered(s, held);
   const dock = docks[0];
-  assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z });
+  assert.deepEqual(s.ship.moored, berth(dock));
   assert.equal(s.ship.castOffArmed, false);
   assert.deepEqual(s.ship.dockContact, { dock: 0, clear: 0, struck: 0, berthed: true });
   assert.equal(s.piloting, false);
   step(s, held);
-  assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z }, "first tick after");
+  assert.deepEqual(s.ship.moored, berth(dock), "first tick after");
   assert.equal(s.ship.trialRunning, false);
   for (let i = 0; i < 60; i++) step(s, held);
   assert.ok(s.ship.moored, "still moored a second later");
@@ -832,7 +841,7 @@ for (const field of ["lastDock", "foundered.dock"]) {
     for (const bad of BAD_DOCKS) {
       const label = `${field} ${typeof bad} ${String(bad)}`;
       const s = recoverWith(field, bad);
-      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assert.deepEqual(s.ship.moored, berth(home), label);
       assert.equal(s.ship.lastDock, 0, label);
       assertFinite(s, label);
       assert.ok(finite(s.ship.pos) && finite(s.player.pos), label);
@@ -849,7 +858,7 @@ for (const field of ["lastDock", "foundered.dock"]) {
     for (const index of [0, 1]) {
       const s = recoverWith(field, index);
       const dock = docks[index];
-      assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z }, `dock ${index}`);
+      assert.deepEqual(s.ship.moored, berth(dock), `dock ${index}`);
       assert.equal(s.ship.lastDock, index);
     }
   });
@@ -885,7 +894,7 @@ test("a corrupt founder record is recovered on the next tick", () => {
       s.ship.foundered = record;
       assert.doesNotThrow(() => step(s), `${label}: step threw`);
       assert.equal(s.ship.foundered, null, `${label}: not recovered`);
-      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assert.deepEqual(s.ship.moored, berth(home), label);
       assertFinite(s, label);
     }
   }
@@ -919,7 +928,7 @@ test("a founder record from the future is recovered within a tick", () => {
         step(copy);
       }
       assert.equal(s.ship.foundered, null, `${label}: not recovered`);
-      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assert.deepEqual(s.ship.moored, berth(home), label);
       assertFinite(s, label);
       for (let i = 0; i < 60; i++) {
         step(s, { thrust: 1 });
