@@ -131,7 +131,8 @@ function wreck(s) {
 // Steps a wreck until the tick after its recovery, walking the state and
 // round-tripping the founder record through JSON on every tick, the trim and
 // reef keys pressed throughout; `before` runs ahead of each step. Returns the
-// ticks the ship stayed foundered.
+// ticks the ship stayed foundered. The tick after the recovery takes one NaN
+// and one infinite trim step.
 function fallAndRecover(s, label, before = () => {}) {
   const limit = Math.round(FOUNDER_DELAY / DT) + 2;
   let fell = 0;
@@ -152,6 +153,10 @@ function fallAndRecover(s, label, before = () => {}) {
       );
     } else if (was) {
       assert.equal(s.ship.recoveredAt, s.time, `${label}: recovered on tick ${tick}`);
+      const trim = s.ship.sailTrim;
+      trimSail(s, Number.NaN);
+      trimSail(s, Number.POSITIVE_INFINITY);
+      assert.equal(s.ship.sailTrim, trim, `${label}: the sound ship ignored the non-finite steps`);
       step(s);
       assertPlainState(s, `${label}, the tick after recovery`);
       return fell;
