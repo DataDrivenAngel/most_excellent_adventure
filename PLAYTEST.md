@@ -223,7 +223,7 @@ engines idle.
   nearest your ship.
 - **Hull lost:** ram the practice island again and again until the hull reaches
   0%. Look for: the guide reads "Hull lost · sinking", you are put off the helm
-  and cannot take it, and thrust, steering and lift do nothing. The ship falls
+  and cannot take it, and thrust, steering, lift, trim and reef do nothing. The ship falls
   out of the sky and you ride it down on the deck; jump or grapple off if you
   want to. A few seconds later the ship is back in the berth of the last dock
   you moored at, moored, with every part at 100%. The guide reads "Recovered at

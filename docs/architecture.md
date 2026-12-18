@@ -131,8 +131,8 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef`, `ship.altitudeTarget` and the mooring state
-directly, rather than passing them through the `step` input object. The
+`ship.sailTrim` and `ship.reef` (through `trimSail` and `reefSail`),
+`ship.altitudeTarget` and the mooring state directly, rather than passing them through the `step` input object. The
 simulation never imports `game.js` or the renderer. Input always flows in as
 plain data, and state always flows out as plain data.
 

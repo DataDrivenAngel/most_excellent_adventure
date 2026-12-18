@@ -115,7 +115,10 @@ model existed.
   root keel) is at 0 health, `step` founders the ship on that tick.
   `ship.foundered` becomes `{ since, dock }`: the time it foundered and the dock
   it will come back to. A foundered ship has lost all lift and control. Engines,
-  sail drive, steering, lift commands and the altitude hold do nothing. The
+  sail drive, steering, lift commands and the altitude hold do nothing. The sail
+  force uses trim 0 and full sail whatever trim and reef are set to, and the
+  trim and reef keys (`trimSail`, `reefSail`) change nothing, so the sail is set
+  as before once the ship is recovered. The
   pilot is put off the helm, the helm cannot be taken, `moor` refuses and
   `mooringCheck` reports `"foundered"`. A crosswind still pushes the ship
   sideways. In the lift-limit step of `fly()` its altitude falls at
@@ -130,7 +133,8 @@ model existed.
   design can replace it. The ship is recovered `FOUNDER_DELAY` (6 s) after the
   founder, or on the tick after the hull reaches the altitude floor, whichever
   comes first. It is put in the berth of the dock it last moored at
-  (`ship.lastDock`, set by `moor`, 0 at the start), moored through `moor`, at
+  (`ship.lastDock`, set by `moor`, 0 at the start; a value that is not a dock
+  index means dock 0), moored through `moor`, at
   rest, heading 0. It is a fresh berth: the cast-off is not armed, so keys held
   through the founder do not cast it off. Every part still fitted goes back to
   100 health, as Repair all does. Parts that broke away stay lost. Power and
