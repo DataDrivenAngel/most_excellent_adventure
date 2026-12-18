@@ -131,6 +131,13 @@ browser side reads the simulation state and draws it.
 - `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
   while the ship is free, and the mooring rope while it is moored. Read-only;
   no colliders.
+- `src/grapple-view.js` — the grapple cord and a small hook. A new rope, or a
+  switch to an anchor the grapple button would not call the same one
+  (`sameAnchor`), fires the hook from the hand on the sim clock
+  (`state.time`), so a paused game freezes it. In flight the cord runs from
+  the hand to the hook; once landed the hook rests on the anchor and the cord
+  sags as it always has. `render` in `game.js` makes one call to it. Read-only;
+  the sim's rope starts pulling at once.
 - `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
   `game.js` also uses for the VMG readout, and `buoyParts()`, the drawn mark as
   plain data (banded float, staff, ball top mark, line and balloon). No

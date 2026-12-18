@@ -58,7 +58,8 @@ function todaysCord(point, end, length) {
     segment.scale.y = dir.length() + 0.002;
     segment.quaternion.setFromUnitVectors(up, dir.normalize());
     segment.updateMatrix();
-    out.push(segment.matrix.elements.slice());
+    // An instanced mesh stores each matrix as 32-bit floats.
+    out.push(Array.from(new Float32Array(segment.matrix.elements)));
     start = next;
   }
   return out;
@@ -190,6 +191,7 @@ test("a paused clock draws the same frame", () => {
   const t = START + shot.flightTime(distance) * 0.4;
   v.update(rope(far), far, hand, t);
   const cord = matrices(v.cord);
+  v.hook.updateMatrixWorld(true);
   const hook = v.hook.matrixWorld.clone();
   v.update(rope(far), far, hand, t);
   v.hook.updateMatrixWorld(true);

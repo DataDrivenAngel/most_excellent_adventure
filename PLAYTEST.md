@@ -70,7 +70,9 @@ on screen yet.
 ## 2. Grapple and swing
 
 - Aim at a ship spar or a green-topped island within 24 m. **Right click** (or
-  press **F**) when the reticle turns ready. Look for: a cord springs taut and
+  press **F**) when the reticle turns ready. Look for: a small dark blue hook
+  shoots from your hand to the target with the cord flying out behind it,
+  lands in under a fifth of a second, and the cord then hangs as before while
   you swing from it.
 - A grapple ring is picked only while the reticle is on it (within 8 degrees).
   Look for: aiming beside a ring grapples the surface you aim at, not the ring.
@@ -87,6 +89,15 @@ on screen yet.
   rope moves straight to the new target with no release in between. The footer
   says **Switch**. Right click while aiming at nothing (or the same anchor) lets
   go; the footer says **Release**.
+- Watch the hook in a browser (no test can judge how it looks): a short shot
+  (2 to 3 m) and a long shot (near 24 m), each in first and third person (**V**).
+  Look for: the hook leaves the glove (first person) or the hand (third
+  person), the cord stays tied to it in flight, and it lands on the target
+  and stays there. Judge whether the step from the taut cord in flight to its
+  settled sag reads as one motion. Switch to a new target while the hook is
+  still in the air. Look for: the hook flies again from the hand to the new target.
+  Grapple a ring on the ship while it moves. Look for: the hook lands on the
+  ring and stays on it.
 - Let go with **Space**, **F** or right click. Look for: you keep your momentum.
 - Jump, air jump, grapple, then let go. Look for: one more air jump is
   available after each grapple, and only one.
@@ -247,6 +258,9 @@ engines idle.
 - **Mooring rope through rock:** moored below dock height (the berth allows
   down to 4 m below), the rope from the hull to the post can run through the
   island's cliff. That is expected for now.
+- **Grapple pull before the hook lands:** the rope pulls from the moment you
+  grapple, up to 0.15 s before the hook is seen to land. The hook's flight is
+  drawn only; the sim ties the rope at once.
 
 ## When something feels wrong
 
