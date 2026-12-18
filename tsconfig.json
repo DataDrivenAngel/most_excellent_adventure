@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "types": []
+  },
+  "include": ["scripts/thresholds.js", "src/aero.js", "src/hud-format.js", "src/trial-format.js"]
+}

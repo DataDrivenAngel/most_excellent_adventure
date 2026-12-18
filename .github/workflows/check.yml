@@ -3,19 +3,66 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
+      - name: Lockfile must use only the public npm registry
+        run: |
+          if grep -E '"resolved": "' package-lock.json | grep -vE '"resolved": "https://registry\.npmjs\.org/'; then
+            echo 'package-lock.json has a non-npmjs resolved URL' >&2
+            exit 1
+          fi
       - run: npm ci
-      - run: npm run check
+      - name: Check against the PR base or previous push
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
+          # The milestone predates this check. Bootstrap its first landing
+          # from the reviewed integration revision, including a squash merge.
+          if [[ "$GITHUB_REF" == refs/pull/8/merge ]] ||
+             { [[ "$GITHUB_REF" == refs/heads/main && -f src/aero.js ]] &&
+               ! git cat-file -e "$BASE:src/aero.js" 2>/dev/null; }; then
+            BASE=3a8e95af42dc03fbb9437a63cadcb4a394895113
+          fi
+          QUALITY_BASE="$BASE" npm run check
       - name: Check the static release
         run: |
           test -s index.html
           cmp node_modules/three/build/three.core.min.js vendor/three.core.min.js
           cmp node_modules/three/build/three.module.min.js vendor/three.module.min.js
+
+  exception-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify independent approval for new or revised exceptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/quality.js
