@@ -185,6 +185,19 @@ test("missing ground round a foot is skipped, and with none the centre ground de
   assert.equal(layout.postFoot(1, 0, centreGone), null);
 });
 
+// Three rules the plane tests above cannot tell apart from their look-alikes: a
+// missing edge point is skipped, not read as height 0; the centre's own ground
+// is in the minimum; and a missing centre means no post, whatever the edge.
+test("off a plane, the foot skips missing edge ground, counts the centre and needs it", () => {
+  const raisedHalf = (x) => (x > 0.01 ? null : 1 - 0.5 * x);
+  assert.equal(layout.postFoot(0, 0, raisedHalf), 0.99, "height 1, downhill half missing");
+  const pit = (x, z) => Math.hypot(x, z);
+  const inPit = layout.postFoot(0, 0, pit);
+  assert.ok(inPit <= -0.01, `a pit under the centre: foot ${inPit}`);
+  const hole = (x, z) => (Math.hypot(x, z) < 0.05 ? null : 0.2);
+  assert.equal(layout.postFoot(0, 0, hole), null, "a hole under the centre only");
+});
+
 test("each post stands clear of the island's triangle seams", () => {
   // groundAt picks a wedge by angle, so a point on a seam can miss in one
   // engine and hit in another. A post 5 cm off in any direction is still on
