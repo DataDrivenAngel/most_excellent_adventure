@@ -3,7 +3,7 @@ import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { collide } from "../src/contact.js";
 import { example } from "../src/hull.js";
-import { dockPost, mooringLine, shoreAnchor } from "../src/mooring-layout.js";
+import { dockPost, mooringLine, shoreAnchors } from "../src/mooring-layout.js";
 import { createState, install, moor, mooringCheck, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks, groundAt, islands } from "../src/terrain.js";
 import * as cases from "./mooring-cases.js";
@@ -149,7 +149,7 @@ test("the shore check reports the anchor, the hull's gap and the rise as plain d
   assert.equal(check.ok, true);
   assert.equal(check.kind, "shore");
   assert.equal(check.dock, null);
-  const shore = shoreAnchor(s.ship.pos.x, s.ship.pos.z, s.ship.pos.y);
+  const shore = shoreAnchors(s.ship.pos.x, s.ship.pos.z, s.ship.pos.y)[1];
   assert.deepEqual(check.anchor, { x: shore.x, y: shore.y, z: shore.z });
   assert.equal(check.rise, shore.rise);
   assert.ok(check.distance >= 0 && check.distance <= check.radius, `gap ${check.distance}`);
@@ -208,7 +208,7 @@ test("a dock in reach wins; just outside the berth near island 0 the shore is of
   const shore = mooringCheck(outside);
   assert.equal(shore.kind, "shore");
   assert.equal(shore.ok, true);
-  assert.equal(shoreAnchor(home.x + 5, home.z + 3, home.y).island, 0);
+  assert.equal(shoreIsland(shore.anchor), 0);
 });
 
 // The shore as a site for the shared cast-off cases: leaving starts no trial.

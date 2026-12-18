@@ -79,22 +79,15 @@ export function postFor(dock) {
   return y === null ? null : { ...point, y, height: POST_HEIGHT };
 }
 
-// The tie point at the shore nearest (x, z): the rim point of the island whose
-// rim is nearest, chosen and pulled inland as for a dock post, so a new island
-// in the table gets a shore with no new code. `distance` is horizontal from
-// (x, z) to that rim point (`edge`), `rise` is y minus the ground at the anchor.
-// Null for non-finite input or when no island has ground there.
-export function shoreAnchor(x, z, y) {
-  let best = null;
-  for (const shore of shoreAnchors(x, z, y))
-    if (shore && (!best || shore.distance < best.distance)) best = shore;
-  return best;
-}
-
-// shoreAnchor for each island in table order, or an empty list for non-finite
-// input. An island's entry is null where the ground misses. Every entry is null
-// when (x, z) is inside any island's rim: a ship ties up beside an island, never
-// over a top, not even to the shore of a neighbour across a channel.
+// Each island's tie point at its shore nearest (x, z), in table order: the rim
+// point nearest (x, z), chosen and pulled inland as for a dock post, so a new
+// island in the table gets a shore with no new code. `distance` is horizontal
+// from (x, z) to that rim point (`edge`), `rise` is y minus the ground at the
+// anchor. Which island is the shore is the mooring check's choice, by the
+// hull's gap. An empty list for non-finite input; an island's entry is null
+// where the ground misses. Every entry is null when (x, z) is inside any
+// island's rim: a ship ties up beside an island, never over a top, not even to
+// the shore of a neighbour across a channel.
 export function shoreAnchors(x, z, y) {
   if (!finite(x, z, y)) return [];
   if (rims.some((rim) => insideRim(rim, x, z))) return islands.map(() => null);

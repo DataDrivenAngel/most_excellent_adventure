@@ -104,8 +104,8 @@ browser side reads the simulation state and draws it.
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
 - `src/mooring-layout.js` — pure mooring layout: `dockPost(i)` puts a post on
-  each dock's island just inside the rim, `shoreAnchor(x, z, y)` and
-  `shoreAnchors` find the tie point on an island's shore from its geometry, and
+  each dock's island just inside the rim, `shoreAnchors(x, z, y)` finds each
+  island's tie point on its shore from its geometry, and
   `mooringLine(state)` gives the line from the moored hull's nearest tie point
   (skipping any tucked under an island) to the post top or the top of a stake
   at the shore anchor, and `ropePoints(line)` the points the rope is drawn

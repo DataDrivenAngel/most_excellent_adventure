@@ -4,9 +4,9 @@ import { groundAt, islands } from "../src/terrain.js";
 
 const layout = await import("../src/mooring-layout.js");
 
-// shoreAnchor(x, z, y): the tie point on the top of the island whose rim is
-// nearest (x, z), found from the island geometry alone. Every island in the
-// table gets one, so the tests walk `islands` rather than naming any.
+// shoreAnchors(x, z, y): each island's tie point on its top nearest (x, z),
+// found from the island geometry alone. Every island in the table gets one, so
+// the tests walk `islands` rather than naming any.
 
 const json = (value) => JSON.parse(JSON.stringify(value));
 // Eight bearings, each half a wedge (of 32) off the seams, where a downward
@@ -29,7 +29,7 @@ test("every island has a shore anchor on its top on every bearing", () => {
       const x = land.x + (rim + 3) * Math.cos(a);
       const z = land.z + (rim + 3) * Math.sin(a);
       const label = `island ${index} bearing ${((a * 180) / Math.PI).toFixed(0)}`;
-      const shore = layout.shoreAnchor(x, z, land.y + 1);
+      const shore = layout.shoreAnchors(x, z, land.y + 1)[index];
       assert.ok(shore, label);
       assert.equal(shore.island, index, label);
       assert.equal(shore.y, groundAt(shore.x, shore.z), label);
@@ -50,11 +50,11 @@ test("each shore anchor stands clear of the wedge seams", () => {
   for (const [index, land] of islands.entries()) {
     for (const a of BEARINGS) {
       const rim = rimAlong(land, a);
-      const shore = layout.shoreAnchor(
+      const shore = layout.shoreAnchors(
         land.x + (rim + 2) * Math.cos(a),
         land.z + (rim + 2) * Math.sin(a),
         land.y,
-      );
+      )[index];
       for (const [dx, dz] of [
         [0.05, 0],
         [-0.05, 0],
@@ -68,26 +68,31 @@ test("each shore anchor stands clear of the wedge seams", () => {
   }
 });
 
-test("the anchor belongs to the island whose rim is nearest", () => {
-  // Halfway between two islands' centres, nudged toward the second.
+test("one entry per island, each on its own island and measured from the query", () => {
+  // Between two islands' centres, nudged toward the second.
   const [a, b] = [islands[1], islands[2]];
   const x = a.x + (b.x - a.x) * 0.6;
   const z = a.z + (b.z - a.z) * 0.6;
-  const shore = layout.shoreAnchor(x, z, 0);
-  assert.ok(shore);
-  // Clear margins here (about 8 m against 14 m), so the radius is close enough.
+  const shores = layout.shoreAnchors(x, z, 0);
+  assert.equal(shores.length, islands.length);
+  for (const [index, shore] of shores.entries()) {
+    if (!shore) continue;
+    assert.equal(shore.island, index);
+    assert.equal(shore.distance, Math.hypot(shore.edge.x - x, shore.edge.z - z));
+  }
+  // Clear margins here (about 8 m against 14 m), so the radius ranks them.
   const d = (land) => Math.hypot(x - land.x, z - land.z) - land.r;
-  const nearest = islands.indexOf(islands.reduce((m, l) => (d(l) < d(m) ? l : m)));
-  assert.equal(shore.island, nearest);
+  assert.ok(shores[1] && shores[2]);
+  assert.equal(shores[1].distance < shores[2].distance, d(a) < d(b));
 });
 
 test("the anchor is the same on every call", () => {
   const land = islands[3];
-  const first = layout.shoreAnchor(land.x + 30, land.z + 4, 1);
-  assert.deepEqual(layout.shoreAnchor(land.x + 30, land.z + 4, 1), first);
+  const first = layout.shoreAnchors(land.x + 30, land.z + 4, 1);
+  assert.deepEqual(layout.shoreAnchors(land.x + 30, land.z + 4, 1), first);
 });
 
-test("garbage in gives null, never a throw", () => {
+test("garbage in gives an empty list, never a throw", () => {
   for (const args of [
     [Number.NaN, 0, 0],
     [0, Number.NaN, 0],
@@ -100,6 +105,6 @@ test("garbage in gives null, never a throw", () => {
     [null, null, null],
     [{}, [], true],
   ]) {
-    assert.equal(layout.shoreAnchor(...args), null, JSON.stringify(args));
+    assert.deepEqual(layout.shoreAnchors(...args), [], JSON.stringify(args));
   }
 });
