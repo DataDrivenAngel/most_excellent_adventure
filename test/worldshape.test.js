@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { dockLanding, docks } from "../src/terrain.js";
+import { dockPost, POST_FOOT, postFoot } from "../src/mooring-layout.js";
+import { dockLanding, docks, groundAt } from "../src/terrain.js";
 import {
   AUTHORED,
   cellIslands,
@@ -623,4 +624,49 @@ test("a descriptor or a shape is read once, so a getter cannot change it midway"
   const faces = shapeTriangles(shape.object);
   assert.deepEqual(faces, shapeTriangles(expected));
   assertFinite(faces, "faces");
+});
+
+test("every dock keeps a post on its own island's ground in every seeded world", () => {
+  for (let i = 0; i < docks.length; i++) {
+    const post = dockPost(i);
+    assert.notEqual(post, null, `dock ${i} has no post`);
+    const ground = groundAt(post.x, post.z);
+    assert.ok(Number.isFinite(ground) && post.y <= ground && post.y > ground - 0.1, `dock ${i}`);
+    for (const seed of SEEDS) {
+      // The ground under the post comes from the authored island only: no
+      // generated footprint reaches it, so routing ground by cell keeps it.
+      const near = islandsNear(seed, post.x, post.z, 1);
+      const ids = near.map((island) => island.id);
+      assert.deepEqual(ids, [`home:${docks[i].island}`], `dock ${i} seed ${seed}`);
+    }
+  }
+});
+
+test("a generated rim has room for a post on every segment", () => {
+  // The rule postFor uses on an authored island, applied to the shape's rim:
+  // a point a quarter to three quarters along a rim segment, moved 1 m toward
+  // the centre, must have ground under the whole foot.
+  for (const d of MANY) {
+    const shape = islandShape(d);
+    const rim = shape.rings[RINGS - 1];
+    const ground = (x, z) => shapeGroundAt(shape, x, z);
+    for (let i = 0; i < SECTORS; i++) {
+      const a = rim[i];
+      const b = rim[(i + 1) % SECTORS];
+      for (const t of [0.25, 0.5, 0.75]) {
+        const px = a[0] + t * (b[0] - a[0]);
+        const pz = a[2] + t * (b[2] - a[2]);
+        const inward = Math.sqrt((d.x - px) ** 2 + (d.z - pz) ** 2);
+        const x = px + ((d.x - px) / inward) * 1;
+        const z = pz + ((d.z - pz) / inward) * 1;
+        const foot = postFoot(x, z, ground);
+        assert.ok(foot !== null && foot <= ground(x, z), `${d.id} segment ${i} at ${t}`);
+        for (let k = 0; k < 8; k++) {
+          const angle = (k * Math.PI) / 4;
+          const edge = ground(x + POST_FOOT * Math.cos(angle), z + POST_FOOT * Math.sin(angle));
+          assert.ok(edge !== null && foot <= edge, `${d.id} segment ${i} foot edge ${k}`);
+        }
+      }
+    }
+  }
 });
