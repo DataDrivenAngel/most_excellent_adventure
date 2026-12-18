@@ -77,3 +77,28 @@ test("past the cap the oldest bodies are evicted, the newest kept, and no id ret
     Array.from({ length: made - DEBRIS_CAP }, (_, i) => i),
   );
 });
+
+test("across refits that each overflow the cap in one tick, ids stay unique and run on", () => {
+  // A renderer keyed by id must never see one id name two bodies.
+  const s = createState();
+  const land = islands[3];
+  s.ship.pos.set(land.x, groundAt(land.x, land.z) + 4, land.z);
+  const seen = new Set();
+  let made = 0;
+  for (let refit = 0; refit < 3; refit++) {
+    install(s, example(true), refit === 0);
+    assert.deepEqual(s.ship.debris, [], "a refit clears the bodies");
+    assert.equal(s.ship.debrisNextId, made, "and keeps the counter");
+    const ids = breakable(s.ship.parts);
+    assert.ok(ids.length > DEBRIS_CAP, `fixture: ${ids.length} parts break at once`);
+    for (const id of ids) s.ship.parts[id].health = 0;
+    step(s);
+    made += ids.length;
+    const live = s.ship.debris.map((d) => d.id);
+    const kept = Array.from({ length: DEBRIS_CAP }, (_, i) => made - DEBRIS_CAP + i);
+    assert.deepEqual(live, kept, `refit ${refit}: the oldest of the burst made room`);
+    for (const id of live) assert.ok(!seen.has(id), `refit ${refit}: id ${id} seen before`);
+    for (const id of live) seen.add(id);
+  }
+  assert.equal(seen.size, 3 * DEBRIS_CAP);
+});

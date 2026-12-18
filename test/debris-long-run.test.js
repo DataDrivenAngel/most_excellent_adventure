@@ -12,13 +12,14 @@ import { createState, DT, install, step } from "../src/sim.js";
 import { groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
-// Debris through long runs, fast ships, refits and JSON restores. Debris is
-// made the way the game makes it: a part's health reaches 0 and the next step
-// sheds it. The bodies-only JSON copy drives debris.js directly, to reach the
-// lifetime cheaply. The rock sweep is in debris-rock-sweep.test.js and the HUD
-// label in debris-hud-label.test.js, so node runs them in parallel. Fixed
-// inputs and a seeded PRNG only. Set SKYLARK_FULL_SOAK=1 to run the whole-state
-// JSON copy through the 20 s body lifetime instead of 2 s past the copy.
+// Debris through long runs, fast ships and JSON restores. Debris is made the
+// way the game makes it: a part's health reaches 0 and the next step sheds it.
+// The bodies-only JSON copy drives debris.js directly, to reach the lifetime
+// cheaply. The rock sweep is in debris-rock-sweep.test.js and the HUD label in
+// debris-hud-label.test.js, and the cap overflow, with refits, in
+// debris-eviction.test.js, so node runs them in parallel. Fixed inputs and a
+// seeded PRNG only. Set SKYLARK_FULL_SOAK=1 to run the whole-state JSON copy
+// through the 20 s body lifetime instead of 2 s past the copy.
 
 const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const COPY_TICKS = FULL ? 1300 : 120;
@@ -49,7 +50,8 @@ function customAt(at = OPEN_AIR, wide = true) {
   return s;
 }
 
-test("over a long run, ids stay unique and ascending and never return after eviction", () => {
+test("over a long run, ids stay unique and ascending and never return", () => {
+  // The run reaches the cap but never passes it; debris-eviction.test.js does.
   const rand = prng(7);
   const s = customAt([0, 0, -20], true);
   s.ship.vel.set(4, 0, 1);
@@ -187,25 +189,4 @@ test("a JSON copy of bodies alone continues bit-identically until they expire", 
   }
   assert.ok(rested, "fixture: bodies came to rest after the copy");
   assert.equal(a.debris.length, 0, "fixture: every body expired");
-});
-
-test("debris ids stay unique across refits while bodies are still falling", () => {
-  // A renderer keyed by id must never see one id name two bodies.
-  const s = customAt();
-  const seen = [];
-  for (let refit = 0; refit < 4; refit++) {
-    if (refit > 0) {
-      install(s, example(true), false);
-      s.ship.pos.set(...OPEN_AIR);
-    }
-    s.ship.parts[breakable(s.ship.parts)[0]].health = 0;
-    step(s);
-    assert.ok(s.ship.debris.length > 0, `fixture: refit ${refit} shed a body`);
-    for (const { id } of s.ship.debris) if (!seen.includes(id)) seen.push(id);
-  }
-  assert.deepEqual(
-    seen,
-    [...new Set(seen)].sort((a, b) => a - b),
-  );
-  assert.equal(seen.length, 4, `ids ${seen}`);
 });
