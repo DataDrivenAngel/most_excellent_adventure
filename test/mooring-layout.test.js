@@ -213,9 +213,11 @@ test("a starter with one placed piece still ties off from its near rail", () => 
       const s = mooredAt(index, parts);
       for (let k = 0; k < 16; k++) {
         s.ship.yaw = (k * Math.PI) / 8;
-        const { length } = layout.mooringLine(s);
+        const line = layout.mooringLine(s);
         const label = `dock ${index} ${p.type}@${p.x},${p.y},${p.z} r${p.rotation} yaw step ${k}`;
-        assert.ok(length <= lengths[k] + 1e-9, `${label}: ${length} m, bare ${lengths[k]} m`);
+        assert.ok(line.length <= lengths[k] + 1e-9, `${label}: ${line.length} m, bare ${lengths[k]} m`);
+        // Cleats and the placed piece together: the nearest of all of them.
+        near(line.from, nearestCandidate(s.ship, line.to), label);
       }
     }
   }
