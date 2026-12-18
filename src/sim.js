@@ -18,7 +18,14 @@ import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { circlesGap, collide, dockContact, hullCircles, liveColliders } from "./contact.js";
+import {
+  circlesGap,
+  collide,
+  dockContact,
+  hullCircles,
+  hullReach,
+  liveColliders,
+} from "./contact.js";
 import { repairDebrisId, spawnDebris, stepDebris } from "./debris.js";
 import { dockPost, overTop, shoreAnchors } from "./mooring-layout.js";
 import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
@@ -150,20 +157,20 @@ function berthCheck(ship) {
 
 // Of each island's shore anchor (nearest the ship's origin), the one whose rim
 // point lies nearest the hull, with that gap; so a ship in a channel ties up to
-// the shore its hull is beside. The colliders are built once. An island is
-// skipped when its rim cannot come within SHORE_REACH of any sphere (by its
-// corner farthest from the centre and the sphere edge farthest from the ship's
-// origin, plus a margin for rounding): that gap is out of reach, and an island
-// in reach always beats it, so the berth is chosen exactly as without the skip.
+// the shore its hull is beside. An island is skipped when its rim cannot come
+// within SHORE_REACH of any sphere (by its corner farthest from the centre and
+// hullReach, the farthest a sphere edge can lie from the ship's origin, plus a
+// margin for rounding): that gap is out of reach, and an island in reach always
+// beats it, so the berth is chosen exactly as without the skip. The colliders
+// are built once, and only when some island is left.
 function nearestShore(ship) {
   let best = { shore: null, gap: null };
   const { x, y, z } = ship.pos;
-  if (overTop(x, z)) return best;
+  if (overTop(x, z) || !ship.parts || typeof ship.parts !== "object") return best;
+  const shores = shoreAnchors(x, z, y, SHORE_REACH + hullReach(ship.parts) + SKIP_SLACK);
+  if (!shores.some(Boolean)) return best;
   const colliders = liveColliders(ship);
   if (colliders.length === 0) return best;
-  const hull = Math.max(...colliders.map((c) => c.local.length() + c.r));
-  const shores = shoreAnchors(x, z, y, SHORE_REACH + hull + SKIP_SLACK);
-  if (!shores.some(Boolean)) return best;
   const circles = hullCircles(ship, colliders);
   for (const shore of shores) {
     const gap = shore && circlesGap(circles, shore.edge.x, shore.edge.z);
