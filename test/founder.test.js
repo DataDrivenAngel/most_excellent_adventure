@@ -714,6 +714,59 @@ test("a player on a ladder is recovered aboard with the climb ended", () => {
   assert.ok(Math.abs(stationOf(s).y) < 1e-6, "feet on the deck");
 });
 
+// A player still on a ladder at the recovery tick is aboard: the climb ends and
+// they stand at the helm station, or on the deck square nearest the ladder's
+// foot on a hull without a helm, and lose any rope. The climb starts 10 ticks
+// before the recovery, so it is under way on that tick (a whole climb takes 63).
+// No action can put a player on a ladder with a rope (nearbyLadder refuses a
+// player on a rope, attach refuses a climber), so the rope fixed under island 3
+// is set by hand on the last foundered tick.
+const LADDER_FOOT = new Vector3(2, 0, 1);
+const LADDER_HULLS = {
+  lookout: { build: lookout, station: (fresh) => stationOf(fresh) },
+  "lookout without a helm": {
+    build: () => {
+      const parts = lookout();
+      delete parts[cell(-2, 0)];
+      return parts;
+    },
+    station: () => LADDER_FOOT,
+  },
+};
+for (const [name, { build, station }] of Object.entries(LADDER_HULLS)) {
+  for (const roped of [false, true]) {
+    const what = roped ? "loses a rope to an island and is put aboard" : "is put aboard";
+    test(`a player mid-climb at the recovery ${what} (${name})`, () => {
+      const fresh = createState();
+      install(fresh, build(), true);
+      const want = station(fresh);
+      const s = createState();
+      install(s, build(), true);
+      s.player.pos.copy(LADDER_FOOT);
+      sink(s);
+      const ticks = untilRecovered(revive(s));
+      for (let i = 0; i < ticks - 10; i++) step(s);
+      assert.ok(s.player.grounded && onDeck(s), "standing on the deck at the ladder");
+      climbLadder(s);
+      assert.ok(s.player.climb, "the ladder is in reach");
+      for (let i = 0; i < 9; i++) step(s);
+      assert.ok(s.ship.foundered, "the last foundered tick");
+      assert.ok(s.player.climb && !s.player.grounded, "still on the ladder");
+      if (roped) s.player.rope = { index: { fixed: { x: 30, y: -6, z: 26 } }, length: 25, pull: 0 };
+      step(s);
+      assert.equal(s.ship.foundered, null, "recovered");
+      assert.equal(s.player.climb, null, "the climb ends");
+      assert.equal(s.player.rope, null, "no rope");
+      assert.ok(s.player.grounded && !s.player.onIsland, "aboard");
+      const at = stationOf(s);
+      assert.ok(at.distanceTo(want) < 1e-9, `at ${at.toArray()}, want ${want.toArray()}`);
+      for (let i = 0; i < 120; i++) step(s);
+      assert.equal(s.player.rope, null, "no rope two seconds later");
+      assert.ok(s.player.grounded && onDeck(s), `off the deck at ${stationOf(s).toArray()}`);
+    });
+  }
+}
+
 test("a founder run is finite every tick and deterministic", () => {
   const run = () => {
     const s = underway(example(true));
