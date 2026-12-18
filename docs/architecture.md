@@ -60,8 +60,8 @@ browser side reads the simulation state and draws it.
   `remainingLift` and `withinLiftLimit` decide whether the fitted lift pods hold
   the ship's weight.
 - `src/aero.js` — sail aerodynamics. The steady `WIND`, `apparentWind`,
-  `apparentSpeed`, `angleOfAttack`, `sailLift` and `sailDrag` in the horizontal
-  plane.
+  `apparentWindAt` (the wind at a mount on a turning ship), `apparentSpeed`,
+  `angleOfAttack`, `sailLift` and `sailDrag` in the horizontal plane.
 - `src/cargo.js` — cargo-mass maths. `crateMass`, `totalCargoMass` and
   `crateWithinCapacity` turn crate contents into kilograms.
 - `src/sail-trials.js` — sail-trial maths: `leeway`, `speedMadeGood` toward a
@@ -72,7 +72,9 @@ browser side reads the simulation state and draws it.
   `clampAltitude`, `formatAltitudeTarget`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
-- `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
+- `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector, and
+  `mastWindsockPose`, the pose in the ship's frame for the apparent wind at the
+  sock's mount (`SOCK_MOUNT`).
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
 - `src/ui-input.js` — numeric-boundary sanitisers for the builder
