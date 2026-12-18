@@ -440,7 +440,7 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #tray { padding-right: 12px; }
   #touch { display: block; touch-action: none; }
   .hook { width: 30px; height: 30px; }
-  #climbLadder {
+  #climbLadder, #mooring {
     position: absolute; bottom: calc(var(--task) + 118px); right: 12px;
     width: min(52vw,200px); min-height: 42px; font-weight: bold;
   }

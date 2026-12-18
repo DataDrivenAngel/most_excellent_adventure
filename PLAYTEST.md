@@ -27,7 +27,7 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | E | Take the helm (on deck, untethered) | Leave the helm |
 | F | Grapple, or release the rope | — |
 | C | Climb a ladder or pull up a deck ledge | — |
-| G | — | Moor / cast off at a dock |
+| G | — | Moor / cast off at a dock (thrust or lift also casts off) |
 | H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
@@ -132,9 +132,24 @@ engines idle.
 
 ## 7. Dock and moor
 
-- Sail slowly up to a dock (one sits east of the practice island). Press **G**.
-  Look for: the status reads **Moored** and the ship holds its berth against the
-  wind.
+- **Leave the dock:** the game starts moored at the home dock. Take the helm
+  (**E**). Look for: the guide reads **G · Cast off (or throttle up)**. On touch
+  it reads **Throttle up to cast off**, and a **Cast off** button shows above the
+  action pad. Press **G**, or give thrust (**W** / **S**) or lift (**Space** /
+  **Q**). Look for: the status no longer reads **Moored** and the ship flies.
+  Steering with **A** / **D** alone keeps the ship moored. On touch the stick
+  has two axes: any drag with real up or down travel is thrust and casts off.
+- **Return to a dock:** sail slowly up to a dock (one sits south of the practice
+  island). Look for: within about three dock radii (12 m) the guide says why a
+  moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
+  moor** or **Closer to moor**. Pressing **G** while too fast does nothing; a
+  fast approach costs health only if the hull touches the dock point (see
+  **Dock strike** below). When the moor would succeed it reads
+  **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
+  button). Look for: the status reads **Moored** and the ship holds its berth
+  against the wind. Keys still held from the approach do not cast off: the
+  guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
+  off**) until you let go, then throttle casts off again.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
   holds the ship.
@@ -150,8 +165,9 @@ engines idle.
   later in the same pass can lower that part's health again; that is still one
   strike. Staying in contact or brushing the dock again before you leave its
   berth adds no more damage unless it is harder than the first. Casting off from
-  a berth and leaving under full power takes none. (The dock has no model yet;
-  the strike point is the dock point itself.)
+  a berth and leaving under full power takes none, also when you moored with
+  **W** held, let go and then throttled out. (The dock has no model yet; the
+  strike point is the dock point itself.)
 
 ## 8. Damage, repair and breakaway
 
