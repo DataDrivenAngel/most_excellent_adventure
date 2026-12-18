@@ -117,15 +117,32 @@ test("the whole mark is 3 to 5 m tall", () => {
   assert.ok(height >= MIN_HEIGHT && height <= MAX_HEIGHT, `height ${height}`);
 });
 
-test("game.js draws the buoy through buoy-view.js and measures toward BUOY", () => {
-  const source = readFileSync(resolve(import.meta.dirname, "../src/game.js"), "utf8");
-  const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/buoy\.js"/);
-  assert.ok(imported, "game.js imports from ./buoy.js");
-  const names = imported[1].split(",").map((n) => n.trim());
-  assert.ok(names.includes("BUOY"), names.join(", "));
+// Source with its comments removed, so a commented-out line cannot satisfy a
+// check. A "//" inside a string literal would be cut too; game.js has none.
+function code(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+}
+
+const count = (text, pattern) => text.match(new RegExp(pattern, "g"))?.length ?? 0;
+
+test("comments do not count as code", () => {
+  const text = code("a(); // b();\n/* c();\n d(); */ e();");
+  assert.match(text, /a\(\)/);
+  assert.match(text, /e\(\)/);
+  assert.doesNotMatch(text, /b\(|c\(|d\(/);
+});
+
+test("game.js draws the buoy only through buoy-view.js and measures toward BUOY", () => {
+  const source = code(readFileSync(resolve(import.meta.dirname, "../src/game.js"), "utf8"));
+  assert.match(source, /import\s*\{\s*BUOY\s*\}\s*from\s*"\.\/buoy\.js"/);
   assert.match(source, /import\s*\{\s*makeBuoyView\s*\}\s*from\s*"\.\/buoy-view\.js"/);
+  // The view is added straight to the scene, so game.js holds no reference to move it.
   assert.match(source, /scene\.add\(makeBuoyView\(\)\)/);
-  assert.doesNotMatch(source, /\b(?:const|let|var)\s+BUOY\b/);
-  assert.doesNotMatch(source, /Vector3\(\s*1\s*,\s*0\s*,\s*-30\s*\)/);
+  assert.equal(count(source, "\\bmakeBuoyView\\b"), 2, "imported and called once");
   assert.match(source, /speedMadeGood\(ship\.vel, ship\.pos, BUOY\)/);
+  assert.equal(count(source, "\\bBUOY\\b"), 2, "BUOY is imported and used only by the VMG call");
+  assert.doesNotMatch(source, /\bbuoyParts\b/);
+  assert.doesNotMatch(source, /\bbuoy\.position\b/);
+  assert.doesNotMatch(source, /Vector3\(\s*1(?:\.0*)?\s*,\s*0(?:\.0*)?\s*,\s*-/);
+  assert.doesNotMatch(source, /-\s*30(?!\d)/, "no copy of the buoy's z");
 });
