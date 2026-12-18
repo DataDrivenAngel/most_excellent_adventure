@@ -157,8 +157,9 @@ William can build on.
   velocity makes the player's position NaN after one tick and `step` throws on
   the second or third. So what `step` does with a non-finite pose depends on the
   state: it may throw, keep stepping at infinity, or put the ship back on its
-  berth. The berth saves only a pilot at the helm, and only from a non-finite
-  position or velocity. A server must refuse a non-finite pose before stepping;
+  berth. While the ship stays moored, the berth saves a player aboard from a
+  non-finite velocity, at the helm or not, but only a pilot at the helm from a
+  non-finite position. A server must refuse a non-finite pose before stepping;
   nothing in the sim does that today.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
