@@ -139,7 +139,8 @@ browser side reads the simulation state and draws it.
   top's point nearest the berth, `ANCHOR_LIFT` above the ground: a shore
   berth's stored anchor, or for a dock berth the same rule worked out from the
   berth position. `ropePoints(line)` gives the points the rope is drawn
-  through, kept above the ground but its end, as plain numbers.
+  through, kept above the ground but its end, and `anchorPose(line)` the
+  anchor's heading and its pitch to the ground, as plain numbers.
 - `src/mooring-view.js` — a lamp on the ground by each dock, a berth circle per
   dock while the ship is free, and while it is moored the mooring rope and a
   small anchor (a shank, a stock and two flukes) lying at its end. Read-only;

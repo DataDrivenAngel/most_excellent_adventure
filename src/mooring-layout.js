@@ -28,8 +28,12 @@ const POST_HEIGHT = 2.2;
 // Radius (m) of the post's foot, where the dock's lamp now rests.
 export const POST_FOOT = 0.16;
 // Height (m) of the rope's end above the ground: the anchor's shank radius, so
-// the anchor lies on the ground and not in it.
+// the shank's ring end lies on the ground and not in it. anchorPose pitches the
+// shank so its crown end does too.
 export const ANCHOR_LIFT = 0.04;
+// Length (m) of the anchor's shank, from the ring end at the rope's end to the
+// crown.
+export const ANCHOR_SHANK = 0.5;
 // The rope is drawn as this many straight segments.
 export const ROPE_SEGMENTS = 10;
 // Height (m) the rope's centre line keeps above any ground under a drawn
@@ -265,6 +269,20 @@ function dockEnd(moored) {
   if (!Number.isInteger(island) || island < 0 || island >= islands.length) return null;
   const point = inland(islands[island], nearestRim(rims[island], moored.x, moored.z));
   return point && { dock: docks.indexOf(dock), x: point.x, z: point.z };
+}
+
+// How the anchor at the rope's end lies, { yaw, pitch } in radians: its shank
+// runs from line.to away from the hull, seen from above (yaw about +Y, 0 along
+// +x), and is pitched (about its own horizontal cross axis, up positive) so its
+// crown, too, is ANCHOR_LIFT above the ground there. The ground is read
+// ANCHOR_SHANK out along the heading, which puts the crown exactly on a plane
+// slope. Level where there is no ground under the crown.
+export function anchorPose(line) {
+  const { from, to } = line;
+  const yaw = Math.atan2(from.z - to.z, to.x - from.x);
+  const ground = groundAt(to.x + ANCHOR_SHANK * Math.cos(yaw), to.z - ANCHOR_SHANK * Math.sin(yaw));
+  if (ground === null) return { yaw, pitch: 0 };
+  return { yaw, pitch: Math.atan2(ground + ANCHOR_LIFT - to.y, ANCHOR_SHANK) };
 }
 
 export function ropeSag(length) {

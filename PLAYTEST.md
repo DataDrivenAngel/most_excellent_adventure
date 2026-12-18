@@ -204,8 +204,9 @@ engines idle.
   next to each dock, and a thin gold berth circle in the air that marks where
   to stop. No pole stands on the island. Look for: while moored, the berth
   circle is gone and a sagging rope runs from the hull down to a small dark
-  anchor lying on the island's top, 1 m inside the edge at the point nearest
-  the ship; the rope and the anchor disappear the moment you cast off.
+  anchor on the island's top, 1 m inside the edge at the point nearest the
+  ship. Its shank tilts with the ground, so both its ends rest on it; the rope
+  and the anchor disappear the moment you cast off.
 - **Build while moored:** with the ship moored at a dock, press **B**. Look
   for: the Shipyard opens even though you are not standing on deck, because the
   mooring holds the ship. Repair and the Shipyard need a dock: moored at a
@@ -228,9 +229,12 @@ engines idle.
   the trial clock stops without a result. Cast off (G or throttle): the
   anchor goes with the rope, and no trial starts until you leave a dock.
 - **Check in a browser (the headless tests cannot):** the anchor reads as an
-  anchor and its crown points away from the ship; on a slope it lies flat, so
-  one side can sink a little into the ground; the rope meets the anchor's ring
-  end; the lamp is easy to spot from the berth and across the island; no rope
+  anchor and its crown points away from the ship; on a slope the shank tilts
+  with the ground (up to about 46 degrees at the steepest berths) and both its
+  ends rest on it, within 0.04 m (its middle can bridge a dip by up to
+  0.07 m); the stock and the flukes do not roll, so on
+  a slope across the shank one end of the stock or one fluke tip can sit up to
+  0.2 m in or above the ground; the rope meets the anchor's ring end; the lamp is easy to spot from the berth and across the island; no rope
   shows inside the rock when the hull lies below the top. Known limits: the
   anchor is not dropped (it appears when you moor), neither the anchor nor the
   lamp has a collider, and the lamp sits on the ground.

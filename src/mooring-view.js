@@ -8,7 +8,15 @@
 // while moored), and there is no pier or planking over open air, which the
 // player would fall through. See mooring-layout.js.
 import * as T from "../vendor/three.module.min.js";
-import { ANCHOR_LIFT, dockPost, mooringLine, ROPE_SEGMENTS, ropePoints } from "./mooring-layout.js";
+import {
+  ANCHOR_LIFT,
+  ANCHOR_SHANK,
+  anchorPose,
+  dockPost,
+  mooringLine,
+  ROPE_SEGMENTS,
+  ropePoints,
+} from "./mooring-layout.js";
 import { docks } from "./terrain.js";
 
 // Colours already in use: brass from blocks.js, the grapple cord in game.js,
@@ -18,10 +26,9 @@ const CORD = 0xffc764;
 const IRON = 0x402732;
 // The lamp's edge (m), a cube.
 const LAMP_SIZE = 0.3;
-// The anchor (m): a shank lying on the ground, its ring end where the rope
-// ends and its crown inland, with a stock across the ring end and two flukes
-// (a half ring) across the crown.
-const SHANK_LENGTH = 0.5;
+// The anchor (m): a shank (ANCHOR_SHANK long) lying on the ground, its ring
+// end where the rope ends and its crown away from the hull, with a stock
+// across the ring end and two flukes (a half ring) across the crown.
 const STOCK_LENGTH = 0.36;
 const FLUKE_SPAN = 0.4;
 
@@ -46,14 +53,14 @@ function makeLamps(group) {
 function makeAnchor() {
   const iron = new T.MeshStandardMaterial({ color: IRON });
   const anchor = new T.Group();
-  const shank = new T.Mesh(new T.CylinderGeometry(ANCHOR_LIFT, ANCHOR_LIFT, SHANK_LENGTH, 8), iron);
+  const shank = new T.Mesh(new T.CylinderGeometry(ANCHOR_LIFT, ANCHOR_LIFT, ANCHOR_SHANK, 8), iron);
   shank.rotation.z = Math.PI / 2;
-  shank.position.x = SHANK_LENGTH / 2;
+  shank.position.x = ANCHOR_SHANK / 2;
   const stock = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, STOCK_LENGTH, 6), iron);
   stock.rotation.x = Math.PI / 2;
   const flukes = new T.Mesh(new T.TorusGeometry(FLUKE_SPAN / 2, 0.03, 6, 12, Math.PI), iron);
   flukes.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-  flukes.position.x = SHANK_LENGTH - FLUKE_SPAN / 2;
+  flukes.position.x = ANCHOR_SHANK - FLUKE_SPAN / 2;
   for (const part of [shank, stock, flukes]) part.castShadow = true;
   anchor.add(shank, stock, flukes);
   anchor.visible = false;
@@ -101,8 +108,10 @@ export function makeMooringView(scene) {
       anchor.visible = !!line;
       if (!line) return;
       anchor.position.set(line.to.x, line.to.y, line.to.z);
-      // The crown points away from the hull, so the rope meets the ring end.
-      anchor.rotation.y = Math.atan2(line.from.z - line.to.z, line.to.x - line.from.x);
+      // Euler XYZ with no x turn: pitched about the shank's cross axis, then
+      // turned so the crown points away from the hull.
+      const pose = anchorPose(line);
+      anchor.rotation.set(0, pose.yaw, pose.pitch);
       ropePoints(line, points);
       start.set(points[0].x, points[0].y, points[0].z);
       for (let i = 0; i < ROPE_SEGMENTS; i++) {
