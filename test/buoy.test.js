@@ -128,4 +128,7 @@ test("game.js draws and measures the buoy from buoy.js and keeps no copy", () =>
   assert.match(source, /BUOY\.x - ship\.pos\.x/);
   assert.match(source, /BUOY\.z - ship\.pos\.z/);
   assert.match(source, /buoyParts\(\)/);
+  // The mark is drawn at the measured point, each part at its own offset.
+  assert.match(source, /\.position\.(?:set\(BUOY\.x, BUOY\.y, BUOY\.z\)|copy\(BUOY\))/);
+  assert.match(source, /\.position\.y = part\.y/);
 });
