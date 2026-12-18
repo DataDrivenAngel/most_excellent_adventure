@@ -17,7 +17,7 @@ import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
-import { speedMadeGood } from "./sail-trials.js";
+import { leeway, speedMadeGood } from "./sail-trials.js";
 import { makeShip } from "./ship.js";
 import {
   anchor,
@@ -641,20 +641,14 @@ function render() {
     const vx = ship.vel.x;
     const vz = ship.vel.z;
     const sp = Math.hypot(vx, vz);
-    // Leeway: signed angle between the heading and the horizontal velocity.
-    // shortcut: inline duplicate of leeway() in src/sail-trials.js.
-    const leeway =
-      sp > 1e-3
-        ? Math.atan2(
-            Math.sin(Math.atan2(vz, vx) + ship.yaw),
-            Math.cos(Math.atan2(vz, vx) + ship.yaw),
-          )
-        : 0;
+    // sail-trials.js measures headings as atan2(z, x), so the heading is -yaw.
+    // Below 1 mm/s the readout shows 0°, not the angle of a drift too slow to see.
+    const drift = sp > 1e-3 ? leeway(-ship.yaw, ship.vel) : 0;
     const vmg = speedMadeGood(ship.vel, ship.pos, BUOY);
     const heading = headingToCompass(ship.yaw);
     const hold = formatHold(ship);
     $("length").textContent =
-      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
+      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((drift * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
   if (ship.moored) $("status").textContent = "Moored";
   // Charge gauges read the energy store defensively; the box hides with no store.
