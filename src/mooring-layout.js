@@ -73,7 +73,7 @@ export function postFor(dock) {
   if (!Number.isInteger(index) || index < 0 || index >= islands.length) return null;
   if (!finite(dock.x, dock.z)) return null;
   const land = islands[index];
-  const point = inland(land, nearestRim(land, dock.x, dock.z));
+  const point = inland(land, nearestRim(rims[index], dock.x, dock.z));
   if (!point) return null;
   const y = postFoot(point.x, point.z);
   return y === null ? null : { ...point, y, height: POST_HEIGHT };
@@ -94,7 +94,7 @@ export function shoreAnchors(x, z, y, within = Number.POSITIVE_INFINITY) {
   if (overTop(x, z)) return islands.map(() => null);
   return islands.map((land, island) => {
     if (Math.hypot(x - land.x, z - land.z) - rimRadius[island] > within) return null;
-    const rim = nearestRim(land, x, z);
+    const rim = nearestRim(rims[island], x, z);
     const point = inland(land, rim);
     if (!point) return null;
     const edge = { x: rim.x, z: rim.z };
@@ -126,10 +126,9 @@ function insideRim(rim, x, z) {
   return inside;
 }
 
-// The point of an island's rim nearest (px, pz), kept SEAM_MARGIN off the
-// segment ends, with its horizontal distance d.
-function nearestRim(land, px, pz) {
-  const rim = land.cliffs.map((faces) => faces[0][0]);
+// The point of an island's rim (from rims) nearest (px, pz), kept SEAM_MARGIN
+// off the segment ends, with its horizontal distance d.
+function nearestRim(rim, px, pz) {
   let best = null;
   for (let i = 0; i < rim.length; i++) {
     const a = rim[i];
@@ -330,8 +329,7 @@ function lastRimCrossing(a, b) {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   let best = null;
-  for (const land of islands) {
-    const rim = land.cliffs.map((faces) => faces[0][0]);
+  for (const rim of rims) {
     for (let i = 0; i < rim.length; i++) {
       const p = rim[i];
       const q = rim[(i + 1) % rim.length];
