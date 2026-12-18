@@ -34,7 +34,9 @@ jobs:
           if [[ "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
           # The milestone predates this check. Bootstrap its first landing
           # from the reviewed integration revision, including a squash merge.
-          if [[ "$BASE" == 81e9ff80d75f61bd65cfd1238152229067ff3476 ]]; then
+          if [[ "$GITHUB_REF" == refs/pull/8/merge ]] ||
+             { [[ "$GITHUB_REF" == refs/heads/main && -f src/aero.js ]] &&
+               ! git cat-file -e "$BASE:src/aero.js" 2>/dev/null; }; then
             BASE=3a8e95af42dc03fbb9437a63cadcb4a394895113
           fi
           QUALITY_BASE="$BASE" npm run check

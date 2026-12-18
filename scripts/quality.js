@@ -3,21 +3,24 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
-export const limits = { cyclomatic: 30, cognitive: 40 };
+import { limits } from "./thresholds.js";
+
+export { totals } from "./thresholds.js";
+
 const registry = "complexity-exceptions.json";
 
 export function snapshot(ref) {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
-  const names = ref
-    ? git("ls-tree", "--name-only", ref, "--", registry, "tsconfig.json").split("\n")
-    : [];
+  const names = ref ? git("ls-tree", "-r", "--name-only", ref).split("\n") : [];
   function read(file, fallback) {
     if (!ref) return JSON.parse(readFileSync(file, "utf8"));
     return names.includes(file) ? JSON.parse(git("show", `${ref}:${file}`)) : fallback;
   }
   return {
     entries: read(registry, []),
-    modules: read("tsconfig.json", { include: [] }).include.length,
+    modules: read("tsconfig.json", { include: [] }).include.filter((path) =>
+      ref ? names.includes(path) : existsSync(path),
+    ).length,
   };
 }
 
@@ -65,26 +68,6 @@ export function validate(entries, rows, changed, today = new Date().toISOString(
   }
   // Only newly requested ceilings can lift the base. The review job gates those.
   return new Map(changed.map((e) => [e.key, e.max]));
-}
-
-export function totals(rows, { entries, modules }) {
-  const high = new Set(),
-    all = new Set();
-  for (const { metric, key, score } of rows) {
-    const name = key.slice(metric.length + 1);
-    all.add(name);
-    if (score > limits[metric]) high.add(name);
-  }
-  const peak = (metric) =>
-    Math.max(0, ...rows.filter((r) => r.metric === metric).map((r) => r.score));
-  return {
-    "High-complexity functions": high.size,
-    "Moderate-complexity functions": all.size - high.size,
-    "Peak flagged cyclomatic score": peak("cyclomatic"),
-    "Peak flagged cognitive score": peak("cognitive"),
-    "Registered exceptions": entries.length,
-    "Explicit checkJs modules": modules,
-  };
 }
 
 export function summary(before, after, pending) {

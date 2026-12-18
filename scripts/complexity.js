@@ -13,7 +13,11 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import ts from "typescript";
 
-import { changes, limits, snapshot, summary, totals, validate } from "./quality.js";
+import { changes, snapshot, summary, totals, validate } from "./quality.js";
+
+import { blocks, limits } from "./thresholds.js";
+
+export { blocks } from "./thresholds.js";
 
 const rule = "complexity/noExcessiveCognitiveComplexity";
 
@@ -111,10 +115,6 @@ async function baseline(ref) {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
-}
-
-export function blocks(metric, score, previous = 0, approvedMax = 0) {
-  return score > limits[metric] && score > previous && score > approvedMax;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

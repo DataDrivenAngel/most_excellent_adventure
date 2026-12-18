@@ -18,7 +18,7 @@ Warnings remain visible for high scores even when they improve.
 Run `npm run complexity` to compare the working tree with HEAD. To include
 committed changes, set `QUALITY_BASE` to the target branch or commit.
 CI uses the PR base or previous push. A new branch push uses the parent of
-the tip. The initial milestone landing from the original main revision uses
+the tip. PR #8 and the first main push that introduces its aero module use
 the reviewed PR #8 snapshot as its starting point.
 
 The checker matches file path and lexical scope. Renames and moves can count
@@ -73,12 +73,13 @@ Open the PR's **Check the demo** run summary or run `npm run complexity`.
 The table compares the base and current source, counting each function once
 at its highest severity. Peak scores cover flagged functions. Registered
 exceptions include proposals awaiting review. The module count tracks
-explicit paths in the tsconfig include list. Use the changes to direct review.
+existing files named in the tsconfig include list. Use the changes to direct review.
 There is no requirement to reduce the totals on every PR.
 
 ## Incremental type checking
 
 `npm run typecheck` runs strict TypeScript checkJs without emitting files.
-Start with aerodynamics and the two HUD formatters listed in tsconfig.json.
+The shared threshold rules are checked on both branches. Aerodynamics and
+the two HUD formatters join automatically when their files land with PR #8.
 Add modules to the include list with JSDoc types as they become ready.
 Keep existing modules covered. Type errors in the checked graph fail CI.

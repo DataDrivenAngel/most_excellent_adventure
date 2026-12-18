@@ -35,5 +35,8 @@
         }
       }
     }
-  ]
+  ],
+  "files": {
+    "includes": ["src/**", "test/**", "bench/**", "scripts/**"]
+  }
 }
