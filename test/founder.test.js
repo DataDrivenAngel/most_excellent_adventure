@@ -124,8 +124,10 @@ for (const [name, build] of Object.entries(HULLS)) {
     const record = s.ship.foundered;
     let founders = 1;
     let was = record;
+    let ticks = 0;
     while (s.ship.foundered) {
       step(s, { thrust: 1, lift: 1 });
+      assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
       if (s.ship.foundered && s.ship.foundered !== was) founders++;
       was = s.ship.foundered;
       if (s.ship.foundered) assert.deepEqual(s.ship.foundered, record);
@@ -161,9 +163,11 @@ for (const [name, build] of Object.entries(HULLS)) {
     assert.equal(s.ship.impact?.part, "hull");
     const { since } = s.ship.foundered;
     let founders = 1;
+    let ticks = 0;
     while (s.ship.foundered) {
       const was = s.ship.foundered;
       step(s);
+      assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
       if (s.ship.foundered && s.ship.foundered !== was) founders++;
     }
     assert.equal(founders, 1);
@@ -224,6 +228,7 @@ test("a foundered ship falls every tick to the altitude floor, then is recovered
     const floored = s.ship.pos.y <= ALTITUDE_FLOOR;
     step(s);
     tick++;
+    assert.ok(tick <= DELAY_TICKS, `still foundered after ${tick} ticks`);
     if (floored) {
       reachedAt = tick;
       break;
@@ -242,6 +247,61 @@ test("a foundered ship falls every tick to the altitude floor, then is recovered
     reachedAt * DT < fall + 1,
     `took ${reachedAt * DT} s to fall ${height - ALTITUDE_FLOOR} m`,
   );
+});
+
+// The founder rule is health 0, not "low": a root at 1 keeps the ship flying.
+test("a root at health 1 keeps flying; at 0 the ship founders", () => {
+  const s = underway();
+  s.ship.parts.hull.health = 1;
+  const altitude = s.ship.altitude;
+  for (let tick = 1; tick <= 300; tick++) {
+    step(s);
+    assert.equal(s.ship.foundered, null, `tick ${tick}: foundered at health 1`);
+  }
+  assert.equal(s.ship.altitude, altitude, "the hold altitude is kept");
+  assert.ok(Math.abs(s.ship.pos.y - altitude) < 0.5, `afloat at y ${s.ship.pos.y}`);
+  s.ship.parts.hull.health = 0;
+  step(s);
+  assert.ok(s.ship.foundered, "founders at 0");
+});
+
+// The fall in numbers, independent of FOUNDER_SINK: from the home berth the
+// ship takes 178 ticks (about 3 s) to reach the floor and be recovered, and once
+// the hover spring has caught up the hull falls at about 5 m/s.
+test("a ship that founders in its berth falls at about 5 m/s and is back in about 3 s", () => {
+  const s = createState();
+  assert.ok(moor(s));
+  damage(s.ship.parts, { part: "hull", speed: 40 });
+  step(s);
+  assert.ok(s.ship.foundered);
+  const heights = [s.ship.pos.y];
+  let ticks = 0;
+  while (s.ship.foundered) {
+    step(s);
+    assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
+    heights.push(s.ship.pos.y);
+  }
+  assert.ok(ticks >= 172 && ticks <= 184, `recovered after ${ticks} ticks`);
+  const speed = (heights[60] - heights[120]) / (60 * DT);
+  assert.ok(speed > 4.5 && speed < 6.5, `fell at ${speed} m/s`);
+});
+
+// A foundered ship has no hover bob: the bob is the only term that reads the
+// clock, so two wrecks that differ only in the time move identically.
+test("a foundered ship's height has no bob", () => {
+  const a = underway();
+  sink(a);
+  const b = revive(a);
+  b.time += 0.5;
+  b.ship.foundered.since += 0.5;
+  for (let tick = 1; tick <= 120; tick++) {
+    step(a);
+    step(b);
+    assert.ok(a.ship.foundered && b.ship.foundered, `tick ${tick}: still foundered`);
+    const want = [...a.ship.pos.toArray(), ...a.ship.vel.toArray()];
+    const got = [...b.ship.pos.toArray(), ...b.ship.vel.toArray()];
+    for (const [k, v] of got.entries()) assert.ok(Object.is(v, want[k]), `tick ${tick}: ${k}`);
+  }
 });
 
 // Landing on an island top it stays there, foundered, to the exact tick of
@@ -437,8 +497,10 @@ for (const [name, build] of Object.entries(HULLS)) {
     const s = underway(build());
     sink(s);
     assert.equal(s.piloting, false);
+    let ticks = 0;
     while (s.ship.foundered) {
       step(s);
+      assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
       if (!s.ship.foundered) break;
       assert.ok(s.player.grounded && !s.player.onIsland, "on deck");
       assert.ok(Math.abs(stationOf(s).y) < 1e-6, "feet on the deck");
@@ -490,9 +552,11 @@ for (const how of ["falling", "rope"]) {
       attach(s, { local: new Vector3(0, 0, 0), part: "hull" });
       assert.ok(player.rope);
     }
+    let left = 0;
     while (ship.foundered) {
       const pose = player.pos.clone();
       step(s);
+      assert.ok(++left <= DELAY_TICKS, `still foundered after ${left} ticks`);
       assert.equal(player.grounded, false, "still in the air");
       if (how === "falling")
         assert.ok(player.pos.distanceTo(pose) < 1, "only normal physics moved them");
@@ -518,9 +582,11 @@ test("a player on a ladder is recovered aboard with the climb ended", () => {
   for (let i = 0; i < 10; i++) step(s);
   sink(s);
   let climbing = 0;
+  let ticks = 0;
   while (s.ship.foundered) {
     if (s.player.climb) climbing++;
     step(s);
+    assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
   }
   assert.ok(climbing > 0, "still on the ladder while foundered");
   assert.equal(s.player.climb, null);

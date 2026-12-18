@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FOUNDER_DELAY } from "../src/founder.js";
 import { damage, starter } from "../src/parts.js";
 import * as sim from "../src/sim.js";
 
@@ -14,6 +15,7 @@ const SETTINGS = [
   { sailTrim: 0, reef: 0.2 }, // storm reef
 ];
 const TICKS = 120;
+const DELAY_TICKS = Math.round(FOUNDER_DELAY / sim.DT);
 
 // Cast off and climb away over open air, then turn the sail to `settings` in a
 // steady crosswind; with `founder`, take the root to 0 first.
@@ -80,7 +82,9 @@ test("the trim and reef keys keep their steps and limits", () => {
 // is set as it was before the founder.
 test("trim and reef keys do nothing while foundered", () => {
   const s = ship({ sailTrim: 0.3, reef: 0.5 }, true);
+  let ticks = 0;
   while (s.ship.foundered) {
+    assert.ok(++ticks <= DELAY_TICKS, `still foundered after ${ticks} ticks`);
     sim.trimSail(s, 0.1);
     sim.trimSail(s, -0.1);
     sim.trimSail(s, 0.1);
