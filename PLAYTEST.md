@@ -147,10 +147,10 @@ engines idle.
   contact", then the part's name and its health ("lost" if it broke away). Fly
   past with the dock beside an engine: the engine takes the strike. A harder hit
   later in the same pass can lower that part's health again; that is still one
-  strike. Staying in
-  contact or brushing the dock again before you leave its berth adds no more
-  damage unless it is harder than the first. Casting off from a berth and leaving under full power takes none.
-  (The dock has no model yet; the strike point is the dock point itself.)
+  strike. Staying in contact or brushing the dock again before you leave its
+  berth adds no more damage unless it is harder than the first. Casting off from
+  a berth and leaving under full power takes none. (The dock has no model yet;
+  the strike point is the dock point itself.)
 
 ## 8. Damage, repair and breakaway
 
