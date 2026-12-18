@@ -159,13 +159,14 @@ William can build on.
   moored, `fly` puts it back on its berth with zero velocity and zero turn rate
   every tick, whatever its position (the moored branch of `fly`), but it leaves
   yaw and bank as they are. What `step` then does depends on what the player
-  aboard is doing, on the hull and on whether the ship is moored: it may throw
-  on the first tick or a later one, keep stepping with the player's position or
-  velocity non-finite, or carry on finite once the berth has put the ship back.
-  `test/non-finite-pose-record.test.js` records today's outcome for each thing a
-  player aboard can be doing; it describes the code, not a rule to keep. A
-  server must refuse a non-finite pose before stepping; nothing in the sim does
-  that today.
+  aboard is doing, on the hull and on whether the ship is moored, cast off or
+  foundered: it may throw on the first tick or a later one, keep stepping with
+  the player's position or velocity non-finite, or carry on finite once the
+  berth, or the recovery of a wreck below the altitude floor, has put the ship
+  back. `test/non-finite-pose-record.test.js` records today's outcome for each
+  thing a player aboard can be doing on such a ship; it describes the code, not
+  a rule to keep. A server must refuse a non-finite pose before stepping;
+  nothing in the sim does that today.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their

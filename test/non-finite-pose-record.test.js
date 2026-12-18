@@ -24,6 +24,9 @@ import {
 // "non-finite from N" (the player's position or velocity is non-finite after
 // tick N and step keeps going to tick 120). One outcome stands for all three
 // values; an array gives them in the order +Infinity, -Infinity, NaN.
+//
+// The ship is moored, cast off, or foundered (cast off, then its root part
+// lost). A wreck takes no pilot, so no row puts one at its helm.
 
 const TICKS = 120;
 const VALUES = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN];
@@ -100,26 +103,32 @@ const STATES = {
   },
 };
 
-function aboard(name, moored, hull) {
+function aboard(name, ship, hull) {
   const { enter } = STATES[name];
   const s = createState();
   if (hull) install(s, hull(), true);
   assert.ok(moor(s), "the ship moors at the start");
   settle(s, 5);
-  if (!moored) {
+  if (ship !== "moored") {
     unmoor(s);
     settle(s, 30);
   }
+  if (ship === "foundered") {
+    s.ship.parts.hull.health = 0;
+    step(s, {});
+    assert.ok(s.ship.foundered, "the ship founders");
+  }
   assert.ok(enter(s), `the player is ${name}`);
-  assert.equal(Boolean(s.ship.moored), moored);
+  assert.equal(Boolean(s.ship.moored), ship === "moored");
+  assert.equal(Boolean(s.ship.foundered), ship === "foundered");
   assert.ok(Number.isFinite(deckLocal(s.ship, s.player.pos).y), "the setup is finite");
   return s;
 }
 
 const finite = (v) => [v.x, v.y, v.z].every(Number.isFinite);
 
-function outcome(name, moored, hull, field, value) {
-  const s = aboard(name, moored, hull);
+function outcome(name, ship, hull, field, value) {
+  const s = aboard(name, ship, hull);
   if (field.length === 2) s.ship[field[0]][field[1]] = value;
   else s.ship[field[0]] = value;
   const input = STATES[name].input ?? {};
@@ -143,91 +152,126 @@ const climbCastOff = (tick) => ({
   pos: [[`throws ${tick}`, `throws ${tick}`, "throws 2"], "throws 3"],
   vel: [[`throws ${tick}`, `throws ${tick}`, "throws 2"], "throws 2", "throws 2"],
 });
+// A wreck at -Infinity height is below the altitude floor, so the recovery
+// puts it back at its dock on the first tick, player and all.
+const wreckHeight = (other) => [other, "finite", other];
+const onWreck = {
+  pos: ["throws 1", wreckHeight("throws 1")],
+  vel: "throws 1",
+  yaw: "throws 1",
+  turn: "throws 1",
+};
+const climbWreck = (tick) => {
+  const { pos, vel } = climbCastOff(tick);
+  return { pos: [pos[0], wreckHeight("throws 3")], vel, yaw: "throws 2", turn: "throws 2" };
+};
 
 // pos and vel list x, y, z; a two-item pos list means z repeats x.
 const ROWS = [
-  ["at the helm", true, null, { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" }],
-  ["at the helm", false, null, { ...castOffAtHelm, yaw: "throws 2", turn: "throws 2" }],
+  [
+    "at the helm",
+    "moored",
+    null,
+    { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
+  ],
+  ["at the helm", "cast off", null, { ...castOffAtHelm, yaw: "throws 2", turn: "throws 2" }],
   [
     "walking the deck",
-    true,
+    "moored",
     null,
     { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "walking the deck",
-    false,
+    "cast off",
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
   ],
   [
     "airborne over the deck",
-    true,
+    "moored",
     null,
     { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "airborne over the deck",
-    false,
+    "cast off",
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
   ],
   [
     "pulled in by a new rope",
-    true,
+    "moored",
     null,
     { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "pulled in by a new rope",
-    false,
+    "cast off",
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
   ],
   [
     "on a locked rope",
-    true,
+    "moored",
     null,
     { pos: "finite", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "on a locked rope",
-    true,
+    "moored",
     lookout,
     { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "on a locked rope",
-    false,
+    "cast off",
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
   ],
   [
     "reeling out a rope",
-    true,
+    "moored",
     null,
     { pos: "finite", vel: "finite", yaw: "throws 1", turn: "finite" },
   ],
   [
     "reeling out a rope",
-    false,
+    "cast off",
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
   ],
   [
     "climbing a ladder",
-    true,
+    "moored",
     lookout,
     { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
   ],
-  ["climbing a ladder", false, lookout, { ...climbCastOff(60), yaw: "throws 2", turn: "throws 2" }],
+  [
+    "climbing a ladder",
+    "cast off",
+    lookout,
+    { ...climbCastOff(60), yaw: "throws 2", turn: "throws 2" },
+  ],
   [
     "pulling up a ledge",
-    true,
+    "moored",
     null,
     { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
   ],
-  ["pulling up a ledge", false, null, { ...climbCastOff(38), yaw: "throws 2", turn: "throws 2" }],
+  [
+    "pulling up a ledge",
+    "cast off",
+    null,
+    { ...climbCastOff(38), yaw: "throws 2", turn: "throws 2" },
+  ],
+  ["walking the deck", "foundered", null, onWreck],
+  ["airborne over the deck", "foundered", null, onWreck],
+  ["pulled in by a new rope", "foundered", null, onWreck],
+  ["on a locked rope", "foundered", null, onWreck],
+  ["reeling out a rope", "foundered", null, onWreck],
+  ["climbing a ladder", "foundered", lookout, climbWreck(60)],
+  ["pulling up a ledge", "foundered", null, climbWreck(38)],
 ];
 
 function expected({ pos, vel, yaw, turn }) {
@@ -239,12 +283,12 @@ function expected({ pos, vel, yaw, turn }) {
   return [...axes(pos), ...axes(vel), yaw, yaw, turn];
 }
 
-for (const [name, moored, hull, record] of ROWS) {
-  const where = `${moored ? "moored" : "cast off"}${hull ? `, ${hull.name} hull` : ""}`;
+for (const [name, ship, hull, record] of ROWS) {
+  const where = `${ship}${hull ? `, ${hull.name} hull` : ""}`;
   test(`record: a player ${name}, ship ${where}, non-finite ship pose`, () => {
     const want = expected(record);
     const got = FIELDS.map((field, i) => {
-      const outcomes = VALUES.map((value) => outcome(name, moored, hull, field, value));
+      const outcomes = VALUES.map((value) => outcome(name, ship, hull, field, value));
       const same = outcomes.every((o) => o === outcomes[0]);
       const one = Array.isArray(want[i]) ? outcomes : same ? outcomes[0] : outcomes;
       return [field.join("."), one];
