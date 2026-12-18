@@ -128,9 +128,8 @@ model existed.
   lands on an island top stays there, foundered. A landing above 3 m/s damages
   the struck part like any strike. Players on the deck ride the fall and can
   jump or grapple off.
-- **Recovery (a stopgap).** The lead added recovery so that a run can go on
-  after a founder. It is a stopgap, all in `recover()` in `sim.js`, so a later
-  design can replace it. The ship is recovered `FOUNDER_DELAY` (6 s) after the
+- **Recovery (a stopgap).** Recovery is a stopgap so that a run can go on. It
+  is all in `recover()` in `sim.js`, so a later design can replace it. The ship is recovered `FOUNDER_DELAY` (6 s) after the
   founder, or on the tick after the hull reaches the altitude floor, whichever
   comes first. It is put in the berth of the dock it last moored at
   (`ship.lastDock`, set by `moor`, 0 at the start; a value that is not a dock
@@ -153,10 +152,10 @@ The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its
 own.
 
-## Part health and performance (owner direction)
+## Part health and performance
 
-On 17 December 2026 the owner said that different ship systems will affect the
-ship in different ways as they are damaged, and that a part at 0 breaks. The
+The direction set on 17 December 2026: different ship systems will affect the
+ship in different ways as they are damaged, and a part at 0 breaks. The
 hull will take damage and shed pieces, and at 0 the ship falls out of the sky.
 Builder and UI changes for this are pinned for now.
 
