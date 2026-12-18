@@ -78,6 +78,39 @@ test("the trim and reef keys keep their steps and limits", () => {
   assert.deepEqual(reefs, [0.5, 0.2, 1, 0.5]);
 });
 
+// A trim step arrives from input code; one that is not a finite number is
+// ignored, so it can neither store a NaN nor, as the string "0.1" would by
+// concatenation, move the sheet.
+test("the trim key ignores a step that is not a finite number", () => {
+  for (const bad of [Number.NaN, undefined, "0.1", {}, null, true, Number.POSITIVE_INFINITY]) {
+    const s = createState();
+    s.ship.sailTrim = 0.3;
+    const before = JSON.stringify(s);
+    sim.trimSail(s, bad);
+    assert.equal(JSON.stringify(s), before, `${typeof bad} ${String(bad)}`);
+    assert.ok(Object.is(s.ship.sailTrim, 0.3), `${typeof bad} ${String(bad)}`);
+  }
+});
+
+// A NaN trim that a restored state carries stays NaN under the trim key, and
+// the sail fails closed as before: the ship moves exactly as one with the sail
+// furled and sheeted to the hull.
+test("a stored NaN trim is not made worse and the sail stays furled", () => {
+  const s = createState();
+  s.ship.sailTrim = Number.NaN;
+  for (const delta of [0.1, -0.1, Number.NaN]) {
+    sim.trimSail(s, delta);
+    assert.ok(Object.is(s.ship.sailTrim, Number.NaN), `after a step of ${delta}`);
+  }
+  const ships = [ship({ sailTrim: Number.NaN }, false), ship({ sailTrim: 0, reef: 0 }, false)];
+  for (let t = 1; t <= TICKS; t++) {
+    for (const each of ships) step(each);
+    const want = motion(ships[1]);
+    for (const [k, v] of motion(ships[0]).entries())
+      assert.ok(Object.is(v, want[k]), `tick ${t}: ${k}`);
+  }
+});
+
 // Keys pressed during the fall change nothing, so after the recovery the sail
 // is set as it was before the founder.
 test("trim and reef keys do nothing while foundered", () => {
