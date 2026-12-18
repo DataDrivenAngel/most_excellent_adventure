@@ -44,7 +44,8 @@ Mouse: drag to orbit. Left click the scene for free mouse look. Right click
 grapples with or without free mouse look. With free mouse look on, left click
 reels in while on a rope; without it, a left click turns free mouse look on.
 Clicking a ring marker with the mouse acts like clicking the scene behind it;
-only a touch tap grapples the marker's ring.
+only a touch or pen tap grapples the marker's ring, and a key press on a
+marker does nothing.
 On a touchscreen, use the left stick to move and the buttons on the right.
 
 The grapple works as a toggle: a press grapples and the next press lets go. A
