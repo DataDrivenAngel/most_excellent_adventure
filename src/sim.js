@@ -101,6 +101,12 @@ export function mooringCheck(state) {
   return state.ship.moored ? { ...check, ok: false, reason: "moored" } : check;
 }
 
+// Dock repair and the Shipyard off deck need a dock berth. A berth saved
+// before shores has no kind and is a dock berth.
+export function atDock(ship) {
+  return Boolean(ship?.moored) && ship.moored.kind !== "shore";
+}
+
 // mooringCheck without the moored test: moor() re-berths a ship that is
 // already moored, so it decides on geometry and speed alone.
 function berthCheck(ship) {

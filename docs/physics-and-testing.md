@@ -72,11 +72,13 @@ model existed.
   the pose on the same path as a dock, opens no dock contact episode and
   records no docking speed; it stops a running trial with no result, and
   casting off from a shore starts no trial. Only docks start and finish
-  trials. Tests: every island at eight bearings (a scripted 1.5 m/s approach,
-  then 600 ticks moored in the wind with no overlap and no health lost), the
-  refusals, a dock winning, the shared cast-off cases, trials, a JSON round
-  trip, a legacy berth with no kind, and determinism
-  (`test/shore-mooring.test.js`).
+  trials. Repair and the Shipyard need a dock: `atDock` is true only for a dock
+  berth (or one saved before shores), and dock repair (H), its guide line and
+  the Shipyard opened off deck ask it (`test/at-dock.test.js`). Tests: every
+  island at eight bearings (a scripted 1.5 m/s approach, then 600 ticks moored
+  in the wind with no overlap and no health lost), the refusals, a dock
+  winning, the shared cast-off cases, trials, a JSON round trip, a legacy berth
+  with no kind, and determinism (`test/shore-mooring.test.js`).
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can

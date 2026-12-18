@@ -190,9 +190,10 @@ engines idle.
   next to each dock, and a thin gold berth circle in the air that marks where
   to stop. Look for: while moored, the berth circle is gone and a sagging rope
   runs from the hull to the post; the rope disappears the moment you cast off.
-- **Build while moored:** with the ship moored, press **B**. Look for: the
-  Shipyard opens even though you are not standing on deck, because the mooring
-  holds the ship.
+- **Build while moored:** with the ship moored at a dock, press **B**. Look
+  for: the Shipyard opens even though you are not standing on deck, because the
+  mooring holds the ship. Repair and the Shipyard need a dock: moored at a
+  shore, **B** opens the Shipyard only from the deck and **H** repairs nothing.
 - Press **G** again to cast off, then sail to the **destination dock** south of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
