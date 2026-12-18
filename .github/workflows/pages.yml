@@ -1,0 +1,67 @@
+name: Publish Skylark and branch previews
+on:
+  workflow_run:
+    workflows: ["Check the demo"]
+    types: [completed]
+  delete:
+  create:
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: skylark-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    outputs:
+      enabled: ${{ steps.source.outputs.enabled }}
+    steps:
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "enabled=$([[ $mode == workflow ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assemble checked game files from current branch tips
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
+      - name: Verify the published lobby
+        env:
+          SITE: ${{ steps.publish.outputs.page_url }}
+        run: |
+          curl -fsSL --retry 4 --retry-all-errors "${SITE%/}/branches/" | grep 'Skylark playtests'
+          echo "[Playtest branches](${SITE%/}/branches/)" >> "$GITHUB_STEP_SUMMARY"
