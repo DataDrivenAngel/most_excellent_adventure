@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FOUNDER_DELAY, FOUNDER_SINK, founderLabel, RECOVERED_SHOW } from "../src/founder.js";
 import { cell, example, lookout } from "../src/hull.js";
+import { mooringButton, mooringPrompt } from "../src/moor-prompt.js";
 import { damage, starter } from "../src/parts.js";
 import {
   ALTITUDE_FLOOR,
@@ -12,6 +13,7 @@ import {
   deckLocal,
   install,
   moor,
+  mooringCheck,
   setAltitudeTarget,
   step,
   toggleHelm,
@@ -329,6 +331,78 @@ test("a founder recovers at the dock the ship last moored at", () => {
   assert.deepEqual(s.ship.pos.toArray(), [far.x, far.y, far.z]);
   assert.deepEqual(s.ship.moored, { x: far.x, y: far.y, z: far.z });
   assert.equal(s.ship.lastDock, 1);
+});
+
+// Moored at home with the pilot at the helm and the cast-off armed: the next
+// thrust would cast off.
+function armedAtBerth() {
+  const s = createState();
+  assert.ok(moor(s));
+  toggleHelm(s);
+  assert.equal(s.ship.castOffArmed, true);
+  return s;
+}
+
+// A ship that founders in its berth is still inside the mooring limits, yet
+// moor() refuses it, so the shared check must refuse it too and the screen
+// must not offer to moor it, even for a restored state that claims the helm.
+test("the mooring check refuses a foundered ship and the screen offers no moor", () => {
+  const s = createState();
+  assert.ok(moor(s));
+  unmoor(s);
+  damage(s.ship.parts, { part: "hull", speed: 40 });
+  step(s);
+  assert.ok(s.ship.foundered);
+  const check = mooringCheck(s);
+  assert.equal(check.reason, "foundered");
+  assert.equal(check.ok, false);
+  assert.equal(check.dock, 0, "the geometry is still reported");
+  assert.equal(moor(s), false);
+  for (const piloting of [false, true]) {
+    for (const touch of [false, true])
+      assert.equal(mooringPrompt({ piloting, ship: s.ship }, check, touch), null);
+    assert.equal(mooringButton({ piloting }, check), null);
+  }
+});
+
+// The root reaches 0 at the berth while the pilot holds thrust with the
+// cast-off armed: the ship founders, and the helm does not cast it off. Nor
+// does a restored state that is foundered yet still moored and piloted.
+test("the helm never casts off a foundered ship", () => {
+  const s = armedAtBerth();
+  damage(s.ship.parts, { part: "hull", speed: 40 });
+  step(s, { thrust: 1, lift: 1 });
+  assert.ok(s.ship.foundered);
+  assert.equal(s.ship.trialRunning, false, "no cast-off on the founder tick");
+  assert.equal(s.ship.trialTime, 0);
+
+  const restored = armedAtBerth();
+  damage(restored.ship.parts, { part: "hull", speed: 40 });
+  restored.ship.foundered = { since: 0, dock: 0 };
+  step(restored, { thrust: 1, lift: 1 });
+  assert.ok(restored.ship.moored, "a foundered, moored ship is not cast off");
+  assert.equal(restored.ship.trialRunning, false);
+});
+
+// Holding thrust and lift from flight, through the founder and the recovery:
+// the recovered berth is a fresh one, so the held keys do not cast it off.
+test("a pilot holding thrust through a founder and recovery stays moored", () => {
+  const s = underway();
+  const held = { thrust: 1, lift: 1 };
+  damage(s.ship.parts, { part: "hull", speed: 40 });
+  step(s, held);
+  assert.ok(s.ship.foundered);
+  untilRecovered(s, held);
+  const dock = docks[0];
+  assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z });
+  assert.equal(s.ship.castOffArmed, false);
+  assert.deepEqual(s.ship.dockContact, { dock: 0, clear: 0, struck: 0, berthed: true });
+  assert.equal(s.piloting, false);
+  step(s, held);
+  assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z }, "first tick after");
+  assert.equal(s.ship.trialRunning, false);
+  for (let i = 0; i < 60; i++) step(s, held);
+  assert.ok(s.ship.moored, "still moored a second later");
 });
 
 // The pilot is put off the helm but stays on deck as the ship falls, and comes
