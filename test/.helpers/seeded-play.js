@@ -1,8 +1,6 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { DEBRIS_CAP } from "../src/debris.js";
-import { example, lookout, pieces } from "../src/hull.js";
-import { damage, repairPart, starter } from "../src/parts.js";
+import { DEBRIS_CAP } from "../../src/debris.js";
+import { example, lookout, pieces } from "../../src/hull.js";
+import { damage, repairPart, starter } from "../../src/parts.js";
 import {
   attach,
   climbLadder,
@@ -14,19 +12,14 @@ import {
   step,
   toggleHelm,
   unmoor,
-} from "../src/sim.js";
-import { Vector3 } from "../vendor/three.core.min.js";
+} from "../../src/sim.js";
+import { Vector3 } from "../../vendor/three.core.min.js";
 
-// Seeded play on every hull preset: walking, piloting, grappling, mooring,
-// refits, raw hold writes and part damage. After every tick every number in
-// state is finite, every part's health is in [0, 100] and debris stays within
-// its cap; the end state is JSON-clean. Two runs with one seed are identical.
-// Kept short for the suite: 4 hulls x 1 seed x 2000 ticks, plus the repeat run.
-// Set SKYLARK_FULL_SOAK=1 to play seeds 1, 2 and 3 on every hull.
+// Shared by the seeded-play-*.test.js files. It sits in a dot folder because
+// `node --test` with no arguments loads every .js file under test/ except
+// those in dot-named paths.
 
-const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const TICKS = 2000;
-const SEEDS = FULL ? [1, 2, 3] : [1];
 const HULLS = { starter, skiff: () => example(false), raft: () => example(true), lookout };
 
 // mulberry32: tiny deterministic PRNG returning floats in [0, 1).
@@ -82,7 +75,7 @@ function act(s, rand, hull) {
   else if (r < 0.097) s.ship.wind.set(rand() * 16 - 8, 0, rand() * 16 - 8);
 }
 
-function play(seed, hull, ticks = TICKS) {
+export function play(seed, hull, ticks = TICKS) {
   const rand = prng(seed);
   const s = createState();
   install(s, HULLS[hull](), true);
@@ -106,14 +99,4 @@ function play(seed, hull, ticks = TICKS) {
   const json = JSON.stringify(s);
   if (JSON.stringify(JSON.parse(json)) !== json) return { error: "state is not JSON-clean" };
   return { final: json };
-}
-
-for (const hull of Object.keys(HULLS)) {
-  test(`seeded play on the ${hull} keeps state finite, healthy, bounded and repeatable`, () => {
-    for (const seed of SEEDS) {
-      const a = play(seed, hull);
-      assert.equal(a.error, undefined, `seed ${seed}: ${a.error}`);
-      if (seed === SEEDS[0]) assert.equal(play(seed, hull).final, a.final, `seed ${seed} diverged`);
-    }
-  });
 }
