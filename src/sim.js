@@ -851,7 +851,7 @@ function respawn(state) {
 // off the helm and stays where they stand; parts stay fitted.
 function founder(state) {
   const { ship } = state;
-  ship.foundered = { since: state.time, dock: ship.lastDock };
+  ship.foundered = { since: state.time, dock: dockIndex(ship.lastDock) };
   ship.moored = null;
   ship.drive = 0;
   ship.altitude = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, ship.pos.y));
@@ -870,7 +870,7 @@ function recover(state) {
   const { player: p, ship } = state;
   const aboard = !p.onIsland && (p.grounded || p.climb !== null);
   const local = deckLocal(ship, p.pos);
-  const dock = docks[ship.foundered.dock] ?? docks[0];
+  const dock = docks[dockIndex(ship.foundered.dock)];
   ship.foundered = null;
   ship.recoveredAt = state.time;
   for (const id of Object.keys(ship.parts)) repairPart(ship.parts, id);
@@ -883,12 +883,10 @@ function recover(state) {
   ship.bank = 0;
   ship.rollRate = 0;
   ship.drive = 0;
-  if (dock) {
-    ship.pos.set(dock.x, dock.y, dock.z);
-    ship.yaw = 0;
-    ship.altitude = dock.y;
-    moor(state);
-  }
+  ship.pos.set(dock.x, dock.y, dock.z);
+  ship.yaw = 0;
+  ship.altitude = dock.y;
+  moor(state);
   ship.trialTime = 0;
   p.rope = null;
   p.climb = null;
@@ -903,13 +901,22 @@ function recover(state) {
   }
 }
 
+// The dock a stored index names: an integer own index of docks, else dock 0.
+// lastDock and foundered.dock arrive in saves and snapshots, where "__proto__"
+// or the string "1" would otherwise index the array. + 0 stores -0 as 0.
+function dockIndex(value) {
+  return Number.isInteger(value) && Object.hasOwn(docks, value) ? value + 0 : 0;
+}
+
 // True once a foundered ship is due back: FOUNDER_DELAY seconds after it
 // foundered, or as soon as it has fallen to the altitude floor. Half a tick of
-// slack keeps the delay to an exact tick despite rounding in state.time.
+// slack keeps the delay to an exact tick despite rounding in state.time. A
+// record without a finite since has no time to wait from, so it is due at once.
 function recoveryDue(state) {
   const { ship } = state;
-  const waited = state.time - ship.foundered.since;
-  return waited >= FOUNDER_DELAY - DT / 2 || ship.pos.y <= ALTITUDE_FLOOR;
+  const since = ship.foundered.since;
+  if (!Number.isFinite(since)) return true;
+  return state.time - since >= FOUNDER_DELAY - DT / 2 || ship.pos.y <= ALTITUDE_FLOOR;
 }
 
 // Fill the power store and fuel tanks to the fitted capacity (0/0 with none).
