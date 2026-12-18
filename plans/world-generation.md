@@ -314,8 +314,9 @@ measured side by side in Node 24.
 - `hash32(seed, cx, cz, index)` is the one hash (section 2); `worldshape.js`
   imports it. Any arguments are accepted: a non-number counts as 0 and a
   number as its 32-bit integer, so nothing throws or runs caller code.
-- `cellMargin(r)` returns the margin of section 3; a non-number or non-finite
-  `r` gets the margin of the largest island, 36.22 m.
+- `cellMargin(r)` returns the margin of section 3. An `r` outside the radius
+  band, from 5 to 22 m, or not a number, gets the margin of the largest
+  island, 36.22 m. A margin is therefore always from 14.8 to 36.22 m.
 - Every exported function is total: no argument makes it throw or return NaN.
 - Every call returns fresh objects, so a caller that changes a result cannot
   change a later one.

@@ -118,10 +118,12 @@ const zoneAt = (cx, cz) =>
 // survives a JSON round trip.
 const cellIndex = (v) => Math.floor(v / CELL_SIZE) + 0;
 
-// Distance an island keeps from every edge of its own cell. A non-number or
-// non-finite radius gets the margin of the largest island.
+// Distance an island keeps from every edge of its own cell. A radius outside
+// [MIN_RADIUS, MAX_RADIUS], or not a number, gets the margin of the largest
+// island. The typeof test comes first so that no comparison coerces an object.
 export function cellMargin(r) {
-  const radius = Number.isFinite(r) ? r : MAX_RADIUS;
+  const inBand = typeof r === "number" && r >= MIN_RADIUS && r <= MAX_RADIUS;
+  const radius = inBand ? r : MAX_RADIUS;
   return FOOTPRINT * radius + SHIP_GAP / 2 + EDGE_SLACK;
 }
 
