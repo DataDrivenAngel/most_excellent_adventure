@@ -3,7 +3,7 @@ import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { collide } from "../src/contact.js";
 import { example } from "../src/hull.js";
-import { dockPost, shoreAnchor } from "../src/mooring-layout.js";
+import { dockPost, mooringLine, shoreAnchor } from "../src/mooring-layout.js";
 import { createState, install, moor, mooringCheck, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks, groundAt, islands } from "../src/terrain.js";
 import * as cases from "./mooring-cases.js";
@@ -13,6 +13,11 @@ import * as cases from "./mooring-cases.js";
 // berth, the cast-off rules are the dock's, and only docks run trials.
 
 const json = (s) => JSON.stringify(s);
+// The longest rope a shore berth may need (m). The hull's gap to the rim is at
+// most SHORE_REACH (6 m) and the anchor is 1 m inland, but the starter's
+// cleats sit on the deck edge, metres from the sphere that set the gap; the
+// longest over every island and bearing here was 13.65 m.
+const SHORE_LINE_MAX = 16;
 const BEARINGS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4 + Math.PI / 32);
 const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
 
@@ -127,6 +132,10 @@ test("every island, eight bearings: a slow pilot moors at the shore and is held"
       finiteEverywhere(JSON.parse(json(s)));
       const { anchor } = s.ship.moored;
       assert.equal(anchor.y, groundAt(anchor.x, anchor.z), label);
+      const line = mooringLine(s);
+      assert.ok(line, `${label}: no line`);
+      assert.deepEqual(line.to, anchor, label);
+      assert.ok(line.length <= SHORE_LINE_MAX, `${label}: line ${line.length} m`);
     }
   }
 });
