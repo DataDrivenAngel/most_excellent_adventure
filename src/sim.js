@@ -929,9 +929,9 @@ function recover(state) {
 
 // The dock a stored index names: an integer own index of docks, else dock 0.
 // lastDock and foundered.dock arrive in saves and snapshots, where "__proto__"
-// or the string "1" would otherwise index the array. + 0 stores -0 as 0.
+// or the string "1" would otherwise index the array.
 function dockIndex(value) {
-  return Number.isInteger(value) && Object.hasOwn(docks, value) ? value + 0 : 0;
+  return Number.isInteger(value) && Object.hasOwn(docks, value) ? value : 0;
 }
 
 // True once a foundered ship is due back: FOUNDER_DELAY seconds after it
