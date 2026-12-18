@@ -77,12 +77,16 @@ browser side reads the simulation state and draws it.
   fixed-step accumulator.
 - `src/ui-input.js` — numeric-boundary sanitisers for the builder
   (`cleanMaterial`, `cleanQty`).
-- `src/targeting.js` — grapple-ring selection (`pickTarget`) and the choice
-  between a ring and the surface under the reticle (`chooseTarget`), kept pure
-  so it is testable.
+- `src/targeting.js` — the grapple target for this frame (`chooseTarget`): a
+  ring aimed at within `AIM_CONE_DEGREES` (`inAim`), else the surface under the
+  reticle, kept pure so it is testable.
 - `src/grapple-candidates.js` — measures each grapple ring for `targeting.js`
   (world-space reach, input direction, frustum and line of sight) and decides
-  whether a target is still valid before F fires at it (`isTargetValid`).
+  whether a target is still valid before the grapple fires at it
+  (`isTargetValid`).
+- `src/grapple-controls.js` — what a grapple or primary button press does
+  (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
+  setting. Client only; the sim never sees the setting.
 
 ### Rendering and UI side (browser)
 

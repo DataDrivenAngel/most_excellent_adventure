@@ -72,6 +72,7 @@ Blueprint version 2 persists an optional validated `material` on each placement;
 | --- | --- | --- |
 | Walking | `x`, `z` | Unit-length world-space direction |
 | Jumping | `jump` | `typeof jump === "boolean"`; edge for one tick |
+| Sprinting | `sprint` | Only literal `true`; read every tick |
 | Grappling | `reel` | `[-1, 1]` |
 | Piloting | `thrust`, `steer`, `lift` | Each `[-1, 1]` |
 
