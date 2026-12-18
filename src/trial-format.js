@@ -2,6 +2,10 @@
 // `node --test` covers it. The sim always sets the elapsed trial time (s) and the
 // docking speed (m/s), both 0 before the first trip; a non-finite value is left
 // out of the readout rather than shown.
+/**
+ * @param {number} trialTime
+ * @param {number} dockingSpeed
+ */
 export function formatTrial(trialTime, dockingSpeed) {
   const parts = [];
   if (Number.isFinite(trialTime)) parts.push(`trial ${trialTime.toFixed(1)} s`);

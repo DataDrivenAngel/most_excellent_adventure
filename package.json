@@ -4,11 +4,17 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "biome check src test bench && npm test",
-    "bench": "node bench/sim-bench.js"
+    "check": "npm run lint && npm run typecheck && npm run complexity && npm test",
+    "bench": "node bench/sim-bench.js",
+    "lint": "biome check src test bench scripts",
+    "typecheck": "tsc -p tsconfig.json",
+    "complexity": "node scripts/complexity.js",
+    "fix": "biome check --write src test bench scripts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
-    "three": "0.180.0"
+    "eslint": "10.4.0",
+    "three": "0.180.0",
+    "typescript": "5.9.3"
   }
 }
