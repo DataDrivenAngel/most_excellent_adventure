@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { collide } from "../src/contact.js";
@@ -278,4 +280,30 @@ test("each dock keeps a lamp, at the old post's foot, resting on the ground", ()
       );
     }
   }
+});
+
+// A codec writer reads the netcode handoff for what ship.moored.anchor means.
+// At a dock it is still the old post's top, which nothing draws or ties to.
+test("the netcode handoff says a dock berth's anchor is a legacy point", () => {
+  const doc = readFileSync(
+    resolve(import.meta.dirname, "../docs/netcode-handoff.md"),
+    "utf8",
+  ).replace(/\s+/g, " ");
+  for (const stale of [
+    "top of its mooring post",
+    "with its post's `anchor`",
+    "`anchor` the plain `{ x, y, z }` tie point",
+  ])
+    assert.ok(!doc.includes(stale), `the handoff still says "${stale}"`);
+  for (const said of [
+    "For a dock berth, `anchor` is a fixed legacy point, the old post top (`dockPost(i)` plus its height), which nothing draws or ties to",
+    "Only a shore berth's `anchor` is where the rope ends.",
+  ])
+    assert.ok(doc.includes(said), `the handoff does not say "${said}"`);
+
+  const state = createState();
+  const post = layout.dockPost(0);
+  assert.deepEqual(state.ship.moored.anchor, { x: post.x, y: post.y + post.height, z: post.z });
+  const end = layout.mooringLine(state).to;
+  assert.ok(end.y < post.y + 1, "the rope ends on the ground, not at the post top");
 });
