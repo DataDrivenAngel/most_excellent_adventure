@@ -35,8 +35,9 @@ export function makeMooringView(scene) {
   const lamp = new T.BoxGeometry(0.3, 0.3, 0.3);
   const posts = [];
   const rings = [];
+  const postPoints = docks.map((_, i) => dockPost(i));
   for (const [i, dock] of docks.entries()) {
-    const at = dockPost(i);
+    const at = postPoints[i];
     if (at) {
       const post = new T.Group();
       post.position.set(at.x, at.y, at.z);
@@ -84,7 +85,7 @@ export function makeMooringView(scene) {
     update(state) {
       const free = !state.ship.moored;
       for (const ring of rings) ring.visible = free;
-      const line = free ? null : mooringLine(state);
+      const line = free ? null : mooringLine(state, postPoints);
       rope.visible = !!line;
       stake.visible = !!line?.stake;
       if (line?.stake) stake.position.set(line.stake.x, line.stake.y, line.stake.z);

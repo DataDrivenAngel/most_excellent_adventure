@@ -364,6 +364,33 @@ test("a starter with one placed piece still ties off from its near rail", () => 
   }
 });
 
+test("a line from posts built once equals the line that builds its own post", () => {
+  const posts = docks.map((_, i) => layout.dockPost(i));
+  let lines = 0;
+  for (const parts of [undefined, example(false), example(true)])
+    for (const dock of docks)
+      for (const [dx, dy, dz] of [
+        [1, 1, -1],
+        [-2, -3, 1],
+        [0, 3.5, 2],
+        [2, 0, 2],
+      ])
+        for (const bank of [0, 0.35, -0.35])
+          for (let k = 0; k < 12; k++) {
+            const s = createState();
+            if (parts) install(s, structuredClone(parts), true);
+            s.ship.pos.set(dock.x + dx, dock.y + dy, dock.z + dz);
+            assert.equal(moor(s), true);
+            s.ship.yaw = (k * Math.PI) / 6;
+            s.ship.bank = bank;
+            const own = layout.mooringLine(s);
+            assert.ok(own);
+            assert.deepEqual(layout.mooringLine(s, posts), own);
+            lines++;
+          }
+  assert.equal(lines, 864);
+});
+
 test("the line is deterministic and the same from a state restored from JSON", () => {
   const a = layout.mooringLine(mooredAt(1, example(false)));
   const b = layout.mooringLine(mooredAt(1, example(false)));

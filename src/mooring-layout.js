@@ -192,12 +192,14 @@ function tiePoints(parts) {
 // starts at the tie point nearest that end, skipping any tucked under an
 // island's top (a rope from there would climb through the rock) unless every
 // one is; on a tie the first point in tiePoints order wins (cleats first, then
-// Object.values order for placed parts).
-export function mooringLine(state) {
+// Object.values order for placed parts). `posts`, when given, is dockPost(i)
+// for every dock i, built once by the caller, so a frame does not rebuild the
+// post's foot; the line is the same either way.
+export function mooringLine(state, posts = null) {
   const ship = state?.ship;
   if (!ship?.moored || !ship.parts || typeof ship.parts !== "object" || !ship.pos) return null;
   if (!finite(ship.pos.x, ship.pos.y, ship.pos.z, ship.yaw, ship.bank)) return null;
-  const end = berthEnd(ship.moored);
+  const end = berthEnd(ship.moored, posts);
   if (!end) return null;
   const { to } = end;
   let best = null;
@@ -218,7 +220,7 @@ function underTop(p) {
   return ground !== null && p.y < ground;
 }
 
-function berthEnd(moored) {
+function berthEnd(moored, posts) {
   if (moored.kind === "shore") {
     const a = moored.anchor;
     if (!a || typeof a !== "object" || !finite(a.x, a.y, a.z)) return null;
@@ -231,7 +233,7 @@ function berthEnd(moored) {
   const dock = nearestDock(moored.x, moored.z);
   if (!dock) return null;
   const index = docks.indexOf(dock);
-  const post = dockPost(index);
+  const post = posts ? posts[index] : dockPost(index);
   if (!post) return null;
   return { dock: index, stake: null, to: { x: post.x, y: post.y + post.height, z: post.z } };
 }
