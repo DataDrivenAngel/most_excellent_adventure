@@ -8,7 +8,10 @@ import test from "node:test";
 // the footer wraps, its rows stack from the top, it clips, it has no side
 // padding (so a hint wraps only where the row would overflow) and each hint
 // fills the footer's height (so a wrapped hint lands wholly in the clipped
-// part). At and below that width the footer keeps its two centred rows.
+// part). Its size in the taskbar row stays as the sheet sets it today: it
+// grows and shrinks from a zero basis (flex: 1), no minimum or maximum width,
+// no width, and it stays in the row (position static). At and below that
+// width the footer keeps its two centred rows.
 //
 // The test resolves the cascade for each footer in index.html and its hint
 // spans at a list of widths, as a browser would: every top-level rule and
@@ -17,6 +20,11 @@ import test from "node:test";
 // switch: the test lists every such feature by evaluating every part of every
 // media query, skipping none, then resolves the cascade with each combination
 // of them on and off, and the result must hold in every combination.
+//
+// Known limits, as they need a layout engine: the widths of the hints
+// themselves (font size, gaps, key caps), the footer's margins and box
+// sizing, and the taskbar and the footer's neighbours in it. A set `width`
+// is rejected although a zero flex basis makes it change nothing.
 
 const root = resolve(import.meta.dirname, "..");
 const STYLE = readFileSync(resolve(root, "style.css"), "utf8");
@@ -444,7 +452,30 @@ const INITIAL = {
   "padding-left": "0",
   "padding-right": "0",
   height: "auto",
+  "flex-grow": "0",
+  "flex-shrink": "1",
+  "flex-basis": "auto",
+  width: "auto",
+  "min-width": "auto",
+  "max-width": "none",
+  position: "static",
 };
+
+const isNumber = (word) => /^\d*\.?\d+$/.test(word);
+
+function flex(words) {
+  const keyword = {
+    none: ["0", "0", "auto"],
+    auto: ["1", "1", "auto"],
+    initial: ["0", "1", "auto"],
+  };
+  const [grow, shrink, basis] = keyword[words.join(" ")] ?? [
+    isNumber(words[0]) ? words[0] : "1",
+    isNumber(words[1]) ? words[1] : "1",
+    words.find((w, i) => !(isNumber(w) && i < 2)) ?? "0%",
+  ];
+  return { "flex-grow": grow, "flex-shrink": shrink, "flex-basis": basis };
+}
 
 function longhands(property, value) {
   const words = splitTop(value, " ");
@@ -471,6 +502,14 @@ function longhands(property, value) {
       return { "align-content": words[0] };
     case "block-size":
       return { height: value };
+    case "flex":
+      return flex(words);
+    case "inline-size":
+      return { width: value };
+    case "min-inline-size":
+      return { "min-width": value };
+    case "max-inline-size":
+      return { "max-width": value };
     case "all":
     case "overflow-block":
     case "overflow-inline":
@@ -621,6 +660,17 @@ const twoRows = (v) =>
 
 const shown = (v) => ["flex", "none"].includes(v.display);
 
+// A zero minimum is the same as auto here: the footer clips, so its automatic
+// minimum width is zero.
+const sizedAsToday = (v) =>
+  v["flex-grow"] === "1" &&
+  v["flex-shrink"] === "1" &&
+  zero(v["flex-basis"]) &&
+  v.width === "auto" &&
+  (v["min-width"] === "auto" || zero(v["min-width"])) &&
+  v["max-width"] === "none" &&
+  v.position === "static";
+
 // The largest width at which a footer keeps its two centred rows in every
 // combination of the other media features, or null.
 function wrapWidth(sheet, footer) {
@@ -682,6 +732,13 @@ function problems(css) {
         return tall.length ? `hint height ${tall[0].height}` : "";
       },
       "does not clip",
+    );
+  const sizeKeys = ["flex-grow", "flex-shrink", "flex-basis", "width", "min-width", "max-width"];
+  for (const width of above)
+    check(
+      width,
+      (footer) => (sizedAsToday(footer) ? "" : describe(footer, [...sizeKeys, "position"])),
+      "is sized differently",
     );
   for (const width of atOrBelow)
     check(
