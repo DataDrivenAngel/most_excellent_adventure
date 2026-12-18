@@ -181,12 +181,16 @@ test("a JSON copy of bodies alone continues bit-identically until they expire", 
   );
   const b = JSON.parse(JSON.stringify(a));
   let rested = false;
+  let emptyAt = null;
   for (let i = 0; i < DEBRIS_LIFETIME; i++) {
     stepDebris(a, DT);
     stepDebris(b, DT);
     assert.equal(JSON.stringify(b), JSON.stringify(a), `tick ${i}`);
     rested ||= a.debris.some((d) => d.resting);
+    if (emptyAt === null && a.debris.length === 0) emptyAt = 25 + i + 1;
   }
   assert.ok(rested, "fixture: bodies came to rest after the copy");
-  assert.equal(a.debris.length, 0, "fixture: every body expired");
+  // All twelve were made on one tick, so they go together, on the tick their
+  // age reaches DEBRIS_LIFETIME.
+  assert.equal(emptyAt, DEBRIS_LIFETIME, "the last body expired on its last tick");
 });
