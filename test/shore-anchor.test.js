@@ -9,7 +9,9 @@ const layout = await import("../src/mooring-layout.js");
 // table gets one, so the tests walk `islands` rather than naming any.
 
 const json = (value) => JSON.parse(JSON.stringify(value));
-const BEARINGS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4);
+// Eight bearings, each half a wedge (of 32) off the seams, where a downward
+// ray can miss the top and rimAlong would stop short.
+const BEARINGS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4 + Math.PI / 32);
 
 // The rim's distance from an island's centre along a bearing, by stepping out
 // until the island's top is gone.
@@ -32,11 +34,12 @@ test("every island has a shore anchor on its top on every bearing", () => {
       assert.equal(shore.island, index, label);
       assert.equal(shore.y, groundAt(shore.x, shore.z), label);
       assert.notEqual(shore.y, null, label);
-      // Inside the rim, within a few metres of the query, and the reported
+      // Inside the rim and close to the query, which is 3 m out: the seam
+      // margin may move the rim point a little off a rim vertex. The reported
       // horizontal distance and rise are measured from the query point.
       const fromCentre = Math.hypot(shore.x - land.x, shore.z - land.z);
       assert.ok(fromCentre < Math.hypot(x - land.x, z - land.z), label);
-      assert.ok(shore.distance > 0 && shore.distance <= 3.05, `${label}: ${shore.distance}`);
+      assert.ok(shore.distance > 0 && shore.distance <= 4, `${label}: ${shore.distance}`);
       assert.equal(shore.rise, land.y + 1 - shore.y, label);
       assert.deepEqual(json(shore), shore, label);
     }

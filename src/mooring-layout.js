@@ -1,5 +1,5 @@
-// Where each dock's mooring post stands, and the line from a moored hull to its
-// post. Pure and headless: plain numbers in and out, no scene objects, so a
+// Where each dock's mooring post stands, where a ship ties up at an island's
+// shore, and the line from a moored hull to its post or shore anchor. Pure and headless: plain numbers in and out, no scene objects, so a
 // replay or a server could draw the same line.
 //
 // Not in this module (as debris.js lists its own): the post has no collider and
@@ -39,21 +39,52 @@ export function dockPost(index) {
   const dock = docks[index];
   const land = islands[dock.island];
   if (!land) return null;
+  const point = inland(land, nearestRim(land, dock.x, dock.z));
+  return point && { ...point, height: POST_HEIGHT };
+}
+
+// The tie point at the shore nearest (x, z): the rim point of the island whose
+// rim is nearest, chosen and pulled inland as for a dock post, so a new island
+// in the table gets a shore with no new code. `distance` is horizontal from
+// (x, z) to that rim point (`edge`), `rise` is y minus the ground at the anchor.
+// Null for non-finite input or when no island has ground there.
+export function shoreAnchor(x, z, y) {
+  if (!finite(x, z, y)) return null;
+  let best = null;
+  for (const [island, land] of islands.entries()) {
+    const edge = nearestRim(land, x, z);
+    if (!best || edge.d < best.edge.d) best = { island, land, edge };
+  }
+  if (!best) return null;
+  const point = inland(best.land, best.edge);
+  if (!point) return null;
+  const edge = { x: best.edge.x, z: best.edge.z };
+  return { island: best.island, ...point, distance: best.edge.d, rise: y - point.y, edge };
+}
+
+// The point of an island's rim nearest (px, pz), kept SEAM_MARGIN off the
+// segment ends, with its horizontal distance d.
+function nearestRim(land, px, pz) {
   const rim = land.cliffs.map((faces) => faces[0][0]);
   let best = null;
   for (let i = 0; i < rim.length; i++) {
     const a = rim[i];
     const b = rim[(i + 1) % rim.length];
-    const point = closestOnSegment(dock.x, dock.z, a.x, a.z, b.x, b.z);
-    const d = Math.hypot(point.x - dock.x, point.z - dock.z);
+    const point = closestOnSegment(px, pz, a.x, a.z, b.x, b.z);
+    const d = Math.hypot(point.x - px, point.z - pz);
     if (!best || d < best.d) best = { ...point, d };
   }
-  const inward = Math.hypot(land.x - best.x, land.z - best.z);
-  const x = best.x + ((land.x - best.x) / inward) * POST_INSET;
-  const z = best.z + ((land.z - best.z) / inward) * POST_INSET;
+  return best;
+}
+
+// A rim point pulled POST_INSET toward the island centre, on the ground there,
+// as { x, y, z }, or null when the ground misses.
+function inland(land, rim) {
+  const inward = Math.hypot(land.x - rim.x, land.z - rim.z);
+  const x = rim.x + ((land.x - rim.x) / inward) * POST_INSET;
+  const z = rim.z + ((land.z - rim.z) / inward) * POST_INSET;
   const y = groundAt(x, z);
-  if (y === null) return null;
-  return { x, y, z, height: POST_HEIGHT };
+  return y === null ? null : { x, y, z };
 }
 
 function closestOnSegment(px, pz, ax, az, bx, bz) {
