@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { example } from "../src/hull.js";
+import { catalog, cell, example, piece, placementError } from "../src/hull.js";
+import { starter } from "../src/parts.js";
 import { anchor, createState, install, moor } from "../src/sim.js";
 import { docks, groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
@@ -157,6 +158,45 @@ test("banked or level, the line starts where the sim and the renderer put the hu
           line.to,
         );
         near(line.from, drawn, `${label} renderer`);
+      }
+    }
+  }
+});
+
+// Every single piece the builder accepts on the starter hull, in any socket,
+// level and rotation.
+function starterSingles() {
+  const singles = [];
+  for (const type of Object.keys(catalog))
+    for (const y of [0, 1, 2])
+      for (let x = -5; x <= 5; x++)
+        for (let z = -5; z <= 5; z++)
+          for (let rotation = 0; rotation < 4; rotation++) {
+            const p = piece(type, x, z, y, rotation);
+            if (!placementError(starter(), p)) singles.push(p);
+          }
+  return singles;
+}
+
+test("a starter with one placed piece still ties off from its near rail", () => {
+  const singles = starterSingles();
+  assert.ok(singles.length > 20, `${singles.length} legal single pieces`);
+  for (const index of [0, 1]) {
+    const bare = mooredAt(index);
+    const lengths = [];
+    for (let k = 0; k < 16; k++) {
+      bare.ship.yaw = (k * Math.PI) / 8;
+      lengths.push(layout.mooringLine(bare).length);
+    }
+    for (const p of singles) {
+      const parts = starter();
+      parts[cell(p.x, p.z, p.y)] = p;
+      const s = mooredAt(index, parts);
+      for (let k = 0; k < 16; k++) {
+        s.ship.yaw = (k * Math.PI) / 8;
+        const { length } = layout.mooringLine(s);
+        const label = `dock ${index} ${p.type}@${p.x},${p.y},${p.z} r${p.rotation} yaw step ${k}`;
+        assert.ok(length <= lengths[k] + 1e-9, `${label}: ${length} m, bare ${lengths[k]} m`);
       }
     }
   }
