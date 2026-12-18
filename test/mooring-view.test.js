@@ -137,8 +137,8 @@ function* mooredSweep() {
 // ROPE_OVERLAP longer, half past each end. The instance matrices are float32:
 // with every coordinate under 64 m a translation entry rounds by at most
 // 2^-24 * 64 = 3.8e-6 m, so under 6.6e-6 m over three axes, and the rotation
-// and scale entries (under 2 m, times 0.5) add under 1e-7 m. FLOAT32_SLACK
-// covers both.
+// and scale entries (times 0.5) add about 1e-7 m: 1.03e-7 m for entries under
+// 2, and the real entries are under 1.4. FLOAT32_SLACK covers both.
 const ROPE_OVERLAP = 0.002;
 const FLOAT32_SLACK = 1e-5;
 const WORLD_BOUND = 64;
