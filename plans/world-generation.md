@@ -289,6 +289,11 @@ measured side by side in Node 24.
 - `src/contact.js` dock sensor: the dock point is a contact sensor that never
   pushes the hull out. It reads the fixed `docks` list; docks on generated
   islands would need it to read docks near the ship.
+- `src/mooring-layout.js`: `postFor(dock)` stands a dock's post 1 m inside
+  the rim of `islands[dock.island]`, from that island's `cliffs`, with its
+  foot on `groundAt`. `dockPost`, `mooringLine` and `src/mooring-view.js`
+  index the fixed `docks` list. A dock on a generated island needs the rim
+  from its shape (`rings[RINGS - 1]`) and the post foot on `shapeGroundAt`.
 - `src/refit.js`: tests a draft hull with `collide` over `solids`, so it
   must see the same nearby solids as `contact.js`.
 - `src/ruins.js`: sets each ruin's stones on `groundAt`, so a change to the
@@ -515,6 +520,9 @@ existing shapes do not move. A prop picks a top vertex (ring 1 to 4, a hashed
 sector) and stands on `shapeGroundAt` there. A dock picks a hashed sector,
 sits just outside the rim on that ray at the island's top height, and points
 its berth outward. Its landing is the centre of the island, which always has
-1.5 m of ground all round (section 11). A dock also needs its approach circle
+1.5 m of ground all round (section 11). Its mooring post stands 1 m inside
+the rim segment nearest the dock, as `postFor` does for the authored docks;
+a test checks that every segment of a generated rim has ground there for a
+post's whole foot. A dock also needs its approach circle
 clear of the neighbouring cells, so docks should go only on islands whose cell
 margin leaves 40 m. None of this is built.
