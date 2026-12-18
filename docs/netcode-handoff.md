@@ -141,20 +141,20 @@ William can build on.
   a moor request before calling `moor`. The dock sensor (`dockContact` in
   `contact.js`) reports no touch for a ship with a non-finite position,
   velocity, yaw or bank, so `dockStrike` never strikes it; an open episode then
-  counts clear ticks and ends. That is true of the dock rule alone. `step`
-  checks neither the ship's nor the player's pose for non-finite numbers. At the
-  start of every tick it calls `groundAt` with the player's x and z (the
-  previous-floor lookup), and `groundAt` returns null when x or z is infinite
-  and otherwise throws when either is NaN. While a ship stays moored, `fly` puts
-  it back on its berth with zero velocity every tick, whatever its pose (the
-  moored branch of `fly`). For example, with the starter hull cast off, the
-  pilot at the helm, no thrust and the steady 6 m/s wind, an infinite ship x or
-  z keeps stepping at infinity, while an infinite ship height or velocity makes
-  the player's position NaN after one tick and `step` throws on the second or
-  third. So what `step` does with a non-finite pose depends on the state: it may
-  throw, keep stepping at infinity, or put the ship back on its berth. A server
-  must refuse a non-finite pose before stepping; nothing in the sim does that
-  today.
+  counts clear ticks and ends. That is true of the dock rule alone. `step` never
+  refuses a non-finite ship or player pose; only the dock sensor and the debris
+  spawner skip one. At the start of every tick it calls `groundAt` with the
+  player's x and z (the previous-floor lookup), and `groundAt` returns null when
+  x or z is infinite and otherwise throws when either is NaN. While a ship stays
+  moored, `fly` puts it back on its berth with zero velocity every tick,
+  whatever its pose (the moored branch of `fly`). For example, with the starter
+  hull cast off, the pilot at the helm, no thrust and the steady 6 m/s wind, an
+  infinite ship x or z keeps stepping at infinity, while an infinite ship height
+  or velocity makes the player's position NaN after one tick and `step` throws
+  on the second or third. So what `step` does with a non-finite pose depends on
+  the state: it may throw, keep stepping at infinity, or put the ship back on
+  its berth. A server must refuse a non-finite pose before stepping; nothing in
+  the sim does that today.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
