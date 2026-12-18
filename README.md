@@ -1,6 +1,8 @@
 # Most Excellent Adventure
 
 [Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. This single-player test range runs entirely on the client.
+[Playtest development branches](https://datadrivenangel.github.io/most_excellent_adventure/branches/) · [Preview setup](.github/PLAYTESTS.md)
+
 
 - Move with WASD and jump with Space. Press Space again in the air for one extra jump. Try jumping from the right rail to the small green-topped island. Landing on the deck or any of the four green-topped islands restores your extra jump. Drag to orbit your character. Press V to switch between third and first person. Click the scene for free mouse look, then click again to toggle the grapple. Escape releases the cursor.
 - Aim at the ship or a green-topped island within 24 m. Press F when the dot turns mint to grapple that surface. Otherwise F targets the highlighted spar. Click a ring directly to attach or switch sides mid-swing. Use Q to reel in or E to pay out. Steer across the rope with WASD to build speed. Press Space or F to release and keep your momentum. Releasing with Space preserves any unused air jump for the next press. Try stepping off the rail before catching yourself.
