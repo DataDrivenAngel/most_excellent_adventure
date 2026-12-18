@@ -159,3 +159,30 @@ for (const [name, { build, ids }] of Object.entries(HULLS)) {
     }
   }
 }
+
+// The helm cast-off reads the helm tile's health the same way: a bad value is a
+// broken helm, which leaves later in the tick, so a held throttle at the berth
+// casts nobody off. A healthy helm still casts off.
+test("a helm with bad health does not cast off from the berth", () => {
+  for (const health of [...BAD, 100]) {
+    const label = `helm health ${String(health)}`;
+    const s = createState();
+    install(s, example(false), true);
+    assert.equal(moor(s), true);
+    toggleHelm(s);
+    step(s, {});
+    assert.equal(s.ship.castOffArmed, true, label);
+    const helm = Object.values(s.ship.parts).find((p) => p.type === "helm");
+    helm.health = health;
+    const berth = s.ship.pos.clone();
+    step(s, { thrust: 1 });
+    if (health === 100) {
+      assert.equal(s.ship.moored, null, `${label}: stayed moored`);
+      continue;
+    }
+    assert.notEqual(s.ship.moored, null, `${label}: cast off`);
+    assert.equal(s.ship.trialRunning, false, label);
+    for (let i = 0; i < 120; i++) step(s, { thrust: 1 });
+    assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, `${label}: left its berth`);
+  }
+});
