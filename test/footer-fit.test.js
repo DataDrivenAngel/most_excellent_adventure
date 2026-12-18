@@ -894,6 +894,22 @@ const MUTANTS = [
     () => inMedia("(min-width: 1001px) and (max-width: 1050px)", "padding: 0 6px"),
     "padding-left 6px",
   ],
+  // The footer's own size and place in the taskbar.
+  [
+    "a footer that cannot shrink below its hints",
+    () => replace(css, AT_960, AT_960.replace(" }", " min-width: max-content; }")),
+    "min-width max-content",
+  ],
+  [
+    "a footer that neither grows nor shrinks",
+    () => replace(css, AT_960, AT_960.replace(" }", " flex: none; }")),
+    "flex-grow 0",
+  ],
+  [
+    "a footer taken out of the row",
+    () => replace(css, CLIP_RULE, CLIP_RULE.replace(" }", " position: absolute; }")),
+    "position absolute",
+  ],
 ];
 
 for (const [name, make, expected] of MUTANTS)
