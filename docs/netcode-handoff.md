@@ -140,9 +140,12 @@ William can build on.
   a moor request before calling `moor`. The dock sensor (`dockContact` in
   `contact.js`) reports no touch for a ship with a non-finite position,
   velocity, yaw or bank, so `dockStrike` never strikes it; an open episode then
-  counts clear ticks and ends. That is true of the dock rule alone: later in the
-  same tick `step` throws on such a ship, when the player's ground lookup
-  (`groundAt`) gets a non-finite position.
+  counts clear ticks and ends. That is true of the dock rule alone: later,
+  `step` throws on a NaN player position, in the same tick for a walking player
+  and on the next tick for a pilot (a pilot's `step` returns before the walking
+  ground lookup, `groundAt`, and reaches the previous-floor lookup on the next
+  tick). A piloted ship with an infinite position or velocity does not throw:
+  `groundAt` returns null at infinity, and the ship keeps stepping there.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
