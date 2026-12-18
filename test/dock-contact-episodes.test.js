@@ -3,7 +3,7 @@ import test from "node:test";
 import { dockContact } from "../src/contact.js";
 import { example } from "../src/hull.js";
 import { damage } from "../src/parts.js";
-import { createState, install, moor, step } from "../src/sim.js";
+import { createState, install, moor, step, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
@@ -165,20 +165,24 @@ test("a touch at a second dock is its own strike, even straight after the first"
   assert.equal(before - total(s), cost);
 });
 
-test("mooring in the middle of an episode adds nothing and refunds nothing", () => {
+test("casting off and brushing the dock inside the berthed episode adds nothing and refunds nothing", () => {
   const line = approach(0);
   const s = rig();
-  tick(s, line, line.touch, 6);
-  const struck = total(s);
-  assert.ok(struck < 400, "fixture: the touch struck");
+  const before = total(s);
+  const first = tick(s, line, line.touch, 6);
+  const cost = lossFor(s.ship.parts[first.part], first.speed);
+  assert.ok(cost > 0, "fixture: the touch struck");
+  assert.equal(before - total(s), cost);
   tick(s, line, line.touch, 0);
   assert.equal(moor(s), true, "fixture: slow and in the berth");
-  for (let i = 0; i < 120; i++) {
-    s.ship.vel.set(-line.dir.x * 8, 0, -line.dir.z * 8);
-    step(s, {});
+  assert.equal(s.ship.dockContact.berthed, true, "mooring opens a berthed episode");
+  unmoor(s);
+  for (let i = 0; i < 10; i++) {
+    const hit = tick(s, line, line.touch, 8);
+    assert.ok(hit?.speed > 7, `fixture: brush ${i} drives into the dock`);
   }
-  assert.equal(total(s), struck);
-  assert.equal(s.ship.dockContact.berthed, true);
+  assert.equal(s.ship.dockContact.berthed, true, "still the berthed episode");
+  assert.equal(before - total(s), cost);
 });
 
 // Rebuild a state from its JSON: the vector fields become Vector3 again.
