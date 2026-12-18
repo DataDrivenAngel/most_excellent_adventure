@@ -30,14 +30,16 @@ export function notPlain(state) {
   return walk(state, "state", new Map(), state);
 }
 
-// known: the one-object-one-path clause fails for player.climb.p (the ladder's own part record) in the ladder climb of plain-data-states.test.js, tracked for the boundary-hardening change
-// So player.climb.p may be the same object as ship.parts[id] for one own id,
-// and nothing else. Decided from the state, not from which path came first.
+// known: the one-object-one-path clause fails for player.climb.p, the ladder's own part record, tracked for the boundary-hardening change; with the fix this list empties and two tests change: the legal case of "player.climb.p may be one ship part and nothing else" in plain-data.test.js and the "the ladder's own record" assertion in plain-data-states.test.js
+const SHARED_PART_PATHS = ["state.player.climb.p"];
+
+// A path in SHARED_PART_PATHS may hold the same object as ship.parts[id] for
+// one own id, and nothing else. Decided from the state, not from which path
+// came first.
 function shared(root, value, paths) {
   const parts = root?.ship?.parts;
-  if (!paths.includes("state.player.climb.p") || parts === null || typeof parts !== "object") {
-    return false;
-  }
+  if (!paths.some((p) => SHARED_PART_PATHS.includes(p))) return false;
+  if (parts === null || typeof parts !== "object") return false;
   const id = Object.keys(parts).find((key) => parts[key] === value);
   return id !== undefined && paths.includes(`state.ship.parts.${id}`);
 }
