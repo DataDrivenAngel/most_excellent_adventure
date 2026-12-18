@@ -331,7 +331,8 @@ function parseCss(source) {
 }
 
 // Media queries: width conditions are numbers; every other feature is a named
-// switch that the caller sets.
+// switch that the caller sets. A caller that gives `features.widths` (a Set)
+// gets every width a condition names.
 const OPS = {
   "<": (a, b) => a < b,
   "<=": (a, b) => a <= b,
@@ -348,6 +349,11 @@ function px(value) {
 }
 
 function condition(text, width, features) {
+  const named = (value) => {
+    const n = px(value);
+    features.widths?.add(n);
+    return n;
+  };
   const inner = text
     .trim()
     .replace(/^\(|\)$/g, "")
@@ -357,9 +363,9 @@ function condition(text, width, features) {
   const colon = /^([\w-]+)\s*:\s*(.+)$/.exec(inner);
   if (colon) {
     const [, name, value] = colon;
-    if (name === "min-width") return width >= px(value);
-    if (name === "max-width") return width <= px(value);
-    if (name === "width") return width === px(value);
+    if (name === "min-width") return width >= named(value);
+    if (name === "max-width") return width <= named(value);
+    if (name === "width") return width === named(value);
     if (/width/.test(name)) throw new Error(`width feature not handled: ${text}`);
     return features(`(${name}: ${value.trim()})`);
   }
@@ -367,11 +373,12 @@ function condition(text, width, features) {
   if (range.length === 3 || range.length === 5) {
     const names = range.filter((_, i) => i % 2 === 0);
     if (!names.some((n) => /width/.test(n))) return features(`(${inner})`);
-    if (range.length === 3 && range[0] === "width") return OPS[range[1]](width, px(range[2]));
-    if (range.length === 3 && range[2] === "width") return OPS[FLIP[range[1]]](width, px(range[0]));
+    if (range.length === 3 && range[0] === "width") return OPS[range[1]](width, named(range[2]));
+    if (range.length === 3 && range[2] === "width")
+      return OPS[FLIP[range[1]]](width, named(range[0]));
     if (range.length === 5 && range[2] === "width") {
-      const low = OPS[FLIP[range[1]]](width, px(range[0]));
-      const high = OPS[range[3]](width, px(range[4]));
+      const low = OPS[FLIP[range[1]]](width, named(range[0]));
+      const high = OPS[range[3]](width, named(range[4]));
       return low && high;
     }
     throw new Error(`width feature not handled: ${text}`);
@@ -414,14 +421,16 @@ function queryPart(one, width, features) {
   return negate ? !result : result;
 }
 
-function featuresOf(rules) {
+// The features and the widths the sheet's media queries name.
+function scanQueries(rules) {
   const names = new Set();
   const record = (name) => {
     names.add(name);
     return false;
   };
+  record.widths = new Set();
   for (const { queries } of rules) for (const query of queries) mediaQuery(query, 0, record);
-  return [...names].sort();
+  return { features: [...names].sort(), widths: [...record.widths].sort((a, b) => a - b) };
 }
 
 // Longhands this test reads, from the shorthands that set them.
@@ -503,7 +512,7 @@ function compile(css) {
     selectors: splitTop(rule.selector),
     declarations: declarations(rule.declarations),
   }));
-  return { rules, features: featuresOf(rules) };
+  return { rules, ...scanQueries(rules) };
 }
 
 // Which declarations reach an element does not depend on the width; only
@@ -624,6 +633,17 @@ function wrapWidth(sheet, footer) {
 
 const ABOVE = [1, 60, 80, 81, 160, 220, 221, 360, 440, 441, 860];
 
+// The fixed samples plus each width the sheet's queries name, one below and
+// one above, so a new breakpoint brings its own samples.
+function sampleWidths(sheet, wrap) {
+  const named = sheet.widths.flatMap((w) => [w - 1, w, w + 1]);
+  const unique = (list) => [...new Set(list)].sort((a, b) => a - b);
+  return {
+    above: unique([...ABOVE.map((d) => wrap + d), ...named.filter((w) => w > wrap)]),
+    atOrBelow: unique([wrap, wrap - 40, ...named.filter((w) => w <= wrap && w >= 200)]),
+  };
+}
+
 // What is wrong with a stylesheet, as a list of messages; empty when it fits.
 function problems(css) {
   const sheet = compile(css);
@@ -635,6 +655,7 @@ function problems(css) {
   if (found.length) return found;
   const wrap = widths[0];
   if (widths.some((w) => w !== wrap)) return [`the footers wrap at ${widths.join(" and ")}px`];
+  const { above, atOrBelow } = sampleWidths(sheet, wrap);
   const check = (width, ok, what) => {
     for (const { id, footer, spans } of layouts(sheet, width)) {
       if (!shown(footer)) found.push(`#${id} at ${width}px: display ${footer.display}`);
@@ -652,7 +673,7 @@ function problems(css) {
     "padding-left",
     "padding-right",
   ];
-  for (const width of ABOVE.map((d) => wrap + d))
+  for (const width of above)
     check(
       width,
       (footer, spans) => {
@@ -662,7 +683,7 @@ function problems(css) {
       },
       "does not clip",
     );
-  for (const width of [wrap, wrap - 40])
+  for (const width of atOrBelow)
     check(
       width,
       (footer, spans) => {
@@ -686,7 +707,7 @@ function problems(css) {
     always.key = "none";
     const wrapQuery = winners(sheet, footer, wrap, always)["align-content"]?.queries ?? [];
     const clipQuery = winners(sheet, footer, wrap + 1, always)["overflow-y"]?.queries ?? [];
-    for (const width of [...between, ...ABOVE.map((d) => wrap + d), wrap - 40])
+    for (const width of [...between, ...above, ...atOrBelow])
       for (const features of combinations(sheet.features)) {
         const wraps = wrapQuery.every((q) => applies(sheet, q, width, features));
         const clipsHere = clipQuery.every((q) => applies(sheet, q, width, features));
