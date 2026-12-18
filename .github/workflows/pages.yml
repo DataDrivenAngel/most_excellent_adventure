@@ -17,7 +17,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.event == 'push' &&
+       (contains(fromJSON('["push","pull_request"]'), github.event.workflow_run.event) &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     permissions:
@@ -25,6 +25,7 @@ jobs:
       actions: read
       pages: read
     outputs:
+      previews: ${{ steps.assemble.outputs.previews }}
       enabled: ${{ steps.source.outputs.enabled }}
     steps:
       - id: source
@@ -38,7 +39,8 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: Assemble checked game files from current branch tips
+      - id: assemble
+        name: Assemble checked game files from current branch tips
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/pages.mjs
@@ -47,6 +49,8 @@ jobs:
           path: _site
 
   deploy:
+    outputs:
+      site: ${{ steps.publish.outputs.page_url }}
     needs: build
     if: needs.build.outputs.enabled == 'true'
     runs-on: ubuntu-latest
@@ -65,3 +69,25 @@ jobs:
         run: |
           curl -fsSL --retry 4 --retry-all-errors "${SITE%/}/branches/" | grep 'Skylark playtests'
           echo "[Playtest branches](${SITE%/}/branches/)" >> "$GITHUB_STEP_SUMMARY"
+
+  previews:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Link published previews to open pull requests
+        uses: actions/github-script@v8
+        env:
+          SITE: ${{ needs.deploy.outputs.site }}
+          PREVIEWS: ${{ needs.build.outputs.previews }}
+        with:
+          script: |
+            const { report } = await import(`${process.cwd()}/.github/scripts/deployments.mjs`)
+            await report(github, context.repo, process.env.SITE, JSON.parse(process.env.PREVIEWS))

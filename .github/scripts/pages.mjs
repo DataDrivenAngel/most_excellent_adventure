@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -47,6 +47,10 @@ function remoteBranches() {
     .map((line) => line.split(" "));
 }
 
+export function previewId(name) {
+  return createHash("sha256").update(name).digest("hex").slice(0, 16);
+}
+
 export function build(output, passes, branches = remoteBranches()) {
   const main = branches.find(([, name]) => name === "main")?.[0];
   if (!main || !passes(main)) throw new Error("Waiting for a successful main push check");
@@ -54,6 +58,7 @@ export function build(output, passes, branches = remoteBranches()) {
   const lobby = join(output, "branches");
   mkdirSync(lobby, { recursive: true });
   const rows = [];
+  const previews = {};
   for (const [sha, name] of branches) {
     if (name === "HEAD" || name === "main") continue;
     const label = name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -62,8 +67,9 @@ export function build(output, passes, branches = remoteBranches()) {
       rows.push(`<li>${title} · awaiting a passing check</li>`);
       continue;
     }
-    const id = createHash("sha256").update(name).digest("hex").slice(0, 16);
+    const id = previewId(name);
     copyGame(sha, join(lobby, id));
+    previews[id] = sha;
     rows.push(`<li><a href="./${id}/">Play ${title}</a></li>`);
   }
   writeFileSync(
@@ -81,6 +87,11 @@ small{font-family:monospace;color:#fed08f}
 <h2>Development branches</h2>
 <ul>${rows.join("\n") || "<li>No development branches yet.</li>"}</ul></html>`,
   );
+  return previews;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) build("_site", checked);
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const previews = build("_site", checked);
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `previews=${JSON.stringify(previews)}\n`);
+}
