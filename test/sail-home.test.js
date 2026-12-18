@@ -3,21 +3,23 @@ import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { collide } from "../src/contact.js";
 import { stats } from "../src/parts.js";
-import { createState, DT, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
+import { createState, DT, install, moor, mooringCheck, step, toggleHelm } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 // Roadmap Phase 4 pass test, headless: the starter with both engines removed in
 // the shipyard sails from the home dock downwind to the far dock, moors, casts
 // off, beats back upwind with tacks and moors at home. Everything goes through
-// createState, install, moor, unmoor, toggleHelm and step, the way game.js does
-// it. The pilot below is a pure function of the ship's state, so the voyage is
+// createState, install, moor, toggleHelm and step, the way game.js does it; the
+// pilot casts off as a player at the helm does, with a thrust command. The
+// pilot below is a pure function of the ship's state, so the voyage is
 // repeatable.
 //
 // Measured on this model (6 m/s wind toward +x, full sail, 60 Hz):
 //   leg          ticks   trialTime   dockingSpeed   tacks
-//   out, run      3674    61.233 s     0.449 m/s        0
-//   home, beat   11261   187.683 s     0.472 m/s        6
+//   out, run      3670    61.183 s     0.451 m/s        0
+//   home, beat   11261   187.700 s     0.472 m/s        6
+// (ticks after the cast-off tick; the trial clock also counts that tick).
 // The whole voyage is under 15 000 ticks, so it runs in the normal suite.
 //
 // Best steady velocity made good (VMG) straight upwind, by heading off the true
@@ -95,6 +97,14 @@ function pilot(ship, dock) {
   };
 }
 
+// Cast off from the helm as a player does: a neutral tick, then a thrust tap.
+// The engines are gone, so the thrust moves nothing; it only leaves the berth.
+function castOffAtHelm(state) {
+  step(state, {});
+  step(state, { thrust: 1 });
+  assert.equal(state.ship.moored, null);
+}
+
 // Spawn as game.js does (steady wind, berthed at the home dock), strip both
 // engine bays through the shipyard's path (a clone of the parts with each bay
 // set to "empty", then install without replacing), take the helm and cast off.
@@ -108,7 +118,7 @@ function castOff() {
   install(state, draft, false);
   toggleHelm(state);
   assert.equal(state.piloting, true);
-  unmoor(state);
+  castOffAtHelm(state);
   return state;
 }
 
@@ -118,8 +128,8 @@ const touchesRock = (ship) =>
   collide({ ...ship, pos: ship.pos.clone(), vel: ship.vel.clone() }) !== null;
 
 // Fly one leg to `dock` and moor there, giving up after `limit` ticks. Counts
-// ticks, tacks (heading crossing dead upwind) and, with `probe`, ticks touching
-// rock.
+// ticks, tacks (heading crossing dead upwind), each reason mooringCheck gave
+// for a refused mooring attempt and, with `probe`, ticks touching rock.
 function sailLeg(state, dock, { probe = false, limit = LEG_TICKS } = {}) {
   const { ship } = state;
   const upwind = () => wrap(-ship.yaw - Math.atan2(-ship.wind.z, -ship.wind.x));
@@ -127,9 +137,14 @@ function sailLeg(state, dock, { probe = false, limit = LEG_TICKS } = {}) {
   let tacks = 0;
   let rock = 0;
   let ticks = 0;
+  const refused = {};
   for (; ticks < limit; ticks++) {
     const near = Math.hypot(dock.x - ship.pos.x, dock.z - ship.pos.z) < dock.r - BERTH_MARGIN;
-    if (near && moor(state)) break;
+    if (near) {
+      const { reason } = mooringCheck(state);
+      if (moor(state)) break;
+      refused[reason] = (refused[reason] ?? 0) + 1;
+    }
     const { command, sailTrim, reef } = pilot(ship, dock);
     ship.sailTrim = sailTrim;
     ship.reef = reef;
@@ -143,6 +158,7 @@ function sailLeg(state, dock, { probe = false, limit = LEG_TICKS } = {}) {
     ticks,
     tacks,
     rock,
+    refused,
     moored: ship.moored !== null,
     trialTime: ship.trialTime,
     dockingSpeed: ship.dockingSpeed,
@@ -158,7 +174,7 @@ function voyage() {
   if (trip) return trip;
   const state = castOff();
   const out = sailLeg(state, docks[1], { probe: true });
-  unmoor(state);
+  castOffAtHelm(state);
   const home = sailLeg(state, docks[0], { probe: true });
   trip = { state, out, home };
   return trip;
@@ -176,26 +192,30 @@ test("an engine-less starter has no propulsion", () => {
 // The trial record of a leg, printed in the test log.
 const record = (leg) =>
   `${leg.ticks} ticks, trialTime ${leg.trialTime.toFixed(3)} s, dockingSpeed ` +
-  `${leg.dockingSpeed.toFixed(3)} m/s, ${leg.tacks} tacks, made good ${leg.madeGood.toFixed(3)} m/s upwind`;
+  `${leg.dockingSpeed.toFixed(3)} m/s, ${leg.tacks} tacks, made good ${leg.madeGood.toFixed(3)} m/s upwind, ` +
+  `refused moorings ${JSON.stringify(leg.refused)}`;
 
 test("it runs downwind to the far dock and moors below mooring speed", (t) => {
   const { out } = voyage();
   t.diagnostic(`out: ${record(out)}`);
-  assert.equal(out.moored, true);
+  assert.equal(out.moored, true, JSON.stringify(out.refused));
+  assert.deepEqual(out.refused, {});
   assert.equal(out.tacks, 0);
   assert.ok(out.ticks < 5000, `out leg took ${out.ticks} ticks`);
-  // The trial clock ran for every tick of the leg and stopped at mooring.
-  assert.ok(Math.abs(out.trialTime - out.ticks * DT) < 1e-9);
+  // The trial clock ran from the cast-off tick through every tick of the leg
+  // and stopped at mooring.
+  assert.ok(Math.abs(out.trialTime - (out.ticks + 1) * DT) < 1e-9);
   assert.ok(out.dockingSpeed > 0 && out.dockingSpeed < 2);
 });
 
 test("it beats back upwind with tacks and moors at the home dock", (t) => {
   const { home, state } = voyage();
   t.diagnostic(`home: ${record(home)}`);
-  assert.equal(home.moored, true);
+  assert.equal(home.moored, true, JSON.stringify(home.refused));
+  assert.deepEqual(home.refused, {});
   assert.ok(home.tacks >= 2, `home leg made ${home.tacks} tacks`);
   assert.ok(home.madeGood > 0.1, `made good ${home.madeGood} m/s upwind`);
-  assert.ok(Math.abs(home.trialTime - home.ticks * DT) < 1e-9);
+  assert.ok(Math.abs(home.trialTime - (home.ticks + 1) * DT) < 1e-9);
   assert.ok(home.dockingSpeed > 0 && home.dockingSpeed < 2);
   const berth = docks[0];
   assert.ok(Math.hypot(state.ship.pos.x - berth.x, state.ship.pos.z - berth.z) < berth.r);
@@ -222,13 +242,13 @@ test("two voyages end in identical state, and a mid-beat JSON round trip continu
   const first = JSON.stringify(voyage().state);
   const again = castOff();
   sailLeg(again, docks[1]);
-  unmoor(again);
+  castOffAtHelm(again);
   sailLeg(again, docks[0]);
   assert.equal(JSON.stringify(again), first);
 
   const state = castOff();
   sailLeg(state, docks[1]);
-  unmoor(state);
+  castOffAtHelm(state);
   // Stop partway up the beat, after the first tacks.
   assert.equal(sailLeg(state, docks[0], { limit: 4000 }).moored, false);
   const resumed = revive(JSON.stringify(state));
