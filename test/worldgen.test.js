@@ -137,6 +137,64 @@ test("different seeds give different layouts and neighbouring cells differ", () 
   }
 });
 
+// MurmurHash3's 32-bit finaliser and its inverse (the multipliers' inverses
+// mod 2^32 are 0x7ed1b41d and 0xa5cb9243). They build the sibling seeds of the
+// first hash, which entered the seed as fmix32(seed) XORed with the raw cx.
+function fmix32(h) {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function unfmix32(h) {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7ed1b41d) >>> 0;
+  h ^= (h >>> 13) ^ (h >>> 26);
+  h = Math.imul(h, 0xa5cb9243) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+// The radius of a cell's island, or null for an empty cell.
+const radiusAt = (seed, cx, cz) => cellIslands(seed, cx, cz)[0]?.r ?? null;
+const sameCell = (a, b) =>
+  (a === null && b === null) || (a !== null && b !== null && Math.abs(a - b) < 0.5);
+
+test("a sibling seed's world is not a rearrangement of the first world", () => {
+  assert.equal(unfmix32(fmix32(20261217)), 20261217);
+  // Cells (cx, cz) of two unrelated seeds agree on presence and on r within
+  // 0.5 m about 11 % of the time. A rearranged world agrees 100 %.
+  const BOUND = 0.2;
+  const cells = [];
+  for (let cz = 2; cz < 42; cz++) for (let cx = 2; cx < 42; cx++) cells.push([cx, cz]);
+  for (const seed of [0, 7, 20261217])
+    for (const d of [1, 2, 64]) {
+      const siblings = [unfmix32(fmix32(seed) ^ d), (seed ^ d) >>> 0, (seed + d) >>> 0];
+      const moves = {
+        columns: (cx, cz, k) => [cx ^ d, cz, k],
+        rows: (cx, cz, k) => [cx, cz ^ d, k],
+        draws: (cx, cz, k) => [cx, cz, k ^ d],
+      };
+      for (const other of siblings)
+        for (const [name, move] of Object.entries(moves)) {
+          let equalDraws = 0;
+          let agree = 0;
+          for (const [cx, cz] of cells) {
+            for (let k = 0; k < 6; k++)
+              if (hash32(other, cx, cz, k) === hash32(seed, ...move(cx, cz, k))) equalDraws++;
+            const [mx, mz] = move(cx, cz, 0);
+            if (sameCell(radiusAt(other, cx, cz), radiusAt(seed, mx, mz))) agree++;
+          }
+          const label = `seed ${other} against seed ${seed} with ${name} moved by ${d}`;
+          assert.equal(equalDraws, 0, `${label}: ${equalDraws} equal draws`);
+          if (name !== "draws") assert.ok(agree / cells.length <= BOUND, `${label}: ${agree}`);
+        }
+    }
+});
+
 test("every island is finite, in band and inside its own cell's margin", () => {
   let count = 0;
   for (const seed of SEEDS) {
