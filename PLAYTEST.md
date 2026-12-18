@@ -116,8 +116,10 @@ Apply to keep the changes, Cancel to discard them.
 A steady breeze blows across the range, so the sail is live at the helm with the
 engines idle.
 
-- **Windsock:** watch the yellow sock on the mast. Look for: it points downwind
-  and stretches with the wind strength.
+- **Windsock:** watch the yellow sock on the mast. It shows the apparent wind at
+  the mast. Look for: moored, it points downwind and stretches with the wind
+  strength. Running downwind it hangs a little limper. Beating, it streams
+  further aft than when moored. It keeps pointing downwind as the ship turns.
 - **Downwind run:** steer so the bow points the way the sock points, then ease
   the sheet with **]**. Look for: the ship accelerates most when running dead
   downwind.
