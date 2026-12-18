@@ -181,6 +181,10 @@ engines idle.
   against the wind. Keys still held from the approach do not cast off: the
   guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
   off**) until you let go, then throttle casts off again.
+- **Find a dock:** look for a wooden post with a glowing lantern on the island
+  next to each dock, and a thin gold ring in the air that marks the berth circle
+  to stop inside. Look for: while moored, the ring is gone and a sagging rope
+  runs from the hull to the post; the rope disappears the moment you cast off.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
   holds the ship.
@@ -224,6 +228,12 @@ engines idle.
   and you stay there and can walk. The ship carries on without you. Walk off
   the island's edge: you fall, then stand again on the landing of the dock
   nearest your ship.
+
+## Known limits
+
+- **Mooring rope through rock:** moored below dock height (the berth allows
+  down to 4 m below), the rope from the hull to the post can run through the
+  island's cliff. That is expected for now.
 
 ## When something feels wrong
 
