@@ -762,34 +762,132 @@ test("cellMargin gives a radius outside the band the margin of the largest islan
   for (const r of outside) assert.equal(cellMargin(r), margin(MAX_RADIUS), String(r));
 });
 
-// Functions and operators the language standard leaves implementation-
-// approximated, plus every clock and random source. None may feed a layout or
-// shape number, or engines could disagree on a world.
-const BANNED = [
-  "**",
-  "Math.pow",
-  "Math.sin",
-  "Math.cos",
-  "Math.tan",
-  "Math.asin",
-  "Math.acos",
-  "Math.atan",
-  "Math.sqrt",
-  "Math.cbrt",
-  "Math.hypot",
-  "Math.exp",
-  "Math.log",
-  "Math.random",
+// The source without comments. Strings and template literals are kept whole,
+// so a "//" inside a string is not a comment and a banned name inside a string
+// still counts. Regular expression literals are not parsed; neither module
+// has one.
+function stripComments(source) {
+  let code = "";
+  let quote = null;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (quote !== null) {
+      code += c;
+      if (c === "\\") code += source[++i] ?? "";
+      else if (c === quote) quote = null;
+    } else if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      code += c;
+    } else if (c === "/" && source[i + 1] === "/") {
+      while (i + 1 < source.length && source[i + 1] !== "\n") i++;
+    } else if (c === "/" && source[i + 1] === "*") {
+      const close = source.indexOf("*/", i + 2);
+      i = close < 0 ? source.length : close + 1;
+      code += " ";
+    } else code += c;
+  }
+  return code;
+}
+
+// Math members whose results the language standard defines exactly. Every
+// other member (sin, sqrt, pow, random and the rest) is approximated or random,
+// so engines could disagree on a world.
+const MATH_ALLOWED = new Set(["PI", "SQRT1_2", "floor", "round", "min", "max", "imul"]);
+// Names that reach a clock, a random source, the global object, or code built
+// from strings.
+const BANNED_NAMES = [
   "Date",
   "performance",
+  "crypto",
+  "process",
+  "globalThis",
+  "Reflect",
+  "eval",
+  "Function",
+  "require",
 ];
 
-test("the layout and shape modules use no engine-dependent maths", () => {
-  for (const file of ["../src/worldgen.js", "../src/worldshape.js"]) {
-    const code = readFileSync(new URL(file, import.meta.url), "utf8")
-      .split("\n")
-      .map((line) => line.replace(/\/\/.*$/, ""))
-      .join("\n");
-    for (const name of BANNED) assert.ok(!code.includes(name), `${file} uses ${name}`);
+// Every reason the code could compute differently on another engine.
+function mathProblems(code) {
+  const problems = [];
+  if (code.includes("**")) problems.push("**");
+  for (const name of BANNED_NAMES) if (new RegExp(`\\b${name}\\b`).test(code)) problems.push(name);
+  // Each Math must be followed by "." and an allowed member, so destructuring,
+  // Math[...], aliases and passing Math along are all refused.
+  for (const { index } of code.matchAll(/\bMath\b/g)) {
+    const member = /^\s*\.\s*([A-Za-z_$][\w$]*)/.exec(code.slice(index + 4));
+    if (member === null || !MATH_ALLOWED.has(member[1]))
+      problems.push(`Math${member ? `.${member[1]}` : code.slice(index + 4, index + 6)}`);
   }
+  return problems;
+}
+
+// The modules a source imports, or a reason it may load other code.
+function importsOf(code) {
+  const specifiers = [...code.matchAll(/^\s*import\s[^;]*?\bfrom\s*["']([^"']+)["']/gm)].map(
+    (match) => match[1],
+  );
+  const problems = [];
+  if ((code.match(/\bfrom\s*["']/g) ?? []).length !== specifiers.length)
+    problems.push("export from");
+  if (/\bimport\s*\(/.test(code)) problems.push("import()");
+  if (/\bimport\s*["']/.test(code)) problems.push("bare import");
+  return { specifiers, problems };
+}
+
+const MODULE_IMPORTS = {
+  "../src/worldgen.js": [],
+  "../src/worldshape.js": ["./worldgen.js"],
+};
+
+test("the layout and shape modules use no engine-dependent maths and import only their own", () => {
+  for (const [file, expected] of Object.entries(MODULE_IMPORTS)) {
+    const code = stripComments(readFileSync(new URL(file, import.meta.url), "utf8"));
+    assert.deepEqual(mathProblems(code), [], file);
+    assert.deepEqual(importsOf(code), { specifiers: expected, problems: [] }, file);
+  }
+});
+
+test("the maths and import scan catches each known way round it", () => {
+  const caught = [
+    "const { sin } = Math;",
+    "const s = Math['sin'](1);",
+    'const s = Math["s" + "in"](1);',
+    "const M = Math; const s = M.sin(1);",
+    "const s = Math . sin(1);",
+    "const s = Math\n  .sin(1);",
+    'const s = Reflect.get(Math, "sqrt")(2);',
+    "const s = globalThis.Math.sqrt(2);",
+    'const url = "http://x"; const s = Math.sin(1);',
+    "const s = 2 ** 0.5;",
+    "const s = Math.pow(2, 0.5);",
+    "const s = Math.atan2(1, 1);",
+    "const s = Math.random();",
+    "const t = Date.now();",
+    "const t = performance.now();",
+    "const t = process.hrtime();",
+    "crypto.getRandomValues(bytes);",
+    'const f = Function("return 1");',
+    'const f = eval("1");',
+  ];
+  for (const source of caught)
+    assert.notDeepEqual(mathProblems(stripComments(source)), [], JSON.stringify(source));
+  const loads = [
+    'import { a } from "./aero.js";',
+    'export { groundAt } from "./terrain.js";',
+    'export * from "./terrain.js";',
+    'const m = await import("./aero.js");',
+    'import "./terrain.js";',
+  ];
+  for (const source of loads) {
+    const { specifiers, problems } = importsOf(stripComments(source));
+    assert.ok(specifiers.length > 0 || problems.length > 0, source);
+  }
+  const allowed = [
+    "const s = Math.floor(x); // Math.sin is not used",
+    "/* Math.sqrt */ const s = Math.round(x);",
+    "const s = Math.min(Math.max(x, 0), Math.PI) * Math.SQRT1_2 + Math.imul(a, b);",
+  ];
+  for (const source of allowed)
+    assert.deepEqual(mathProblems(stripComments(source)), [], JSON.stringify(source));
 });
