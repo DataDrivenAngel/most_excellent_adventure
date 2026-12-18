@@ -47,7 +47,9 @@ browser side reads the simulation state and draws it.
   deepest overlap and returns the struck part and impact speed. For the shore
   mooring check, `liveColliders(ship)` skips spheres whose part is gone,
   `hullCircles` places them through the pose as seen from above, and
-  `circlesGap` gives the horizontal gap from them to a point.
+  `circlesGap` gives the horizontal gap from them to a point. `hullReach(parts)`
+  bounds how far the parts' spheres reach from the ship origin, so the dock
+  sensor and the shore check can skip what is out of reach.
 - `src/worldgen.js` — the seeded island layout: `cellOf`, `cellIslands` and
   `islandsNear` return plain island descriptors from a world seed. Not wired
   into the game yet ([world generation](../plans/world-generation.md)).
