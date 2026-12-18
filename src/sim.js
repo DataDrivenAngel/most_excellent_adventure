@@ -88,8 +88,9 @@ const CHARGE_PER_FUEL = 1;
 // returns plain data. A ship inside a dock's berth (horizontally) is checked
 // against that dock, kind "dock": dock is its index in docks, radius its berth
 // radius, distance the horizontal distance to its centre, rise the ship height
-// minus the dock height, anchor the top of its mooring post. Otherwise a shore
-// in reach (see SHORE_REACH) is checked, kind "shore": dock null, radius
+// minus the dock height, anchor the top of its mooring post. Otherwise, for a
+// ship whose origin is over no island's top (see shoreAnchors), a shore in
+// reach (see SHORE_REACH) is checked, kind "shore": dock null, radius
 // SHORE_REACH, distance the hull's gap to the rim, rise the ship height minus
 // the ground at the shore anchor, anchor that point. With neither, reason is
 // "far" with the nearest dock's numbers and kind and anchor null. speed is the

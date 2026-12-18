@@ -91,10 +91,13 @@ export function shoreAnchor(x, z, y) {
   return best;
 }
 
-// shoreAnchor for each island in table order (null where the ground misses), or
-// an empty list for non-finite input.
+// shoreAnchor for each island in table order, or an empty list for non-finite
+// input. An island's entry is null where the ground misses. Every entry is null
+// when (x, z) is inside any island's rim: a ship ties up beside an island, never
+// over a top, not even to the shore of a neighbour across a channel.
 export function shoreAnchors(x, z, y) {
   if (!finite(x, z, y)) return [];
+  if (rims.some((rim) => insideRim(rim, x, z))) return islands.map(() => null);
   return islands.map((land, island) => {
     const rim = nearestRim(land, x, z);
     const point = inland(land, rim);
@@ -102,6 +105,21 @@ export function shoreAnchors(x, z, y) {
     const edge = { x: rim.x, z: rim.z };
     return { island, ...point, distance: rim.d, rise: y - point.y, edge };
   });
+}
+
+// Each island's rim, the outline of its top, as the cliffs' top corners.
+const rims = islands.map((land) => land.cliffs.map((faces) => faces[0][0]));
+
+// Whether (x, z) is inside a rim polygon, by counting the rim edges a ray
+// toward +x crosses. Exact on the wedge seams, where groundAt can miss.
+function insideRim(rim, x, z) {
+  let inside = false;
+  for (let i = 0, j = rim.length - 1; i < rim.length; j = i++) {
+    const a = rim[i];
+    const b = rim[j];
+    if (a.z > z !== b.z > z && x < a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z)) inside = !inside;
+  }
+  return inside;
 }
 
 // The point of an island's rim nearest (px, pz), kept SEAM_MARGIN off the

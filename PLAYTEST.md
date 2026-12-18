@@ -209,6 +209,10 @@ engines idle.
   top, there is no post or berth circle there, and the trial clock stops without a
   result. Cast off (G or throttle): the stake goes with the rope, and no trial
   starts until you leave a dock.
+- **No shore over a top:** hover a few metres over an island's top, away from
+  the docks, slow. Look for: no **G · Moor at the shore**; the guide reads
+  **Closer to moor** only near a dock. Fly out until the ship's middle is past
+  the edge: the shore is offered again.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
   for: one strike on the part that hit it. The contact guide reads "Dock
   contact", then the part's name and its health ("lost" if it broke away). Fly

@@ -56,7 +56,11 @@ model existed.
   health) in a dock's berth (within its radius and 4 m of its height) can moor
   and hold the berth until cast off. A refused attempt changes nothing.
 - **Shore mooring.** Outside every dock's berth, a ship can moor at the
-  nearest island shore instead. For each island, `shoreAnchors` takes the rim
+  nearest island shore instead, but only beside an island: when the ship's
+  origin is inside any island's rim polygon (over a top, by a crossing count
+  on the rim's corners, exact on the wedge seams) no shore is offered, and the
+  check gives the reason a ship out of reach gets. A bow or a wing reaching
+  over the rim is fine. For each island, `shoreAnchors` takes the rim
   point nearest the ship (kept off the wedge seams, as a dock post is) and the
   ground 1 m inland of it; the island whose rim point is nearest the hull's
   collider spheres (`hullGap`) is the shore, so a ship in a channel ties to the
