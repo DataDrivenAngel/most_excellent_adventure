@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createState, moor, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
-import { Group } from "../vendor/three.module.min.js";
+import { Group, Matrix4, Vector3 } from "../vendor/three.module.min.js";
 
 const layout = await import("../src/mooring-layout.js").catch(() => ({}));
 const view = await import("../src/mooring-view.js").catch(() => ({}));
@@ -30,11 +30,21 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
     assert.equal(ring.position.y, docks[i].y);
     assert.equal(ring.position.x, docks[i].x);
     assert.equal(ring.position.z, docks[i].z);
+    // The ring traces the berth: the dock's radius, lying flat, unscaled.
+    assert.equal(ring.geometry.parameters.radius, docks[i].r);
+    assert.equal(ring.rotation.x, Math.PI / 2);
+    assert.equal(ring.rotation.y, 0);
+    assert.equal(ring.rotation.z, 0);
+    assert.deepEqual(ring.scale.toArray(), [1, 1, 1]);
   }
   for (const [i, post] of v.posts.entries()) {
     const at = layout.dockPost(i);
     assert.equal(post.position.x, at.x);
     assert.equal(post.position.z, at.z);
+    const lantern = post.children.find((c) => c.material?.type === "MeshBasicMaterial");
+    assert.ok(lantern, `dock ${i} post has no lantern`);
+    assert.equal(lantern.material.fog, false, "the lantern reads through the fog");
+    assert.ok(lantern.position.y >= layout.POST_HEIGHT, "the lantern sits on top of the post");
   }
 });
 
@@ -75,6 +85,41 @@ test("the rope sags below the straight line by an amount set by its length", () 
   assert.ok(Math.abs(straight - out.y - view.ropeSag(line.length)) < 1e-9);
   assert.ok(view.ropeSag(line.length) > 0);
   assert.ok(view.ropeSag(10) > view.ropeSag(5), "a longer rope sags more");
+});
+
+// The drawn rope, segment by segment, from the instance matrices.
+function drawnEnds(rope) {
+  const matrix = new Matrix4();
+  const ends = [];
+  for (let i = 0; i < rope.count; i++) {
+    rope.getMatrixAt(i, matrix);
+    const a = new Vector3(0, -0.5, 0).applyMatrix4(matrix);
+    const b = new Vector3(0, 0.5, 0).applyMatrix4(matrix);
+    ends.push([a, b]);
+  }
+  return ends;
+}
+
+test("the drawn rope runs from the line's start to its end", () => {
+  const v = view.makeMooringView(new Group());
+  for (const yaw of [0, 1, 2.5]) {
+    const s = berthed();
+    s.ship.yaw = yaw;
+    v.update(s);
+    const line = layout.mooringLine(s);
+    const ends = drawnEnds(v.rope);
+    // Each segment is drawn 0.002 m longer than its span so no gap shows, so
+    // its ends land within that overlap of the line's points.
+    const close = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2e-3;
+    const first = ends[0];
+    const last = ends[ends.length - 1];
+    assert.ok(close(first[0], line.from) || close(first[1], line.from), `yaw ${yaw} start`);
+    assert.ok(close(last[0], line.to) || close(last[1], line.to), `yaw ${yaw} end`);
+    for (let i = 1; i < ends.length; i++) {
+      const joined = ends[i - 1].some((p) => ends[i].some((q) => close(p, q)));
+      assert.ok(joined, `yaw ${yaw}: segments ${i - 1} and ${i} do not meet`);
+    }
+  }
 });
 
 test("garbage state hides the rope and keeps the markers", () => {
