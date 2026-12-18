@@ -544,7 +544,44 @@ test("garbage arguments give null or an empty array, never a throw or NaN", () =
   assert.deepEqual(cellOf(1.5, -1), { cx: 0, cz: -1 });
   assert.ok(Array.isArray(cellIslands(7, -1, -2)));
   assert.deepEqual(islandsNear(7, -1, 12, 1.5), [{ ...AUTHORED[0] }]);
-  assert.ok(Number.isInteger(hash32(Number.NaN, "7", null, undefined)));
+});
+
+test("hash32 and cellMargin are total: junk counts as 0 or as the largest island", () => {
+  const trap = {
+    valueOf() {
+      throw new Error("valueOf called");
+    },
+  };
+  const junk = [
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    "7",
+    null,
+    undefined,
+    3n,
+    Symbol("seed"),
+    trap,
+    [5],
+    {},
+  ];
+  const args = [20261217, 3, -4, 2];
+  for (const value of junk)
+    for (let k = 0; k < 4; k++) {
+      const withJunk = args.with(k, value);
+      const withZero = args.with(k, 0);
+      assert.equal(hash32(...withJunk), hash32(...withZero), `${String(value)} at ${k}`);
+    }
+  // A number counts as its 32-bit integer, as the ^ operator reads it.
+  assert.equal(hash32(1.9, 3, -4, 2), hash32(1, 3, -4, 2));
+  assert.equal(hash32(-1, 3, -4, 2), hash32(0xffffffff, 3, -4, 2));
+  assert.equal(hash32(7, 3 + 2 ** 32, -4, 2), hash32(7, 3, -4, 2));
+  assert.equal(hash32(), hash32(0, 0, 0, 0));
+  const largest = cellMargin(MAX_RADIUS);
+  assert.equal(largest, FOOTPRINT * MAX_RADIUS + SHIP_GAP / 2 + 0.5);
+  for (const value of junk) assert.equal(cellMargin(value), largest, String(value));
+  assert.equal(cellMargin(), largest);
+  assert.equal(cellMargin(5), FOOTPRINT * 5 + SHIP_GAP / 2 + 0.5);
 });
 
 // Functions and operators the language standard leaves implementation-
