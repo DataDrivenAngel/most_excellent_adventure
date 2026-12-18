@@ -142,8 +142,11 @@ outside `step` too: taking the helm (key and button), grapple attach and rope
 release, `climbLadder` and `grabLedge`, the yard refit through `install`, and
 the ambient wind. The [netcode handoff](netcode-handoff.md) lists every such
 write. The simulation never imports `game.js` or the renderer. Input always
-flows in as plain data. State flows out as JavaScript objects whose positions
-and velocities are Three.js `Vector3`s.
+flows in as plain data. State flows out as JavaScript objects. The ship's `pos`,
+`vel` and `wind`, the player's `pos`, `vel` and `run`, and a climb's `from` (and
+a ledge climb's `landing`) are Three.js `Vector3`s. The berth `ship.moored`, the
+debris bodies, `ship.impact` and `ship.dockContact` are plain numbers and
+strings.
 
 ## Cross-cutting boundaries
 
