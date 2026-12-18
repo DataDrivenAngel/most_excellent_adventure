@@ -108,3 +108,19 @@ test("garbage in gives an empty list, never a throw", () => {
     assert.deepEqual(layout.shoreAnchors(...args), [], JSON.stringify(args));
   }
 });
+
+test("over any island's top every entry is null, the island's own included", () => {
+  for (const [index, land] of islands.entries()) {
+    for (const a of BEARINGS) {
+      const r = rimAlong(land, a) / 2;
+      const x = land.x + r * Math.cos(a);
+      const z = land.z + r * Math.sin(a);
+      const shores = layout.shoreAnchors(x, z, land.y + 1);
+      assert.equal(shores.length, islands.length, `island ${index}`);
+      assert.ok(
+        shores.every((shore) => shore === null),
+        `island ${index} bearing ${a}`,
+      );
+    }
+  }
+});
