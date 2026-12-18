@@ -42,6 +42,9 @@ export function mastWindsockPose(ship, mount = SOCK_MOUNT) {
   // The sim maps ship-local to world by turning yaw about +Y.
   const offset = { x: mount.x * cos + mount.z * sin, z: -mount.x * sin + mount.z * cos };
   const air = apparentWindAt(ship.wind, ship.vel, ship.turn, offset);
+  // No air (still, or a corrupt state) is the rest pose. Turning a zero vector
+  // can give -0, and atan2(0, -0) is PI, which would point the limp sock aft.
+  if (air.x === 0 && air.z === 0) return { angle: 0, stretch: REST_STRETCH };
   // Back into the ship's frame, the inverse turn.
   return windsockPose({ x: air.x * cos - air.z * sin, z: air.x * sin + air.z * cos });
 }
