@@ -4,7 +4,7 @@ import * as contact from "../src/contact.js";
 import * as candidatesModule from "../src/grapple-candidates.js";
 import { cell, example, lookout } from "../src/hull.js";
 import { anchor, createState, deckLocal, hooks, install } from "../src/sim.js";
-import { pickTarget } from "../src/targeting.js";
+import { chooseTarget } from "../src/targeting.js";
 import { PerspectiveCamera, Vector3 } from "../vendor/three.core.min.js";
 
 const { grappleCandidates, lineOfSight, sightEye } = candidatesModule;
@@ -37,7 +37,7 @@ test("a clear shot from the deck sees both starter rings", () => {
     assert.equal(lineOfSight(s.ship, eye, ring), true);
     const c = grappleCandidates(s, cameraAt(eye, ring), still);
     assert.equal(c[i].visible, true);
-    assert.equal(pickTarget(c, null), i);
+    assert.equal(chooseTarget({ candidates: c }), i);
   }
 });
 
@@ -52,7 +52,7 @@ test("an island between the eye and the ring blocks it", () => {
   const c = grappleCandidates(s, cameraAt(eye, ring), still);
   assert.ok(Math.abs(c[0].screen.x) < 1e-6); // dead centre of the view ...
   assert.equal(c[0].visible, false); // ... but hidden behind rock
-  assert.equal(pickTarget(c, null), null);
+  assert.equal(chooseTarget({ candidates: c }), null);
   assert.equal(lineOfSight(s.ship, eye, ring), false);
 });
 
@@ -64,7 +64,7 @@ test("the mast between the eye and the ring blocks it", () => {
   const ring = anchor(s.ship, 1);
   const c = grappleCandidates(s, cameraAt(eye, ring), still);
   assert.equal(c[1].visible, false);
-  assert.notEqual(pickTarget(c, 1), 1);
+  assert.notEqual(chooseTarget({ candidates: c }), 1);
   assert.equal(lineOfSight(s.ship, eye, ring), false);
 });
 
