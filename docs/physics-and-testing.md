@@ -105,7 +105,10 @@ model existed.
   has a cost: a ship that casts off, stays in the berth and rams the dock takes
   no dock damage until it has left the berth for 30 ticks. A test pins this, so
   changing it is a deliberate choice. Real dock colliders and berth geometry are
-  follow-up work.
+  follow-up work. A shore berth opens no episode, so a ship that casts off from
+  a shore beside a dock and passes through the dock's sensor can strike it: in
+  a sweep of 9,488 such cast-offs near a dock, 1,735 lost health. This is a
+  known limit, not a change from before shores.
 - **Helm loss.** When a custom hull's helm tile breaks away under the pilot,
   the pilot leaves the helm. The sim sets them down on the dock's island at
   `dockLanding(dock)` for the nearest dock: the first point toward the island's

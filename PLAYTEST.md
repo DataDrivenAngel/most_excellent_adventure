@@ -262,6 +262,9 @@ engines idle.
 - **Hints after a shore cast-off:** leaving a shore berth, the guide reads
   **Too fast to moor** as soon as you pass 3 m/s. Only a dock berth holds the
   hints back while you leave.
+- **Shore berth beside a dock:** a shore berth opens no dock contact episode,
+  so casting off from a shore just outside a dock's berth and sailing out
+  through the dock can strike it and cost health. That is expected for now.
 
 ## When something feels wrong
 
