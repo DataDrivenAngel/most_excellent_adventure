@@ -60,8 +60,8 @@ browser side reads the simulation state and draws it.
   `remainingLift` and `withinLiftLimit` decide whether the fitted lift pods hold
   the ship's weight.
 - `src/aero.js` — sail aerodynamics. The steady `WIND`, `apparentWind`,
-  `apparentSpeed`, `angleOfAttack`, `sailLift` and `sailDrag` in the horizontal
-  plane.
+  `apparentWindAt` (the wind at a mount on a turning ship), `apparentSpeed`,
+  `angleOfAttack`, `sailLift` and `sailDrag` in the horizontal plane.
 - `src/cargo.js` — cargo-mass maths. `crateMass`, `totalCargoMass` and
   `crateWithinCapacity` turn crate contents into kilograms.
 - `src/sail-trials.js` — sail-trial maths: `leeway`, `speedMadeGood` toward a
@@ -72,17 +72,23 @@ browser side reads the simulation state and draws it.
   `clampAltitude`, `formatAltitudeTarget`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
-- `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
+- `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector, and
+  `mastWindsockPose`, the pose in the ship's frame for the apparent wind at the
+  sock's mount (`SOCK_MOUNT`).
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
 - `src/ui-input.js` — numeric-boundary sanitisers for the builder
   (`cleanMaterial`, `cleanQty`).
-- `src/targeting.js` — grapple-ring selection (`pickTarget`) and the choice
-  between a ring and the surface under the reticle (`chooseTarget`), kept pure
-  so it is testable.
+- `src/targeting.js` — the grapple target for this frame (`chooseTarget`): a
+  ring aimed at within `AIM_CONE_DEGREES` (`inAim`), else the surface under the
+  reticle, kept pure so it is testable.
 - `src/grapple-candidates.js` — measures each grapple ring for `targeting.js`
   (world-space reach, input direction, frustum and line of sight) and decides
-  whether a target is still valid before F fires at it (`isTargetValid`).
+  whether a target is still valid before the grapple fires at it
+  (`isTargetValid`).
+- `src/grapple-controls.js` — what a grapple or primary button press does
+  (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
+  setting. Client only; the sim never sees the setting.
 
 ### Rendering and UI side (browser)
 
@@ -94,6 +100,12 @@ browser side reads the simulation state and draws it.
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
+- `src/mooring-layout.js` — pure dock layout: `dockPost(i)` puts a post on each
+  dock's island just inside the rim, and `mooringLine(state)` gives the line
+  from the moored hull's nearest tie point to that post, as plain numbers.
+- `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
+  while the ship is free, and the mooring rope while it is moored. Read-only;
+  no colliders.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.

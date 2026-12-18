@@ -24,7 +24,16 @@ model existed.
 - **Sail aerodynamics.** With a set wind and a raised mast, `aero.js` computes the
   apparent wind, angle of attack, lift and drag. `sim.js` splits the force into
   drive along the heading and leeway across it; the keel resists most of the
-  leeway. Trim offsets the sail chord and reef scales its working area.
+  leeway. Trim offsets the sail chord and reef scales its working area. Known
+  limits: the sail force uses the apparent wind at the hull's centre, not at the
+  sail, acts at the centre with no turning moment, and never reads where the
+  sail stands. The sail area is a constant 12 m².
+- **Windsock.** The sock on the mast shows the apparent wind at its mount:
+  `apparentWindAt` takes the hull's velocity and the turn rate times the mount's
+  offset off the true wind. It shows the true wind at rest, goes limp running
+  at wind speed. On a beat the apparent wind draws forward, so the sock streams
+  further aft. Bank and roll are left out. The
+  renderer only reads the pose.
 - **Cargo mass.** `cargo.js` turns a crate's contents into kilograms, which
   `parts.js` adds to the ship's mass. Heavier cargo climbs less.
 - **Fin and rudder.** A fin bleeds off sideways drift. Rudder authority scales
