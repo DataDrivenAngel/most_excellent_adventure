@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
-import { BUOY, buoyParts } from "./buoy.js";
+import { BUOY } from "./buoy.js";
+import { makeBuoyView } from "./buoy-view.js";
 import { makeDebrisView } from "./debris-view.js";
 import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
@@ -93,19 +94,8 @@ line.frustumCulled = false;
 scene.add(boat, line);
 
 // A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
-// speed made good along the bearing to it. buoy.js holds its position and parts.
-const buoy = new T.Group();
-for (const part of buoyParts()) {
-  const geometry =
-    part.shape === "sphere"
-      ? new T.SphereGeometry(part.radius, 16, 10)
-      : new T.CylinderGeometry(part.radius, part.radius, part.height, 16);
-  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: part.color }));
-  mesh.position.y = part.y;
-  buoy.add(mesh);
-}
-buoy.position.set(BUOY.x, BUOY.y, BUOY.z);
-scene.add(buoy);
+// speed made good along the bearing to it.
+scene.add(makeBuoyView());
 
 // A steady ambient breeze so the sail is live in-game (the windsock reads it).
 function ambientWind(s) {

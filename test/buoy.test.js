@@ -117,18 +117,16 @@ test("the whole mark is 3 to 5 m tall", () => {
   assert.ok(height >= MIN_HEIGHT && height <= MAX_HEIGHT, `height ${height}`);
 });
 
-test("game.js draws and measures the buoy from buoy.js and keeps no copy", () => {
+test("game.js draws the buoy through buoy-view.js and measures toward BUOY", () => {
   const source = readFileSync(resolve(import.meta.dirname, "../src/game.js"), "utf8");
   const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*"\.\/buoy\.js"/);
   assert.ok(imported, "game.js imports from ./buoy.js");
   const names = imported[1].split(",").map((n) => n.trim());
-  assert.ok(names.includes("BUOY") && names.includes("buoyParts"), names.join(", "));
+  assert.ok(names.includes("BUOY"), names.join(", "));
+  assert.match(source, /import\s*\{\s*makeBuoyView\s*\}\s*from\s*"\.\/buoy-view\.js"/);
+  assert.match(source, /scene\.add\(makeBuoyView\(\)\)/);
   assert.doesNotMatch(source, /\b(?:const|let|var)\s+BUOY\b/);
   assert.doesNotMatch(source, /Vector3\(\s*1\s*,\s*0\s*,\s*-30\s*\)/);
   assert.match(source, /BUOY\.x - ship\.pos\.x/);
   assert.match(source, /BUOY\.z - ship\.pos\.z/);
-  assert.match(source, /buoyParts\(\)/);
-  // The mark is drawn at the measured point, each part at its own offset.
-  assert.match(source, /\.position\.(?:set\(BUOY\.x, BUOY\.y, BUOY\.z\)|copy\(BUOY\))/);
-  assert.match(source, /\.position\.y = part\.y/);
 });
