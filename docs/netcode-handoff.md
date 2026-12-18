@@ -93,14 +93,15 @@ William can build on.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
   the ship has a helm to command (a custom hull whose helm part is missing, or
-  has a `health` that is not a positive number, does not) and the sanitized
-  `thrust` or `lift` command is larger than 0.05 in magnitude (the altitude
-  hold's deadband), `step` calls `unmoor` before that tick's trial clock and
-  flight. Steering alone does not cast off. The G key still calls `unmoor` out
-  of band and always casts off. Neither cast-off touches `ship.dockContact`:
-  the berth episode a successful `moor` opens (`berthed: true`, alongside
-  `castOffArmed = false`) ends by itself after 30 ticks clear of the dock and
-  its berth, and never strikes.
+  has a `health` that is not a positive number, does not), the ship is not
+  foundered and its root part's health is positive (a root at 0 founders later
+  in that tick), and the sanitized `thrust` or `lift` command is larger than
+  0.05 in magnitude (the altitude hold's deadband), `step` calls `unmoor` before
+  that tick's trial clock and flight. Steering alone does not cast off. The G
+  key still calls `unmoor` out of band and always casts off. Neither cast-off
+  touches `ship.dockContact`: the berth episode a successful `moor` opens
+  (`berthed: true`, alongside `castOffArmed = false`) ends by itself after 30
+  ticks clear of the dock and its berth, and never strikes.
 - **The helm casts off on a new command, not a held one.** `ship.castOffArmed`
   (boolean) is set `false` by a successful `moor`, so keys held while mooring
   cannot undo the berth on the next tick. A moored tick sets it `true` when
@@ -117,16 +118,17 @@ William can build on.
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
   horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
-  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
-  numeric field `null`, so a corrupt state is never ok to moor. `moor`
-  decides through the same rule (it still re-berths an already moored ship);
-  any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
-  touch button read the same rule, so they cannot disagree with the sim. A
+  `"ok"`, `"moored"`, `"foundered"`, `"invalid"`, `"no-dock"`, `"far"`,
+  `"height"` or `"fast"`. A foundered ship is `"foundered"` wherever it is,
+  because `moor` refuses it. A non-finite ship position or speed is `"invalid"`,
+  with every numeric field `null`, so a corrupt state is never ok to moor.
+  `moor` decides through the same rule (it still re-berths an already moored
+  ship); any refused `moor`, `"fast"` included, changes nothing. The HUD prompt
+  and touch button read the same rule, so they cannot disagree with the sim. A
   server can call it to check a moor request before calling `moor`. The dock
   sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
-  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
-  it; an open episode then counts clear ticks and ends.
+  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes it;
+  an open episode then counts clear ticks and ends.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
@@ -162,9 +164,11 @@ William can build on.
   recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
   at (0 at the start). `ship.recoveredAt` is `null` or the `state.time` of the
   last recovery. `step` founders the ship when its root part is at 0 health and
-  recovers it after `FOUNDER_DELAY` or at the altitude floor. No command or
-  out-of-band call sets these fields. A JSON round trip mid-founder continues
-  identically (`test/founder.test.js`).
+  recovers it after `FOUNDER_DELAY` or at the altitude floor, moored through
+  `moor` (so `castOffArmed` is `false` and the berth episode is open). Of the
+  out-of-band calls only `moor` writes one of these fields, `lastDock`; no
+  command sets them. A JSON round trip mid-founder continues identically
+  (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.

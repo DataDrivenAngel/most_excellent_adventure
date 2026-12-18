@@ -115,31 +115,34 @@ model existed.
   root keel) is at 0 health, `step` founders the ship on that tick.
   `ship.foundered` becomes `{ since, dock }`: the time it foundered and the dock
   it will come back to. A foundered ship has lost all lift and control. Engines,
-  sail drive, steering, lift commands and the altitude hold do nothing. The pilot
-  is put off the helm, the helm cannot be taken and `moor` refuses. A crosswind
-  still pushes the ship sideways. In the lift-limit step of `fly()` its altitude
-  falls at `FOUNDER_SINK` (5 m/s), faster than any shipped design climbs. The
-  hover spring follows it with no bob, so the hull loses height on every tick.
-  From dock height it reaches the altitude floor (-12 m) in about 3 s. A ship
-  that lands on an island top stays there, foundered. A landing above 3 m/s
-  damages the struck part like any strike. Players on the deck ride the fall
-  and can jump or grapple off.
+  sail drive, steering, lift commands and the altitude hold do nothing. The
+  pilot is put off the helm, the helm cannot be taken, `moor` refuses and
+  `mooringCheck` reports `"foundered"`. A crosswind still pushes the ship
+  sideways. In the lift-limit step of `fly()` its altitude falls at
+  `FOUNDER_SINK` (5 m/s), faster than any shipped design climbs. The hover
+  spring follows it with no bob, so the hull loses height on every tick. From
+  dock height it reaches the altitude floor (-12 m) in about 3 s. A ship that
+  lands on an island top stays there, foundered. A landing above 3 m/s damages
+  the struck part like any strike. Players on the deck ride the fall and can
+  jump or grapple off.
 - **Recovery (a stopgap).** The lead added recovery so that a run can go on
   after a founder. It is a stopgap, all in `recover()` in `sim.js`, so a later
   design can replace it. The ship is recovered `FOUNDER_DELAY` (6 s) after the
   founder, or on the tick after the hull reaches the altitude floor, whichever
   comes first. It is put in the berth of the dock it last moored at
-  (`ship.lastDock`, set by `moor`, 0 at the start), moored, at rest, heading 0.
-  Every part still fitted goes back to 100 health, as Repair all does. Parts
-  that broke away stay lost. Power and fuel are refilled. Debris and the impact
-  are cleared, the hold is off and the trial clock is reset. `ship.recoveredAt`
-  records the time. A player on the deck or a ladder is put at the helm station,
-  or on the nearest deck square of a hull without a helm. A player ashore stays
-  where they are. A player in the air keeps falling, and the deep-fall rule sets
-  them down. Any rope or climb ends. The guide line shows "Hull lost · sinking"
-  while foundered and "Recovered at the dock · ship repaired" for
-  `RECOVERED_SHOW` (3 s) after (`founderLabel`). The constants are in
-  `src/founder.js`, and `test/founder.test.js` checks the rule.
+  (`ship.lastDock`, set by `moor`, 0 at the start), moored through `moor`, at
+  rest, heading 0. It is a fresh berth: the cast-off is not armed, so keys held
+  through the founder do not cast it off. Every part still fitted goes back to
+  100 health, as Repair all does. Parts that broke away stay lost. Power and
+  fuel are refilled. Debris and the impact are cleared, the hold is off and the
+  trial clock is reset. `ship.recoveredAt` records the time. A player on the
+  deck or a ladder is put at the helm station, or on the nearest deck square of
+  a hull without a helm. A player ashore stays where they are. A player in the
+  air keeps falling, and the deep-fall rule sets them down. Any rope or climb
+  ends. The guide line shows "Hull lost · sinking" while foundered and
+  "Recovered at the dock · ship repaired" for `RECOVERED_SHOW` (3 s) after
+  (`founderLabel`). The constants are in `src/founder.js`, and
+  `test/founder.test.js` checks the rule.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its
