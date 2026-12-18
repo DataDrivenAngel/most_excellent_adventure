@@ -48,12 +48,14 @@ function selectors(css) {
 }
 
 // True when one compound selector targets an element with the class (and id).
-// A class inside :not(...) excludes the element, so it does not count.
+// A class inside :not(...) excludes the element and one inside :has(...) styles
+// its parent, so neither counts.
+// Not understood: nested :has() or :not(), and attribute class matches ([class~=]).
 function styles(selector, { name, id }) {
   const plain = selector
     .replace(/\[[^\]]*\]/g, "[]")
     .replace(/"[^"]*"|'[^']*'/g, '""')
-    .replace(/:not\([^()]*\)/g, "");
+    .replace(/:(?:not|has)\([^()]*\)/g, "");
   const has = (token, part) => new RegExp(`${token}(?![\\w-])`).test(part);
   return plain
     .split(/\s*[\s>+~]\s*/)
@@ -95,6 +97,7 @@ test("a rule counts only when it targets the element that gets the class", () =>
   assert.deepEqual(unstyled("#liftReadout.overload { x: y }", over), over);
   assert.deepEqual(unstyled("#liftReadout:not(.over) { x: y }", over), over);
   assert.deepEqual(unstyled("#liftReadout.over:not(.tail) { x: y }", over), []);
+  assert.deepEqual(unstyled("#liftReadout:has(.over) { x: y }", over), over);
 });
 
 test("every class the builder sets has a style rule", () => {
