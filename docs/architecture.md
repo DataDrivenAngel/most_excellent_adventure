@@ -145,8 +145,8 @@ write. The simulation never imports `game.js` or the renderer. Input always
 flows in as plain data. State flows out as JavaScript objects. The ship's `pos`,
 `vel` and `wind`, the player's `pos`, `vel` and `run`, and a climb's `from` (and
 a ledge climb's `landing`) are Three.js `Vector3`s. The berth `ship.moored`, the
-debris bodies, `ship.impact` and `ship.dockContact` are plain numbers and
-strings.
+debris bodies, `ship.impact` and `ship.dockContact` are plain data:
+numbers, strings and booleans.
 
 ## Cross-cutting boundaries
 
