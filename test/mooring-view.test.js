@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createState, moor, unmoor } from "../src/sim.js";
+import { example } from "../src/hull.js";
+import { createState, install, moor, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Group, Matrix4, Vector3 } from "../vendor/three.module.min.js";
 
@@ -40,7 +41,11 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
   for (const [i, post] of v.posts.entries()) {
     const at = layout.dockPost(i);
     assert.equal(post.position.x, at.x);
+    assert.equal(post.position.y, at.y, "the post stands at the layout's sunk foot");
     assert.equal(post.position.z, at.z);
+    const body = post.children.find((c) => c.geometry?.type === "CylinderGeometry");
+    assert.ok(body, `dock ${i} post has no body`);
+    assert.equal(body.geometry.parameters.radiusBottom, layout.POST_FOOT);
     const lantern = post.children.find((c) => c.material?.type === "MeshBasicMaterial");
     assert.ok(lantern, `dock ${i} post has no lantern`);
     assert.equal(lantern.material.fog, false, "the lantern reads through the fog");
@@ -100,26 +105,68 @@ function drawnEnds(rope) {
   return ends;
 }
 
-test("the drawn rope runs from the line's start to its end", () => {
+// Moored states for the rope checks: both docks, berths off centre and above
+// and below dock height, three banks and a yaw sweep, on the starter and a
+// custom hull.
+function* mooredSweep() {
+  for (const parts of [null, example(false)])
+    for (const dock of docks)
+      for (const [dx, dy, dz] of [
+        [1, 1, -1],
+        [-2, -3, 1],
+        [0, 3.5, 2],
+        [2, 0, 2],
+      ])
+        for (const bank of [0, 0.35, -0.35])
+          for (let k = 0; k < 24; k++) {
+            const s = createState();
+            if (parts) install(s, structuredClone(parts), true);
+            s.ship.pos.set(dock.x + dx, dock.y + dy, dock.z + dz);
+            assert.equal(moor(s), true);
+            s.ship.yaw = (k * Math.PI) / 12;
+            s.ship.bank = bank;
+            yield s;
+          }
+}
+
+// Segment i spans ropePoint(i / N) to ropePoint((i + 1) / N) and is drawn
+// ROPE_OVERLAP longer, half past each end. The instance matrices are float32:
+// with every coordinate under 64 m a translation entry rounds by at most
+// 2^-24 * 64 = 3.8e-6 m, so under 6.6e-6 m over three axes, and the rotation
+// and scale entries (under 2 m, times 0.5) add under 1e-7 m. FLOAT32_SLACK
+// covers both.
+const ROPE_OVERLAP = 0.002;
+const FLOAT32_SLACK = 1e-5;
+const WORLD_BOUND = 64;
+
+test("each drawn rope segment spans its own two rope points", () => {
   const v = view.makeMooringView(new Group());
-  for (const yaw of [0, 1, 2.5]) {
-    const s = berthed();
-    s.ship.yaw = yaw;
+  const point = { x: 0, y: 0, z: 0 };
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  let states = 0;
+  for (const s of mooredSweep()) {
     v.update(s);
     const line = layout.mooringLine(s);
     const ends = drawnEnds(v.rope);
-    // Each segment is drawn 0.002 m longer than its span so no gap shows, so
-    // its ends land within that overlap of the line's points.
-    const close = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2e-3;
-    const first = ends[0];
-    const last = ends[ends.length - 1];
-    assert.ok(close(first[0], line.from) || close(first[1], line.from), `yaw ${yaw} start`);
-    assert.ok(close(last[0], line.to) || close(last[1], line.to), `yaw ${yaw} end`);
-    for (let i = 1; i < ends.length; i++) {
-      const joined = ends[i - 1].some((p) => ends[i].some((q) => close(p, q)));
-      assert.ok(joined, `yaw ${yaw}: segments ${i - 1} and ${i} do not meet`);
+    assert.equal(ends.length, 10);
+    const label = `dock ${line.dock} yaw ${s.ship.yaw.toFixed(2)} bank ${s.ship.bank}`;
+    for (const [i, pair] of ends.entries()) {
+      for (const [j, end] of pair.entries()) {
+        const at = view.ropePoint(line, (i + j) / ends.length, point);
+        assert.ok(
+          Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z)) < WORLD_BOUND,
+          `${label}: the float32 slack assumes coordinates under ${WORLD_BOUND} m`,
+        );
+        const off = dist(end, at);
+        assert.ok(
+          off <= ROPE_OVERLAP / 2 + FLOAT32_SLACK,
+          `${label}: segment ${i} end ${j} is ${off} m from its rope point`,
+        );
+      }
     }
+    states++;
   }
+  assert.equal(states, 1152);
 });
 
 test("garbage state hides the rope and keeps the markers", () => {
