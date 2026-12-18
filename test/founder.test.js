@@ -545,3 +545,76 @@ test("a JSON round trip mid-founder continues identically", () => {
     assert.equal(s.ship.foundered, null);
   }
 });
+
+// A save or a network snapshot can carry any value in ship.lastDock and
+// ship.foundered.dock. Only an integer that is an own index of docks names a
+// dock; anything else, the string "1" included, recovers at dock 0.
+const BAD_DOCKS = ["__proto__", "length", "constructor", "1", 1.5, -1, 99, Number.NaN, null, {}];
+
+// Founder with `value` in `field`, then step through the recovery.
+function recoverWith(field, value) {
+  const s = underway();
+  if (field === "lastDock") {
+    s.ship.lastDock = value;
+    sink(s);
+  } else {
+    sink(s);
+    s.ship.foundered.dock = value;
+  }
+  assert.doesNotThrow(() => untilRecovered(s), `${field} ${String(value)}: step threw`);
+  return s;
+}
+
+for (const field of ["lastDock", "foundered.dock"]) {
+  test(`a bad ${field} recovers at dock 0 and the state stays whole`, () => {
+    const home = docks[0];
+    for (const bad of BAD_DOCKS) {
+      const label = `${field} ${typeof bad} ${String(bad)}`;
+      const s = recoverWith(field, bad);
+      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assert.equal(s.ship.lastDock, 0, label);
+      assertFinite(s, label);
+      assert.ok(finite(s.ship.pos) && finite(s.player.pos), label);
+      const copy = revive(s);
+      for (let i = 0; i < 60; i++) {
+        step(s, { thrust: 1 });
+        step(copy, { thrust: 1 });
+      }
+      assert.equal(JSON.stringify(copy), JSON.stringify(s), `${label}: JSON round trip`);
+    }
+  });
+
+  test(`a valid ${field} still recovers at its own dock`, () => {
+    for (const index of [0, 1]) {
+      const s = recoverWith(field, index);
+      const dock = docks[index];
+      assert.deepEqual(s.ship.moored, { x: dock.x, y: dock.y, z: dock.z }, `dock ${index}`);
+      assert.equal(s.ship.lastDock, index);
+    }
+  });
+}
+
+// A corrupt founder record has no time to wait from, so it is due at once: the
+// next tick recovers the ship at dock 0, even where it would never reach the
+// altitude floor (resting on the practice island's top).
+test("a corrupt founder record is recovered on the next tick", () => {
+  const home = docks[0];
+  for (const record of [true, {}, { since: Number.NaN }, { since: "x" }]) {
+    for (const where of ["open air", "island top"]) {
+      const label = `${JSON.stringify(record)} over ${where}`;
+      const s = underway();
+      s.ship.parts.hull.health = 0;
+      if (where === "island top") {
+        s.ship.pos.set(1, 2.5, 12);
+        s.ship.vel.set(0, 0, 0);
+        s.ship.altitude = 2.5;
+        s.ship.yaw = 0;
+      }
+      s.ship.foundered = record;
+      assert.doesNotThrow(() => step(s), `${label}: step threw`);
+      assert.equal(s.ship.foundered, null, `${label}: not recovered`);
+      assert.deepEqual(s.ship.moored, { x: home.x, y: home.y, z: home.z }, label);
+      assertFinite(s, label);
+    }
+  }
+});
