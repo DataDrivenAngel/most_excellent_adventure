@@ -46,7 +46,8 @@ test("trim and reef do not change how a foundered ship moves", () => {
       for (const [k, v] of motion(s).entries())
         assert.ok(Object.is(v, want[k]), `tick ${t}, ${JSON.stringify(SETTINGS[i])}: ${k}`);
   }
-  assert.ok(Math.abs(ships[0].ship.vel.z) > 0.1, "the crosswind still pushes the wreck");
+  // Without wind the wreck stays at z 0; at neutral sail this wind carries it about 0.2 m.
+  assert.ok(ships[0].ship.pos.z > 0.1, "the crosswind still pushes the wreck downwind");
 });
 
 test("the same settings do change how a ship that never founders moves", () => {

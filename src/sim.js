@@ -567,6 +567,25 @@ export function liftPods(parts) {
   return pods;
 }
 
+// Trim 0 and full sail: the sail as a foundered ship's wind force sees it.
+const NEUTRAL_SAIL = { trim: 0, reef: 1 };
+
+// The trim keys: nudge the sheet by `delta`, stopping at -1 or 1 in the
+// direction moved. A foundered ship answers no control.
+export function trimSail(state, delta) {
+  const { ship } = state;
+  if (ship.foundered) return;
+  ship.sailTrim =
+    delta < 0 ? Math.max(-1, ship.sailTrim + delta) : Math.min(1, ship.sailTrim + delta);
+}
+
+// The reef key: full -> half -> storm -> full. A foundered ship answers no control.
+export function reefSail(state) {
+  const { ship } = state;
+  if (ship.foundered) return;
+  ship.reef = ship.reef > 0.6 ? 0.5 : ship.reef > 0.3 ? 0.2 : 1;
+}
+
 // The sail controls as the force model uses them. A missing control keeps its
 // default (trim 0, full sail) and a finite one clamps to its range: reef to
 // [0, 1], trim to [-pi/2, pi/2]. If either is not a finite number the sail fails
@@ -685,8 +704,9 @@ function fly(ship, time, input) {
     const speed = apparentSpeed(apparent);
     if (speed > 1e-9) {
       // Trim offsets the sail's chord from the hull heading; reef scales the
-      // working area. Defaults (0, 1) leave the force exactly as before.
-      const { trim, reef } = sailControls(ship);
+      // working area. Defaults (0, 1) leave the force exactly as before. A
+      // foundered ship answers no control, so its sail sits at those defaults.
+      const { trim, reef } = ship.foundered ? NEUTRAL_SAIL : sailControls(ship);
       const area = SAIL_AREA * reef;
       const aoa = angleOfAttack(apparent, -ship.yaw + trim);
       const liftN = sailLift(speed, aoa, area);

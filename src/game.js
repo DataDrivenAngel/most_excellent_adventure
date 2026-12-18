@@ -26,9 +26,11 @@ import {
   mooringCheck,
   nearbyLadder,
   nearbyLedge,
+  reefSail,
   setAltitudeTarget,
   step,
   toggleHelm,
+  trimSail,
   unmoor,
 } from "./sim.js";
 import { sky } from "./sky.js";
@@ -318,10 +320,9 @@ function press(code) {
   if (code === "KeyR") reset();
   if (paused) return;
   // Sail trim ([ / ]) nudges the sheet; reef (T) cycles full -> half -> storm.
-  if (code === "BracketLeft") state.ship.sailTrim = Math.max(-1, state.ship.sailTrim - 0.1);
-  if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
-  if (code === "KeyT")
-    state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
+  if (code === "BracketLeft") trimSail(state, -0.1);
+  if (code === "BracketRight") trimSail(state, 0.1);
+  if (code === "KeyT") reefSail(state);
   // Altitude hold (- / =): lower or raise the hold altitude by 5 m, starting from
   // the current altitude when the hold is off. The sim's setter keeps it in the
   // flight band. 0 switches the hold off. Holding Space or Q flies by hand; the
