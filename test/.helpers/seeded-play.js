@@ -61,6 +61,9 @@ function act(s, rand, hull) {
   else if (r < 0.09) grabLedge(s);
   else if (r < 0.095) install(s, HULLS[hull](), rand() < 0.5);
   else if (r < 0.097) s.ship.wind.set(rand() * 16 - 8, 0, rand() * 16 - 8);
+  // A burst: every part takes a hard hit at once, so the debris can fill its cap.
+  else if (r < 0.099)
+    for (const part of Object.keys(s.ship.parts)) damage(s.ship.parts, { part, speed: 1000 });
 }
 
 export function play(seed, hull, ticks = TICKS) {
@@ -68,6 +71,7 @@ export function play(seed, hull, ticks = TICKS) {
   const s = createState();
   install(s, HULLS[hull](), true);
   let command = {};
+  let peak = 0;
   for (let tick = 1; tick <= ticks; tick++) {
     if (tick % 30 === 1 || rand() < 0.02)
       command = {
@@ -79,12 +83,17 @@ export function play(seed, hull, ticks = TICKS) {
         reel: rand() * 2 - 1,
       };
     act(s, rand, hull);
+    const next = s.ship.debrisNextId;
     step(s, { ...command, jump: rand() < 0.03 });
     const bad = notPlain(s) ?? badHealth(s.ship.parts);
     if (bad) return { error: `tick ${tick}: ${bad}` };
-    if (s.ship.debris.length > DEBRIS_CAP) return { error: `tick ${tick}: debris over the cap` };
+    const { debris, debrisNextId } = s.ship;
+    if (debris.length > DEBRIS_CAP) return { error: `tick ${tick}: debris over the cap` };
+    if (debrisNextId > next && debris.at(-1)?.id !== debrisNextId - 1)
+      return { error: `tick ${tick}: the newest body was dropped` };
+    peak = Math.max(peak, debris.length);
     if (tick % 500 === 0) assertPlainState(s, `tick ${tick}`);
   }
   assertPlainState(s, "end");
-  return { final: JSON.stringify(s) };
+  return { final: JSON.stringify(s), peak };
 }
