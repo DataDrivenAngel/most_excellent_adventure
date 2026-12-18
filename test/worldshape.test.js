@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { dockLanding, docks } from "../src/terrain.js";
 import {
@@ -102,16 +101,6 @@ test("the sine table matches Math.sin and its symmetries exactly", () => {
     if (n <= 16) assert.equal(SINE[(16 - n) % 32], value);
   });
   assert.deepEqual([SINE[0], SINE[8], SINE[16], SINE[24]], [0, 1, 0, -1]);
-});
-
-test("the module uses no engine-dependent maths", () => {
-  const code = readFileSync(new URL("../src/worldshape.js", import.meta.url), "utf8")
-    .split("\n")
-    .map((line) => line.replace(/\/\/.*$/, ""))
-    .join("\n");
-  const banned =
-    /\bMath\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|sqrt|cbrt|hypot|pow|exp|expm1|log|log2|log10|log1p|random)\b|\*\*|\bDate\b|\bperformance\b/;
-  assert.equal(code.match(banned), null);
 });
 
 test("a shape is plain data that survives JSON and repeats exactly", () => {

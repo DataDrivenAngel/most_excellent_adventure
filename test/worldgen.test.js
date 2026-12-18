@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALTITUDE_CEILING, ALTITUDE_FLOOR, createState, step, toggleHelm } from "../src/sim.js";
 import { docks, islands } from "../src/terrain.js";
@@ -459,4 +460,36 @@ test("garbage arguments give null or an empty array, never a throw or NaN", () =
   assert.ok(Array.isArray(cellIslands(7, -1, -2)));
   assert.deepEqual(islandsNear(7, -1, 12, 1.5), [{ ...AUTHORED[0] }]);
   assert.ok(Number.isInteger(hash32(Number.NaN, "7", null, undefined)));
+});
+
+// Functions and operators the language standard leaves implementation-
+// approximated, plus every clock and random source. None may feed a layout or
+// shape number, or engines could disagree on a world.
+const BANNED = [
+  "**",
+  "Math.pow",
+  "Math.sin",
+  "Math.cos",
+  "Math.tan",
+  "Math.asin",
+  "Math.acos",
+  "Math.atan",
+  "Math.sqrt",
+  "Math.cbrt",
+  "Math.hypot",
+  "Math.exp",
+  "Math.log",
+  "Math.random",
+  "Date",
+  "performance",
+];
+
+test("the layout and shape modules use no engine-dependent maths", () => {
+  for (const file of ["../src/worldgen.js", "../src/worldshape.js"]) {
+    const code = readFileSync(new URL(file, import.meta.url), "utf8")
+      .split("\n")
+      .map((line) => line.replace(/\/\/.*$/, ""))
+      .join("\n");
+    for (const name of BANNED) assert.ok(!code.includes(name), `${file} uses ${name}`);
+  }
 });
