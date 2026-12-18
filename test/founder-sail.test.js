@@ -43,9 +43,8 @@ test("trim and reef do not change how a foundered ship moves", () => {
     assert.ok(ships[0].ship.foundered, `tick ${t}: still foundered`);
     const want = motion(ships[0]);
     for (const [i, s] of ships.entries())
-      motion(s).forEach((v, k) =>
-        assert.ok(Object.is(v, want[k]), `tick ${t}, ${JSON.stringify(SETTINGS[i])}: ${k}`),
-      );
+      for (const [k, v] of motion(s).entries())
+        assert.ok(Object.is(v, want[k]), `tick ${t}, ${JSON.stringify(SETTINGS[i])}: ${k}`);
   }
   assert.ok(Math.abs(ships[0].ship.vel.z) > 0.1, "the crosswind still pushes the wreck");
 });
