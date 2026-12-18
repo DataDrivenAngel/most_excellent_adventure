@@ -57,7 +57,7 @@ William can build on.
   `toggleHelm`, `moor`/`unmoor` (speed/distance checked; a refused `moor`
   changes nothing, and dock damage is decided by contact inside `step`), sail
   trim and reef
-  (`trimSail`/`reefSail` change nothing while foundered; `sailControls` clamps finite values to range and **fails closed** — furls the
+  (`trimSail`/`reefSail` change nothing while foundered, `trimSail` ignores a step that is not a finite number and `reefSail` takes no value; `sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
   a full-sail force), `setAltitudeTarget` (a finite number is clamped to the
   -12 m to 12 m flight band; `null`, a non-finite or a non-number value switches

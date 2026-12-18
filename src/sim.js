@@ -571,10 +571,11 @@ export function liftPods(parts) {
 const NEUTRAL_SAIL = { trim: 0, reef: 1 };
 
 // The trim keys: nudge the sheet by `delta`, stopping at -1 or 1 in the
-// direction moved. A foundered ship answers no control.
+// direction moved. A foundered ship answers no control, and a step that is not
+// a finite number is ignored.
 export function trimSail(state, delta) {
   const { ship } = state;
-  if (ship.foundered) return;
+  if (ship.foundered || !Number.isFinite(delta)) return;
   ship.sailTrim =
     delta < 0 ? Math.max(-1, ship.sailTrim + delta) : Math.min(1, ship.sailTrim + delta);
 }
