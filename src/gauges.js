@@ -17,8 +17,8 @@ export function gaugeFill(value, max) {
 // command overrides the hold, otherwise the held height in whole metres. The
 // height is clamped to the flight band, so it is always one the sim can hold.
 export function formatHold({ altitudeTarget, altitudeManual }) {
-  if (altitudeManual) return "manual";
   if (!Number.isFinite(altitudeTarget)) return "off";
+  if (altitudeManual) return "manual";
   const held = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, altitudeTarget));
   return `${Math.round(held)} m`;
 }
