@@ -10,7 +10,8 @@
 // no sim state and no work in step. There is one fixed buoy; the player
 // cannot select another.
 
-// Where the buoy floats (world m). Sailing tests and the playtest guide use it.
+// Where the buoy floats (world m). The helm VMG readout and the playtest guide
+// use it.
 export const BUOY = Object.freeze({ x: 1, y: 0, z: -30 });
 
 // Radius (m) of the float body, a little wider than the old 0.8 m cone's middle.
