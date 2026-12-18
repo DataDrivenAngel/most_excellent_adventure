@@ -15,7 +15,13 @@ import { Vector3 } from "../vendor/three.core.min.js";
 // pilot below is a pure function of the ship's state, so the voyage is
 // repeatable.
 //
-// Measured on this model (6 m/s wind toward +x, full sail, 60 Hz):
+// The bounds below are loose on purpose: a sail-force change may move these
+// numbers. Determinism is exact. The tables are measurements of the December
+// 2026 sail force: apparent wind at the hull's centre, force at the centre
+// with no moment, a constant 12 m² sail, 35% of the side force as leeway, no
+// fin on the starter. Re-measure them when that force changes.
+//
+// Measured (6 m/s wind toward +x, full sail, 60 Hz, helm cast-off):
 //   leg          ticks   trialTime   dockingSpeed   tacks
 //   out, run      3670    61.183 s     0.451 m/s        0
 //   home, beat   11261   187.700 s     0.472 m/s        6
