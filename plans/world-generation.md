@@ -113,10 +113,13 @@ and that is the same for everyone who plays it.
 - The flight band is `ALTITUDE_FLOOR` -12 m to `ALTITUDE_CEILING` 12 m
   (`src/sim.js`). The deck stands at the ship's origin height.
 - The starter ship has no lift pods, so `fly` applies no lift limit and it
-  climbs at 4 m/s. A headless run of `sim.js` held at the ceiling keeps the
-  ship's y between 11.536 and 12.475 m through the hover bob. Held at the floor
-  it stays between -12.464 and -11.525 m. So the deck can be held level with
-  any height in `[-11.5, 11.5]` at every moment. The generator uses
+  climbs at 4 m/s. A headless run of `sim.js` held at the ceiling for 1,000 s
+  (60,000 ticks) keeps the ship's y between 11.5196 and 12.4793 m through the
+  hover bob. Held at the floor it stays between -12.4804 and -11.5207 m. (The
+  first 20 s alone give the narrower 11.536 to 12.475 m and -12.464 to
+  -11.525 m.) So the deck can be held level with any height in
+  `[-11.5, 11.5]` at every moment. `test/world-reach.test.js` pins these
+  limits. The generator uses
   `[DECK_LOW, DECK_HIGH]` = `[-11, 11]`, which leaves 0.5 m spare.
 - The top surface of an island with a non-zero phase lies between
   `y - 0.32 r` and `y + 0.22 r`. These bounds come from the `rise` term in
@@ -158,8 +161,9 @@ and that is the same for everyone who plays it.
   rim). A generated footprint stays at least 8.5 m outside the square, so the
   gap to any authored island is at least 25 m, more than `SHIP_GAP`.
 - A dock approach is the circle of 40 m around each dock. A starter ship at
-  its top speed of 11 m/s coasts to a stop in about 15 m (`v / drag`,
-  drag 0.72 /s), so 40 m leaves room to turn. Both approach circles lie inside
+  its top speed of 11 m/s coasts 18.8 m to a stop: more than `v / drag`
+  (15 m at drag 0.72 /s), because the drive decays at 2.8 /s after thrust is
+  released. `test/world-reach.test.js` pins it. So 40 m leaves room to turn. Both approach circles lie inside
   x from -39 to 70 m and z from -37 to 46 m. That is at least 26 m inside the
   square, so no generated island comes within 34.5 m of an approach.
 - `dockLanding(dock)` in `terrain.js` sets a player down on ground with 1.5 m
@@ -195,14 +199,26 @@ Figures are from 5 seeds over 14,400 cells each.
 - Outline: 31 shapes (phase steps 1 to 31).
 - Gaps, measured rim to rim to the nearest neighbour: smallest 17.3 m,
   median 50.7 m, 90 % below 73 m, largest 151 m.
+  `test/world-reach.test.js` pins these over the same cells.
 - What a gap means depends on the build. The starter ship has no power store,
   so its engines never run out; it cruises at 11 m/s. A sail ship in the steady
-  6 m/s wind needs no fuel. A powered build runs dry. With one power store, one
-  generator and one fuel tank on the example hull, full thrust from rest in
-  still air goes 48 m before the engines die (6.75 s). With two of each it goes
-  79 m.
-- So 43 % of nearest gaps are crossable on one tank, 51 % need two, and 5.4 %
-  need more fuel or the wind.
+  6 m/s wind needs no fuel. A powered build runs dry. Measured on the example
+  hull at full thrust from rest in still air, far from every island, in a
+  straight line (`test/world-reach.test.js`):
+
+  | Build | Engines die | Distance when they die | Distance with the coast |
+  | --- | --- | --- | --- |
+  | 1 power store, 1 generator, 1 fuel tank | 6.77 s | 41.7 m | 52.8 m |
+  | 2 of each, mirrored about the keel | 12.35 s | 71.9 m | 81.1 m |
+
+  Three single parts cannot sit symmetrically off the keel, so the one-of-each
+  build pulls to one side; its run steers against the yaw, as a player would.
+  The mirrored build flies straight with no steering.
+- Route planning uses the distance at which the engines die, because a coast
+  depends on the wind and on whether the pilot must turn. With it, 28.0 % of
+  nearest gaps are crossable on one of each, 60.9 % need two of each, and
+  11.1 % need more fuel or the wind. Counting the coast would make the first
+  share larger; the test pins only the conservative split.
 - No biomes, resources or storms: those are later roadmap lines.
 
 ## 8. Costs
@@ -248,6 +264,16 @@ measured side by side in Node 24.
   near the ship. Built in job 1c: `shapeTriangles` gives the closed, outward
   body that a solid needs. Still to do: the bounds and the per-tick choice of
   nearby solids.
+- `src/terrain.js` docks: `dockLanding(dock)` looks for ground on
+  `islands[dock.island]` by index. A dock on a generated island needs the
+  island by id and the shape ground query instead.
+- `src/contact.js` dock sensor: the dock point is a contact sensor that never
+  pushes the hull out. It reads the fixed `docks` list; docks on generated
+  islands would need it to read docks near the ship.
+- `src/refit.js`: tests a draft hull with `collide` over `solids`, so it
+  must see the same nearby solids as `contact.js`.
+- `src/ruins.js`: sets each ruin's stones on `groundAt`, so a change to the
+  ground routing changes where they stand; check their heights do not move.
 - `src/grapple-candidates.js`: sight lines and surface targets against nearby
   solids instead of the fixed list.
 - `src/debris.js`: land debris through the same position queries.
