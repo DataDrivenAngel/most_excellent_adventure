@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WIND } from "../src/aero.js";
 import {
   DEBRIS_CAP,
   DEBRIS_KILL_Y,
@@ -8,22 +7,20 @@ import {
   spawnDebris,
   stepDebris,
 } from "../src/debris.js";
-import { catalog, cell, example, piece, pieces } from "../src/hull.js";
-import { impactLabel } from "../src/impact-label.js";
-import { createState, DT, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
-import { ceilingAt, groundAt, islands } from "../src/terrain.js";
+import { cell, example, piece, pieces } from "../src/hull.js";
+import { createState, DT, install, step } from "../src/sim.js";
+import { groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
-// Debris through long runs, rock sweeps, fast ships and JSON restores. Debris
-// is made the way the game makes it: a part's health reaches 0 and the next
-// step sheds it. Two tests drive debris.js directly: the rock sweep, to launch
-// thousands of bodies at the terrain, and the bodies-only JSON copy, to reach
-// the lifetime cheaply. Fixed inputs and a seeded PRNG only.
-// Set SKYLARK_FULL_SOAK=1 to sweep 4,000 launches instead of 2,000 and to run
-// the JSON copy through the 20 s body lifetime instead of 2 s past the copy.
+// Debris through long runs, fast ships, refits and JSON restores. Debris is
+// made the way the game makes it: a part's health reaches 0 and the next step
+// sheds it. The bodies-only JSON copy drives debris.js directly, to reach the
+// lifetime cheaply. The rock sweep is in debris-rock-sweep.test.js and the HUD
+// label in debris-hud-label.test.js, so node runs them in parallel. Fixed
+// inputs and a seeded PRNG only. Set SKYLARK_FULL_SOAK=1 to run the whole-state
+// JSON copy through the 20 s body lifetime instead of 2 s past the copy.
 
 const FULL = process.env.SKYLARK_FULL_SOAK === "1";
-const ROCK_LAUNCHES = FULL ? 4000 : 2000;
 const COPY_TICKS = FULL ? 1300 : 120;
 const OPEN_AIR = [0, 0, -20];
 
@@ -52,12 +49,6 @@ function customAt(at = OPEN_AIR, wide = true) {
   return s;
 }
 
-const inRock = (b) => {
-  const g = groundAt(b.x, b.z);
-  if (g === null || b.y >= g) return false;
-  const c = ceilingAt(b.x, b.z);
-  return c !== null && b.y > c;
-};
 test("over a long run, ids stay unique and ascending and never return after eviction", () => {
   const rand = prng(7);
   const s = customAt([0, 0, -20], true);
@@ -98,45 +89,6 @@ test("over a long run, ids stay unique and ascending and never return after evic
   }
   assert.ok(shed > 600, `fixture: shed ${shed}`);
   assert.equal(seen.size, shed, "every shed part became exactly one body");
-});
-
-test("a body launched outside rock never ends a tick inside it", () => {
-  const rand = prng(99);
-  const failures = [];
-  let landed = 0;
-  for (let n = 0; n < ROCK_LAUNCHES && failures.length < 5; n++) {
-    const land = islands[Math.floor(rand() * islands.length)];
-    const a = rand() * Math.PI * 2;
-    const r = land.r * (0.6 + rand() * 0.8);
-    const ship = { debris: [], debrisNextId: 0 };
-    const pos = {
-      x: land.x + r * Math.cos(a),
-      y: land.y - land.r * rand() + 6 * rand(),
-      z: land.z + r * Math.sin(a),
-    };
-    if (inRock(pos)) continue;
-    const speed = 2 + rand() * 40;
-    const toward = a + Math.PI + (rand() - 0.5);
-    const vel = { x: speed * Math.cos(toward), y: rand() * 16 - 8, z: speed * Math.sin(toward) };
-    const b = spawnDebris(ship, "tile", pos, vel);
-    for (let tick = 1; tick <= 400 && ship.debris.length; tick++) {
-      const before = { ...b };
-      stepDebris(ship, DT);
-      if (!ship.debris.length) break;
-      if (inRock(b) && !inRock(before)) {
-        failures.push(
-          `launch ${n} tick ${tick}: ${JSON.stringify(before)} -> ${JSON.stringify(b)}`,
-        );
-        break;
-      }
-      if (b.resting) {
-        landed++;
-        break;
-      }
-    }
-  }
-  assert.ok(landed > 100, `fixture: ${landed} bodies landed`);
-  assert.deepEqual(failures, []);
 });
 
 test("a body keeps the horizontal velocity of its spot on a moving, yawing ship", () => {
@@ -235,40 +187,6 @@ test("a JSON copy of bodies alone continues bit-identically until they expire", 
   }
   assert.ok(rested, "fixture: bodies came to rest after the copy");
   assert.equal(a.debris.length, 0, "fixture: every body expired");
-});
-
-// The HUD names the struck part from ship.impact for the impact display time,
-// also after the part broke away. Rule: the label never throws, names the
-// struck type, and says "lost" exactly while the part is gone.
-test("a strike that breaks a part keeps a sound HUD label for the whole display", () => {
-  const state = createState();
-  state.ship.wind.set(WIND.x, 0, WIND.z);
-  moor(state);
-  install(state, example(false), true);
-  toggleHelm(state);
-  unmoor(state);
-  const rock = islands[1];
-  let steer = 0;
-  let lift = 0;
-  let lostLabels = 0;
-  for (let t = 0; t < 3600 && lostLabels < 30; t++) {
-    // A coarse ram: steer for the island at full thrust, re-aimed every 6 ticks.
-    if (t % 6 === 0) {
-      const { pos, yaw } = state.ship;
-      const e = Math.atan2(rock.z - pos.z, rock.x - pos.x) + yaw;
-      steer = Math.abs(Math.sin(e)) < 0.05 && Math.cos(e) > 0 ? 0 : Math.sin(e) >= 0 ? 1 : -1;
-      lift = pos.y > rock.y + 0.5 ? -1 : pos.y < rock.y - 0.5 ? 1 : 0;
-    }
-    step(state, { thrust: 1, steer, lift });
-    const { impact, parts } = state.ship;
-    if (!impact) continue;
-    const label = impactLabel(impact, parts);
-    const gone = !Object.hasOwn(parts, impact.part);
-    assert.equal(label.endsWith(" lost"), gone, `tick ${t}: "${label}"`);
-    assert.ok(label.includes(catalog[impact.type]?.name ?? impact.part), `tick ${t}: "${label}"`);
-    if (gone) lostLabels++;
-  }
-  assert.ok(lostLabels >= 30, "fixture: a broken part stays on the HUD for 30 ticks");
 });
 
 test("debris ids stay unique across refits while bodies are still falling", () => {
