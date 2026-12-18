@@ -73,7 +73,7 @@ export const directions = [
 export const cell = (x, z, y = 0) => (!x && !z && !y ? "hull" : `p${x}_${z}_${y}`);
 export const core = (x, z) => Math.abs(x) <= 4.65 && Math.abs(z) <= 1.55;
 export const pieces = (parts) => Object.entries(parts).filter(([, p]) => p.x !== undefined);
-export const custom = (parts) => parts.hull.type === "keel";
+export const custom = (parts) => parts.hull?.type === "keel";
 export function piece(type, x, z, y = 0, rotation = 0) {
   return { type, x, z, y, rotation, health: 100 };
 }

@@ -57,7 +57,7 @@ export function buildColliders(ship) {
       for (let i = -3; i <= 3; i++) add(0, 3.6, i * 0.58, 0.32);
     }
     if (p.type === "helm") add(0.3, 0.7, 0, 0.46);
-    if (catalog[p.type].access) {
+    if (catalog[p.type]?.access) {
       const [dx, dz] = directions[p.rotation];
       for (let i = 0; i < 8; i++) {
         const t = (i + 0.5) / 8;
@@ -144,13 +144,16 @@ export function collide(ship, onlyPart) {
 // Horizontal gap (m) from the hull to a world point (x, z): the distance from
 // the point to the nearest collider sphere's surface, through the sim's pose.
 // Negative when a sphere reaches past the point; null when no part has a
-// collider.
+// collider. A sphere whose part is gone (a damaged or corrupt restored ship)
+// is skipped, so the check the screen reads every frame never throws.
 export function hullGap(ship, x, z) {
+  if (!ship.parts || typeof ship.parts !== "object") return null;
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
   const center = new Vector3();
   let gap = null;
   for (const shape of buildColliders(ship)) {
-    if (ship.parts[shape.part].type === "empty") continue;
+    const type = ship.parts[shape.part]?.type;
+    if (type === undefined || type === "empty") continue;
     center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
     const d = Math.hypot(center.x - x, center.z - z) - shape.r;
     if (gap === null || d < gap) gap = d;
