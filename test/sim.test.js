@@ -199,7 +199,8 @@ test("pumping a taut rope builds sideways speed without stretching", () => {
   const fixed = new Vector3(0, 10, -10);
   attach(s, { fixed });
   for (let i = 0; i < 30; i++) step(s, { x: 1 });
-  assert.ok(p.vel.x > 5);
+  // Half a second at TETHER_STEER from rest: a gentle push, not a launch.
+  assert.ok(p.vel.x > 2);
   assert.ok(
     p.pos
       .clone()

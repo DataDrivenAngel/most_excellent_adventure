@@ -3,6 +3,7 @@ import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
+import { grappleAction, loadGrappleMode, markerTap } from "./grapple-controls.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
@@ -149,6 +150,7 @@ function pause(value) {
   if (paused && document.pointerLockElement) document.exitPointerLock();
   jump = false;
   keys.clear();
+  releaseButtons();
   $("alert").hidden = !paused;
   $("pause").setAttribute("aria-label", paused ? "Resume" : "Pause");
   $("pause").title = paused ? "Resume (Esc)" : "Pause (Esc)";
@@ -158,17 +160,54 @@ function pause(value) {
   );
 }
 const markers = [$("marker"), $("port")];
-// The grapple target F fires at: a ring index, { local, part, type } on the
-// ship, { fixed } on an island, or null when nothing valid is held.
+// The grapple target the grapple button fires at: a ring index,
+// { local, part, type } on the ship, { fixed } on an island, or null when
+// nothing valid is aimed at.
 let selected = 0;
-function toggleRope(index) {
-  if (paused) return;
-  const active = state.player.rope;
-  if (active && (index === undefined || index === active.index)) state.player.rope = null;
-  else {
-    const target = index ?? selected;
-    if (isTargetValid(state, target)) attach(state, target);
+// Reading localStorage can itself throw (blocked storage), so ask defensively.
+function settings() {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return null;
   }
+}
+// Toggle unless a saved choice says Hold. There is no settings screen yet (the
+// UI is due a rework), so nothing in the game writes this key.
+const grappleMode = loadGrappleMode(settings());
+let reelIn = false;
+// Right click, F and the touch Grapple button. A ring marker tap passes its
+// ring index; otherwise the target is this frame's aimed choice.
+function grapple(phase, index) {
+  if (paused && phase === "down") return;
+  const rope = state.player.rope;
+  const target = index ?? selected;
+  const action = grappleAction({
+    button: "grapple",
+    phase,
+    tethered: !!rope,
+    current: rope ? rope.index : null,
+    target: isTargetValid(state, target) ? target : null,
+    mode: grappleMode,
+  });
+  if (action === "attach" || action === "switch") attach(state, target);
+  if (action === "release") state.player.rope = null;
+}
+// Left click: reel in while held on a rope.
+function primary(phase) {
+  if (paused && phase === "down") return;
+  const action = grappleAction({ button: "primary", phase, tethered: !!state.player.rope });
+  reelIn = action === "reel-in";
+  if (action === "primary") onPrimaryAction();
+}
+// Left click off the rope. Reserved for mining, which is not built yet.
+function onPrimaryAction() {}
+let mouseHeld = 0;
+// A Hold-mode rope and a held reel end when the window loses the buttons.
+function releaseButtons() {
+  mouseHeld = 0;
+  grapple("up");
+  primary("up");
 }
 function openYard() {
   if (!canRefit()) return;
@@ -251,8 +290,28 @@ showTime();
 setInterval(showTime, 10000);
 $("reset").onclick = reset;
 $("pause").onclick = () => pause(!paused);
+// With a mouse a ring marker is part of the scene: a press, move or release on
+// it does what it would do on the canvas behind it, so the mouse grapples only
+// the aimed target. Only a touch or pen tap on a marker grapples that ring (a
+// key press on a focused marker does not). On a device with both, each press is
+// judged by the pointer that made it.
 markers.forEach((m, i) => {
-  m.onclick = () => toggleRope(i);
+  let lastPointerType;
+  m.onpointerdown = (e) => {
+    lastPointerType = e.pointerType;
+    if (e.pointerType === "mouse") canvas.onpointerdown(e);
+  };
+  m.onpointermove = (e) => {
+    if (e.pointerType === "mouse") canvas.onpointermove(e);
+  };
+  m.onpointerup = (e) => {
+    if (e.pointerType === "mouse") canvas.onpointerup(e);
+  };
+  m.oncontextmenu = (e) => e.preventDefault();
+  m.onclick = (e) => {
+    if (markerTap({ pointerType: e.pointerType, detail: e.detail, lastPointerType }))
+      grapple("down", i);
+  };
 });
 function press(code) {
   if (code === "KeyB") return openYard();
@@ -293,7 +352,8 @@ function press(code) {
   if (code === "Space" && !state.piloting) {
     if (state.player.rope) {
       jump = false;
-      return toggleRope();
+      state.player.rope = null;
+      return;
     }
     jump = true;
   }
@@ -304,39 +364,57 @@ function press(code) {
       pitch = -0.07;
     }
   }
-  if (code === "KeyF") toggleRope();
+  if (code === "KeyF") grapple("down");
   keys.add(code);
+}
+function release(code) {
+  keys.delete(code);
+  if (code === "KeyF") grapple("up");
 }
 $("climbLadder").onclick = () => press("KeyC");
 $("mooring").onclick = () => {
   press("KeyG");
   keys.delete("KeyG");
 };
-const touch = setupTouch(press, (code) => keys.delete(code));
+const touch = setupTouch(press, release);
 window.addEventListener("keydown", (e) => {
   if (yard.dialog.open) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (!e.repeat) press(e.code);
 });
-window.addEventListener("keyup", (e) => keys.delete(e.code));
-window.addEventListener("blur", () => keys.clear());
+window.addEventListener("keyup", (e) => release(e.code));
+window.addEventListener("blur", () => {
+  keys.clear();
+  releaseButtons();
+});
 // Drag also works when the browser doesn't allow pointer lock.
 function look(dx, dy) {
   if (paused) return;
   yaw -= dx * 0.004;
   pitch = T.MathUtils.clamp(pitch - dy * 0.004, -1.52, 1.52);
 }
+// A second mouse button pressed or released while another is held arrives as
+// pointermove, not pointerdown or pointerup, so compare the held buttons.
+// Right (2) grapples with or without pointer lock; left (1) is the primary
+// button only under pointer lock, since unlocked it looks and takes the lock.
+function mouseButtons(e) {
+  if (e.pointerType !== "mouse") return;
+  const changed = e.buttons ^ mouseHeld;
+  mouseHeld = e.buttons;
+  if (changed & 2) grapple(e.buttons & 2 ? "down" : "up");
+  if (changed & 1) primary(e.buttons & 1 && document.pointerLockElement === canvas ? "down" : "up");
+}
+canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
   if (paused) return;
-  if (document.pointerLockElement === canvas) {
-    toggleRope();
-    return;
-  }
+  mouseButtons(e);
+  if (document.pointerLockElement === canvas || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, moved: false };
 };
 canvas.onpointermove = (e) => {
+  mouseButtons(e);
   if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
   else if (drag) {
     const dx = e.clientX - drag.x,
@@ -346,7 +424,8 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onpointerup = (e) => {
-  if (drag && !drag.moved && e.pointerType === "mouse")
+  mouseButtons(e);
+  if (drag && !drag.moved && e.pointerType === "mouse" && e.button === 0)
     canvas.requestPointerLock?.()?.catch(() => {});
 };
 canvas.onlostpointercapture = () => {
@@ -366,7 +445,8 @@ function update() {
     x: x * Math.cos(yaw) + z * Math.sin(yaw),
     z: z * Math.cos(yaw) - x * Math.sin(yaw),
     jump,
-    reel: keys.has("KeyE") - keys.has("KeyQ"),
+    reel: T.MathUtils.clamp(keys.has("KeyE") - keys.has("KeyQ") - reelIn, -1, 1),
+    sprint: keys.has("ShiftLeft") || keys.has("ShiftRight"),
   });
   jump = false;
 }
@@ -497,9 +577,9 @@ function render() {
     marker.style.left = `${(c.screen.x + 1) * 50}%`;
     marker.style.top = `${(1 - c.screen.y) * 50}%`;
   });
-  // F fires at this frame's choice between the rings and the surface under the
-  // reticle (chooseTarget in src/targeting.js). Only the held ring's hysteresis
-  // carries over from the last frame, so F never fires at a stale pick.
+  // The grapple fires at this frame's target: a ring only while aimed at it,
+  // else the surface under the reticle (chooseTarget in src/targeting.js).
+  // Nothing carries over from the last frame, so it never fires at a stale pick.
   aim.setFromCamera(center, camera);
   const hit = aim.intersectObjects([boat, land])[0];
   let surfaceHit = null;
@@ -515,7 +595,7 @@ function render() {
       };
     } else surfaceHit = { target: { fixed: hit.point }, distance };
   }
-  selected = chooseTarget({ candidates, held: selected, surfaceHit });
+  selected = chooseTarget({ candidates, surfaceHit });
   const surface = selected !== null && typeof selected === "object" && !state.piloting;
   $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
@@ -526,17 +606,28 @@ function render() {
       `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;
   }
   markers.forEach((m, i) => {
-    m.classList.toggle("active", i === (p.rope?.index ?? selected));
+    m.classList.toggle("active", i === selected);
   });
-  touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck");
   $("flight").hidden = !state.piloting;
   $("foot").hidden = state.piloting;
   $("helm").hidden = !!p.rope || !p.grounded || p.onIsland;
-  $("jump").hidden = !!p.rope;
+  $("sprint").hidden = !!p.rope;
+  $("jumpAction").textContent = p.rope ? "Let go" : "Jump / air jump";
   $("reel").hidden = !p.rope;
   $("length").textContent = p.rope ? ` · ${p.rope.length.toFixed(1)} m` : "";
-  $("actionKey").textContent = p.rope ? "Space / F" : "F";
-  $("action").textContent = p.rope ? "Release" : "Grapple";
+  const next = grappleAction({
+    button: "grapple",
+    phase: "down",
+    tethered: !!p.rope,
+    current: p.rope ? p.rope.index : null,
+    target: selected,
+    mode: grappleMode,
+  });
+  const grappleLabel = { switch: "Switch", release: "Release" }[next] ?? "Grapple";
+  $("action").textContent = grappleLabel;
+  touch.show(state.piloting ? "flight" : p.rope ? "rope" : "deck", grappleLabel);
+  // Unlocked, a left click takes mouse look instead of reeling.
+  $("reelKey").textContent = document.pointerLockElement === canvas ? "Left click / Q" : "Q";
   $("status").textContent = p.climb
     ? "Climbing"
     : p.rope

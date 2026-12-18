@@ -27,10 +27,13 @@ const SEAM_MARGIN = 0.25;
 export const POST_HEIGHT = 2.2;
 // Radius (m) of the post's foot.
 export const POST_FOOT = 0.16;
-// How far (m) the foot is sunk below the ground at the post's centre. The
-// ground under a foot varies by up to 0.068 m (dock 1), so a foot set on the
-// centre's ground leaves a gap on the downhill side.
-const POST_SINK = 0.07;
+// The foot sits on the lowest ground round its edge, so no gap shows on the
+// downhill side (at dock 1 the edge falls up to 0.068 m below the centre).
+// FOOT_SAMPLES points on the edge, plus the centre, are read; between samples
+// the ground can fall a little lower (under 0.006 m at 32 samples, for posts
+// every 5 degrees round all four islands), which FOOT_MARGIN covers.
+const FOOT_SAMPLES = 32;
+const FOOT_MARGIN = 0.01;
 // Ship-local tie points on the starter hull: bow, stern and three pairs along
 // the deck edge, from the rib table in ship.js.
 export const STARTER_CLEATS = [
@@ -46,16 +49,21 @@ export const STARTER_CLEATS = [
 
 const finite = (...values) => values.every(Number.isFinite);
 
-// The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
-// segment ends), pulled POST_INSET toward the island centre, its foot sunk
-// POST_SINK into the ground there. Works for any dock with an island.
 export function dockPost(index) {
   if (!Number.isInteger(index) || index < 0 || index >= docks.length) return null;
-  const dock = docks[index];
-  const land = islands[dock.island];
+  return postFor(docks[index]);
+}
+
+// The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
+// segment ends), pulled POST_INSET toward the island centre, its foot set by
+// postFoot. Works for any dock point { x, z, island }, real or not.
+export function postFor(dock) {
+  const land = islands[dock?.island];
   if (!land) return null;
   const point = inland(land, nearestRim(land, dock.x, dock.z));
-  return point && { ...point, y: point.y - POST_SINK, height: POST_HEIGHT };
+  if (!point) return null;
+  const y = postFoot(point.x, point.z);
+  return y === null ? null : { ...point, y, height: POST_HEIGHT };
 }
 
 // The tie point at the shore nearest (x, z): the rim point of the island whose
@@ -106,6 +114,23 @@ function inland(land, rim) {
   const z = rim.z + ((land.z - rim.z) / inward) * POST_INSET;
   const y = groundAt(x, z);
   return y === null ? null : { x, y, z };
+}
+
+// The height of a post's foot centred at (x, z), from `ground` (groundAt, or a
+// stand-in for tests): FOOT_MARGIN below the lowest ground at the centre and
+// round the edge, so never above the centre's ground. Edge points with no
+// ground (off the rim, on a seam) are skipped; with none, the centre decides.
+// Null when there is no ground at the centre.
+export function postFoot(x, z, ground = groundAt) {
+  const centre = ground(x, z);
+  if (!Number.isFinite(centre)) return null;
+  let lowest = centre;
+  for (let k = 0; k < FOOT_SAMPLES; k++) {
+    const a = (k * 2 * Math.PI) / FOOT_SAMPLES;
+    const edge = ground(x + POST_FOOT * Math.cos(a), z + POST_FOOT * Math.sin(a));
+    if (Number.isFinite(edge)) lowest = Math.min(lowest, edge);
+  }
+  return lowest - FOOT_MARGIN;
 }
 
 function closestOnSegment(px, pz, ax, az, bx, bz) {

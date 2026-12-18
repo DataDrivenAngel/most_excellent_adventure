@@ -3,7 +3,7 @@ import test from "node:test";
 import * as candidatesModule from "../src/grapple-candidates.js";
 import { cell, example } from "../src/hull.js";
 import { anchor, chest, createState, install, toggleHelm } from "../src/sim.js";
-import { pickTarget, scoreCandidate } from "../src/targeting.js";
+import { AIM_CONE_DEGREES, chooseTarget } from "../src/targeting.js";
 import { PerspectiveCamera, Vector3 } from "../vendor/three.core.min.js";
 
 const { grappleCandidates } = candidatesModule;
@@ -48,7 +48,7 @@ test("candidate distance follows the ship when it moves away", () => {
   assert.ok(Math.abs(c[0].distance - ring0.distanceTo(eye)) < 1e-9, `got ${c[0].distance}`);
   assert.ok(Math.abs(c[1].distance - ring1.distanceTo(eye)) < 1e-9, `got ${c[1].distance}`);
   assert.ok(c[0].distance > 24);
-  assert.equal(pickTarget(c, null), null); // out of reach, so nothing to pick
+  assert.equal(chooseTarget({ candidates: c }), null); // out of reach, so nothing to pick
 });
 
 test("input direction is the cosine to the ring on the ground plane, sign and magnitude", () => {
@@ -110,15 +110,16 @@ test("measuring candidates mutates neither the state, the camera nor the input",
   assert.equal(snapshot(), before);
 });
 
-test("pickTarget takes the ring the camera is aimed at", () => {
+test("chooseTarget takes the ring the camera is aimed at", () => {
   const s = createState();
   const eye = eyeOf(s);
   const [ring0, ring1] = rings(s);
-  assert.equal(pickTarget(grappleCandidates(s, cameraAt(eye, ring0), still), null), 0);
-  assert.equal(pickTarget(grappleCandidates(s, cameraAt(eye, ring1), still), null), 1);
+  const aimed = (ring) => grappleCandidates(s, cameraAt(eye, ring), still);
+  assert.equal(chooseTarget({ candidates: aimed(ring0) }), 0);
+  assert.equal(chooseTarget({ candidates: aimed(ring1) }), 1);
 });
 
-test("pickTarget refuses rings beyond rope reach even when aimed dead on", () => {
+test("chooseTarget refuses rings beyond rope reach even when aimed dead on", () => {
   const s = createState();
   s.player.pos.set(-30, 0, 0.95); // about 32 m from either ring
   s.player.grounded = false;
@@ -126,32 +127,28 @@ test("pickTarget refuses rings beyond rope reach even when aimed dead on", () =>
   const [ring0] = rings(s);
   const c = grappleCandidates(s, cameraAt(eye, ring0), still);
   assert.equal(c[0].visible, true);
-  assert.equal(pickTarget(c, null), null);
+  assert.equal(chooseTarget({ candidates: c }), null);
 });
 
-test("with aim split evenly, the movement input decides the ring", () => {
+test("aiming between the rings picks neither, whichever ring the input points at", () => {
   const s = createState();
   const eye = eyeOf(s);
   const [ring0, ring1] = rings(s);
   // Aim at the point whose direction bisects the two rings, so align is equal.
   const mid = ring0.clone().sub(eye).normalize().add(ring1.clone().sub(eye).normalize()).add(eye);
   const camera = cameraAt(eye, mid);
+  const cone = Math.cos((AIM_CONE_DEGREES * Math.PI) / 180);
   const c = grappleCandidates(s, camera, still);
   assert.ok(Math.abs(c[0].align - c[1].align) < 1e-9);
-  assert.equal(pickTarget(grappleCandidates(s, camera, toward(eye, ring0)), null), 0);
-  assert.equal(pickTarget(grappleCandidates(s, camera, toward(eye, ring1)), null), 1);
-});
-
-test("the held ring keeps the pick against a marginally better aim", () => {
-  const s = createState();
-  const eye = eyeOf(s);
-  const [ring0, ring1] = rings(s);
-  const mid = ring0.clone().sub(eye).normalize().add(ring1.clone().sub(eye).normalize()).add(eye);
-  // Lean the aim 1 % of the way from the bisector toward ring 0.
-  const target = mid.clone().lerp(ring0, 0.01);
-  const c = grappleCandidates(s, cameraAt(eye, target), still);
-  assert.equal(pickTarget(c, null), 0);
-  assert.equal(pickTarget(c, 1), 1);
+  assert.ok(c[0].align < cone, `align ${c[0].align}`); // the rings are far apart from the deck
+  for (const [id, other] of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const pushed = grappleCandidates(s, camera, toward(eye, rings(s)[id]));
+    assert.ok(pushed[id].inputDir > pushed[other].inputDir);
+    assert.equal(chooseTarget({ candidates: pushed }), null);
+  }
 });
 
 test("no ring is visible from the helm", () => {
@@ -164,7 +161,7 @@ test("no ring is visible from the helm", () => {
     c.map((r) => r.visible),
     [false, false],
   );
-  assert.equal(pickTarget(c, null), null);
+  assert.equal(chooseTarget({ candidates: c }), null);
 });
 
 test("a custom hull with its sail gone has no ring candidates and does not throw", () => {
@@ -179,7 +176,7 @@ test("a custom hull with its sail gone has no ring candidates and does not throw
     c.map((r) => r.visible),
     [false, false],
   );
-  assert.equal(pickTarget(c, 0), null);
+  assert.equal(chooseTarget({ candidates: c }), null);
 });
 
 test("huge input components are clamped to a direction, never NaN", () => {
@@ -192,8 +189,8 @@ test("huge input components are clamped to a direction, never NaN", () => {
     for (const id of [0, 1]) {
       assert.ok(Number.isFinite(huge[id].inputDir), `ring ${id} sign ${sign}`);
       assert.equal(huge[id].inputDir, unit[id].inputDir);
-      assert.ok(Number.isFinite(scoreCandidate(huge[id])));
     }
+    assert.equal(chooseTarget({ candidates: huge }), 0); // the aim still decides
   }
   const lopsided = grappleCandidates(s, camera, { x: 1e308, z: 0.5 });
   assert.deepEqual(

@@ -9,8 +9,10 @@ import { anchor, chest, deckLocal, grappleTarget, hooks } from "./sim.js";
 import { MAX_RANGE } from "./targeting.js";
 
 // A ring hangs from its own yard: at a custom yard tip it sits inside the yard's
-// collider sphere. The hull test ignores the last END_CAP metres of the sight
-// line so a ring is never hidden by its own mount.
+// collider sphere. The hull test skips any sphere that contains the ring, which
+// is what keeps a ring from being hidden by its own mount. Ignoring the last
+// END_CAP metres of the sight line is an extra margin for a sphere the ring sits
+// just outside.
 const END_CAP = 0.4;
 
 // Height of the character's eyes above the feet, where game.js puts the

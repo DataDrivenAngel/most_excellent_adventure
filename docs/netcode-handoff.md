@@ -47,7 +47,8 @@ William can build on.
   runtime behaviour is proven.
 - **Object movement/helm input is sanitized at the boundary; out-of-band actions
   are not.** `step` runs the command object through `sanitizeCommand`: `x`/`z`
-  coerced to finite, `jump` to a strict boolean, `thrust`/`steer`/`lift`/`reel`
+  coerced to finite, `jump` and `sprint` to strict booleans (only literal
+  `true` counts), `thrust`/`steer`/`lift`/`reel`
   clamped to `[-1, 1]`, and a `null`/non-object command normalized to a neutral
   command (does not throw). This is **hardening**, not a closed cross-player
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
@@ -65,10 +66,15 @@ William can build on.
   present, a finite `{ fixed }` world point, a finite `{ local }` point on an
   own-key part, or, on the starter hull only, a finite part-less `{ local }`
   point in the hull's frame) and refuses anything past rope reach, so
-  parsed-JSON targets work and garbage is a no-op. It still accepts any finite world point in reach,
-  including empty air, and does not check line of sight. Others trust their
+  parsed-JSON targets work and garbage is a no-op. It still accepts any finite
+  world point in reach, including empty air, and does not check line of sight. Others trust their
   arguments outright: `climbLadder`, `grabLedge` and grapple release are
-  similar.
+  similar. Grapple attach, release and switch (an `attach` while already
+  tethered re-anchors the rope) are still client-called actions, not command
+  fields: the client decides which one a button press means
+  (`grappleAction` in `src/grapple-controls.js`) and the sim validates only the
+  target `attach` is given. The Toggle/Hold grapple setting is a client
+  preference in `localStorage` and never enters sim state.
   **Never call any out-of-band function with client-supplied data** — the server
   validates and resolves (anchors, reach, seat) before touching sim state. A
   netcode command layer must validate all of these, not only the movement/helm
