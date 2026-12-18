@@ -50,7 +50,9 @@ function selectors(css) {
 // True when one compound selector targets an element with the class (and id).
 // A class inside :not(...) excludes the element and one inside :has(...) styles
 // its parent, so neither counts.
-// Not understood: nested :has() or :not(), and attribute class matches ([class~=]).
+// Not understood: nested :has() or :not(), attribute class matches ([class~=]),
+// and a comma inside a functional pseudo-class (div:not(.a, .over) counts as
+// styling .over, because selectors() splits on every comma).
 function styles(selector, { name, id }) {
   const plain = selector
     .replace(/\[[^\]]*\]/g, "[]")
