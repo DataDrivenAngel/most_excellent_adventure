@@ -541,12 +541,14 @@ test("the shape functions are total for any argument and any shape", () => {
   const queries = [shapeGroundAt, shapeCeilingAt];
   for (const value of JUNK) {
     assert.equal(islandShape(value), null, label(value));
+    // Any string is a valid id, so "1" is junk only for the number fields.
     for (const field of ["id", "x", "y", "z", "r", "phase"])
-      assert.equal(
-        islandShape({ ...descriptor, [field]: value }),
-        null,
-        `${field} ${label(value)}`,
-      );
+      if (field !== "id" || typeof value !== "string")
+        assert.equal(
+          islandShape({ ...descriptor, [field]: value }),
+          null,
+          `${field} ${label(value)}`,
+        );
     assert.deepEqual(shapeTriangles(value), [], label(value));
     for (const query of queries) {
       assert.equal(query(value, shape.x, shape.z), null, label(value));

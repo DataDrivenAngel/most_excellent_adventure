@@ -82,14 +82,29 @@ function phaseSteps(phase) {
   return steps >= 1 && steps < SECTORS && PHASE_STEP * steps === phase ? steps : 0;
 }
 
-function valid(d) {
-  if (typeof d !== "object" || d === null || typeof d.id !== "string") return false;
-  const { x, y, z, r } = d;
-  if (!finite(x) || x < -WORLD_LIMIT || x >= WORLD_LIMIT) return false;
-  if (!finite(z) || z < -WORLD_LIMIT || z >= WORLD_LIMIT) return false;
-  if (!finite(y) || y < DECK_LOW || y > DECK_HIGH) return false;
-  if (!finite(r) || r < MIN_RADIUS || r > MAX_RADIUS) return false;
-  return phaseSteps(d.phase) > 0;
+// Runs read on an outside object, or gives null for a non-object or when a
+// getter or a Proxy throws. Each read destructures the fields it needs once,
+// so a getter cannot change a value between the check and the use.
+function readOnce(object, read) {
+  if (typeof object !== "object" || object === null) return null;
+  try {
+    return read(object);
+  } catch {
+    return null;
+  }
+}
+
+// The fields of a valid descriptor, with its phase as a step count, or null.
+function readDescriptor(descriptor) {
+  return readOnce(descriptor, ({ id, x, y, z, r, phase }) => {
+    if (typeof id !== "string") return null;
+    if (!finite(x) || x < -WORLD_LIMIT || x >= WORLD_LIMIT) return null;
+    if (!finite(z) || z < -WORLD_LIMIT || z >= WORLD_LIMIT) return null;
+    if (!finite(y) || y < DECK_LOW || y > DECK_HIGH) return null;
+    if (!finite(r) || r < MIN_RADIUS || r > MAX_RADIUS) return null;
+    const m = phaseSteps(phase);
+    return m > 0 ? { id, x, y, z, r, m } : null;
+  });
 }
 
 // The body of a generated island as plain data, or null for a malformed
@@ -98,9 +113,9 @@ function valid(d) {
 // are the cliff vertices under rim vertex i; tip is the lowest point. Every
 // point is an [x, y, z] array.
 export function islandShape(descriptor) {
-  if (!valid(descriptor)) return null;
-  const { id, x, y, z, r, phase } = descriptor;
-  const m = phaseSteps(phase);
+  const fields = readDescriptor(descriptor);
+  if (fields === null) return null;
+  const { id, x, y, z, r, m } = fields;
   const key = hash32(Math.floor(x * KEY_SCALE) >>> 0, Math.floor(z * KEY_SCALE) >>> 0, m, 0);
   const draw = (a, b, index) => hash32(key, a, b, index) / UINT32;
   const mix = draw(0, 0, DRAW_MIX);
@@ -152,20 +167,23 @@ function undersideFaces(shape, i) {
   ];
 }
 
-// Every face of the closed body as triangles of shared point arrays, wound so
-// the normal points out: per sector the top, the rim-to-lip wall, then the
-// underside. Read-only: the points are the shape's own arrays.
+// Every face of the closed body as triangles, wound so the normal points out:
+// per sector the top, the rim-to-lip wall, then the underside. The points are
+// fresh copies of the shape's, shared between the faces of one call. A
+// malformed shape gives [].
 export function shapeTriangles(shape) {
+  const body = readShape(shape);
+  if (body === null) return [];
+  const { lip } = body;
+  const rim = body.rings[RINGS - 1];
   const faces = [];
   for (let i = 0; i < SECTORS; i++) {
     const k = (i + 1) % SECTORS;
-    const { lip } = shape;
-    const rim = shape.rings[RINGS - 1];
     faces.push(
-      ...topFaces(shape, i),
+      ...topFaces(body, i),
       [rim[i], rim[k], lip[k]],
       [rim[i], lip[k], lip[i]],
-      ...undersideFaces(shape, i),
+      ...undersideFaces(body, i),
     );
   }
   return faces;
@@ -188,22 +206,59 @@ function heightIn([a, b, c], p) {
   const wa = turn * edge(b, c, p);
   const wb = turn * edge(c, a, p);
   const wc = turn * edge(a, b, p);
-  if (wa < 0 || wb < 0 || wc < 0) return null;
+  // Written as !(w >= 0) so that a NaN weight from an overflow is outside.
+  if (!(wa >= 0 && wb >= 0 && wc >= 0)) return null;
   const sum = wa + wb + wc;
   if (sum === 0) return null;
-  return (wa * a[1] + wb * b[1] + wc * c[1]) / sum;
+  const height = (wa * a[1] + wb * b[1] + wc * c[1]) / sum;
+  return Number.isFinite(height) ? height : null;
 }
 
-function isShape(shape) {
-  return (
-    typeof shape === "object" &&
-    shape !== null &&
-    Array.isArray(shape.rings) &&
-    shape.rings.length === RINGS &&
-    Array.isArray(shape.lip) &&
-    Array.isArray(shape.base) &&
-    finite(shape.r)
-  );
+// A fresh [x, y, z] of finite numbers, or null.
+function readPoint(point) {
+  if (!Array.isArray(point) || point.length !== 3) return null;
+  const x = point[0];
+  const y = point[1];
+  const z = point[2];
+  return finite(x) && finite(y) && finite(z) ? [x, y, z] : null;
+}
+
+// Fresh copies of exactly `count` points, or null.
+function readPoints(list, count) {
+  if (!Array.isArray(list) || list.length !== count) return null;
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const point = readPoint(list[i]);
+    if (point === null) return null;
+    points.push(point);
+  }
+  return points;
+}
+
+// A shape from anywhere (islandShape, a save, a snapshot) as a fresh copy made
+// only of finite numbers, or null when any field or point is malformed.
+function readShape(shape) {
+  return readOnce(shape, ({ x, y, z, r, rings, lip, base, tip }) => {
+    if (!finite(x) || !finite(y) || !finite(z) || !finite(r)) return null;
+    if (!Array.isArray(rings) || rings.length !== RINGS) return null;
+    const top = [];
+    for (let j = 0; j < RINGS; j++) {
+      const ring = readPoints(rings[j], SECTORS);
+      if (ring === null) return null;
+      top.push(ring);
+    }
+    const body = {
+      x,
+      y,
+      z,
+      r,
+      rings: top,
+      lip: readPoints(lip, SECTORS),
+      base: readPoints(base, SECTORS),
+      tip: readPoint(tip),
+    };
+    return body.lip && body.base && body.tip ? body : null;
+  });
 }
 
 // The sector whose rays bound the direction (dx, dz), inclusive of both rays.
@@ -216,15 +271,17 @@ function sectorOf(dx, dz) {
 // Search the sector holding the point and its two neighbours, in that order,
 // so a point on a seam is found whichever side the rounding puts it.
 function surfaceAt(shape, x, z, faces) {
-  if (!isShape(shape) || !finite(x) || !finite(z)) return null;
-  const dx = x - shape.x;
-  const dz = z - shape.z;
-  const reach = shape.r * REACH;
+  if (!finite(x) || !finite(z)) return null;
+  const body = readShape(shape);
+  if (body === null) return null;
+  const dx = x - body.x;
+  const dz = z - body.z;
+  const reach = body.r * REACH;
   if (dx * dx + dz * dz > reach * reach) return null;
   const p = [x, 0, z];
   const home = sectorOf(dx, dz);
   for (const i of [home, (home + 1) % SECTORS, (home + SECTORS - 1) % SECTORS])
-    for (const face of faces(shape, i)) {
+    for (const face of faces(body, i)) {
       const height = heightIn(face, p);
       if (height !== null) return height;
     }
