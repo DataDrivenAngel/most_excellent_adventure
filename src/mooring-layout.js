@@ -4,7 +4,12 @@
 //
 // Not in this module (as debris.js lists its own): the post has no collider and
 // neither the ship nor the player can hit it, there is no pier over open air,
-// and nothing here adds sim state, a command or work in step.
+// and nothing here adds sim state, a command or work in step. So the post is
+// guaranteed to stand outside the berth circle, not outside every moored hull:
+// a ship moored 1-4 m above dock height with its bow out over the island can
+// enclose it (about 1-2 % of berth and heading combinations). The rope is a
+// straight sagging line and can pass through the cliff when the ship moors
+// below dock height.
 import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 
 // How far (m) inside the island's rim a post stands, so its foot is on the top
@@ -12,7 +17,9 @@ import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 const POST_INSET = 1;
 // The nearest rim point is often a rim vertex, which sits on the seam between
 // two ground wedges where groundAt's ray can miss both. Keep the post at least
-// this fraction of a rim segment away from either end.
+// this fraction of a rim segment away from either end. This works around a
+// terrain seam defect (groundOn misses on wedge seams inside the rim, too),
+// which belongs to terrain.js.
 const SEAM_MARGIN = 0.25;
 // Post height (m) from its foot; the line ties off at the top.
 export const POST_HEIGHT = 2.2;
