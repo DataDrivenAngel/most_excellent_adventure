@@ -57,7 +57,9 @@ William can build on.
   unevenly or not at all: `toggleHelm`; `moor`, which decides through
   `mooringCheck` (distance, height and speed; a refused `moor` changes nothing,
   and dock damage is decided by contact inside `step`); `unmoor`, which checks
-  nothing; sail trim and reef (`sailControls` clamps finite values to range and
+  nothing; sail trim and reef (`trimSail`/`reefSail` change nothing while
+  foundered, `trimSail` ignores a step that is not a finite number and
+  `reefSail` takes no value; `sailControls` clamps finite values to range and
   **fails closed** — furls the sail to zero force — if either is non-finite, so
   an invalid trim cannot produce a full-sail force); `setAltitudeTarget` (a
   finite number is clamped to the -12 m to 12 m flight band; `null`, a
@@ -105,17 +107,23 @@ William can build on.
   not, by the same rule as the setter: a target that is not a finite number
   becomes `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`,
   -12 m and 12 m) becomes the band edge.
+- **Part health counts as 0 when it is not a finite number.** Every reading of
+  a part's health that feeds a number goes through `healthOf` in `hull.js`, so a
+  restored or client-supplied part with `NaN`, `Infinity`, `null`, no health or
+  a string health breaks and detaches instead of poisoning ship state. A JSON
+  round trip turns `NaN` and `Infinity` into `null`, which reads the same.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
   the ship has a helm to command (a custom hull whose helm part is missing, or
-  has a `health` that is not a positive number, does not) and the sanitized
-  `thrust` or `lift` command is larger than 0.05 in magnitude (the altitude
-  hold's deadband), `step` calls `unmoor` before that tick's trial clock and
-  flight. Steering alone does not cast off. The G key still calls `unmoor` out
-  of band and always casts off. Neither cast-off touches `ship.dockContact`:
-  the berth episode a successful `moor` opens (`berthed: true`, alongside
-  `castOffArmed = false`) ends by itself after 30 ticks clear of the dock and
-  its berth, and never strikes.
+  has a `health` that is not a positive number, does not), the ship is not
+  foundered and its root part's health is positive (a root at 0 founders later
+  in that tick), and the sanitized `thrust` or `lift` command is larger than
+  0.05 in magnitude (the altitude hold's deadband), `step` calls `unmoor` before
+  that tick's trial clock and flight. Steering alone does not cast off. The G
+  key still calls `unmoor` out of band and always casts off. Neither cast-off
+  touches `ship.dockContact`: the berth episode a successful `moor` opens
+  (`berthed: true`, alongside `castOffArmed = false`) ends by itself after 30
+  ticks clear of the dock and its berth, and never strikes.
 - **The helm casts off on a new command, not a held one.** `ship.castOffArmed`
   (boolean) is set `false` by a successful `moor`, so keys held while mooring
   cannot undo the berth on the next tick. A moored tick sets it `true` when
@@ -132,9 +140,11 @@ William can build on.
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
   horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`.
-  A non-finite ship position or speed is `"invalid"`, with every numeric field
-  `null`, so a corrupt state is never ok to moor. `moor` decides through the
+  `"ok"`, `"moored"`, `"foundered"`, `"invalid"`, `"no-dock"`, `"far"`,
+  `"height"` or `"fast"`. A foundered ship is `"foundered"` wherever it is,
+  because `moor` refuses it. A non-finite ship position or speed is
+  `"invalid"`, with every numeric field `null`, so a corrupt state is never ok
+  to moor. `moor` decides through the
   same rule (it still re-berths an already moored ship); any refused `moor`,
   `"fast"` included, changes nothing. The HUD prompt and touch button read the
   same rule, so they cannot disagree with the sim. A server can call it to check
@@ -182,9 +192,9 @@ William can build on.
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
-  body, broken parts detach in sorted part-ID order, and `install` clears
-  `ship.debris` but keeps the counter, so in a state that starts from
-  `createState` ids do not repeat in practice. One rule repairs the counter,
+  body, broken parts detach in sorted part-ID order, and `install` and a
+  recovery clear `ship.debris` but keep the counter, so in a state that starts
+  from `createState` ids do not repeat in practice. One rule repairs the counter,
   both where an id is allocated and on refit (`repairDebrisId` in `debris.js`):
   if `debrisNextId` is not a safe non-negative integer (`Number.isSafeInteger`),
   it becomes one more than the largest safe id among the bodies in
@@ -193,18 +203,37 @@ William can build on.
   is used, but within two bodies the counter passes `Number.MAX_SAFE_INTEGER`,
   and later bodies take 2^53 while the body with id 2^53 - 1 is live. After it
   leaves, ids restart at one past the largest safe id still live, which can
-  reuse 2^53 - 1, or at 0. And a refit with a corrupt counter resumes at 0,
-  because `install` clears the bodies before the repair runs, so new bodies
-  reuse ids that earlier bodies had. At most 32 bodies live at once (the oldest
-  is evicted), each lives 1200 ticks, and a body below y = -40 m is removed.
-  Debris never feeds back into the ship or the player, so it could be replicated
-  as cosmetic (William's call), but it is in the authoritative aggregate today.
+  reuse 2^53 - 1, or at 0. And a refit or a recovery with a corrupt counter
+  resumes at 0, because each clears the bodies before the repair runs, so new
+  bodies reuse ids that earlier bodies had. At most 32 bodies live at once (the
+  oldest is evicted), each lives 1200 ticks, and a body below y = -40 m is
+  removed. Debris never feeds back into the ship or the player, so it could be
+  replicated as cosmetic (William's call), but it is in the authoritative
+  aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
   or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
   catalog type id and `health` its health just after the strike (0 when it
   broke). `dock` is the struck dock's index in `terrain.js` `docks`, or `null`
   for an island strike. `part` stays the id and may name a part that has
   already broken away.
+- **A founder and its recovery are plain data, decided in `step`.**
+  `ship.foundered` is `null` or `{ since, dock }`: `since` is the `state.time`
+  of the founder and `dock` the index in `terrain.js` `docks` the ship will be
+  recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
+  at (0 at the start). `ship.recoveredAt` is `null` or the `state.time` of the
+  last recovery. `step` founders the ship when its root part is at 0 health and
+  recovers it after `FOUNDER_DELAY` or at the altitude floor, moored through
+  `moor` (so `castOffArmed` is `false` and the berth episode is open). Of the
+  out-of-band calls only `moor` writes one of these fields, `lastDock`; no
+  command sets them. `lastDock` and `foundered.dock` name a dock only when the
+  value is an integer that is an own index of `docks` (`Number.isInteger` and
+  `Object.hasOwn`); anything else, the string `"1"` included, means dock 0, and
+  a `foundered` record without a finite `since` recovers on the next tick.
+  `step` checks the record after it adds `DT` to `state.time`, so a `since`
+  later than `state.time + DT` also recovers on the next tick. A `since` at
+  most one tick ahead (up to and including `state.time + DT`) is waited out
+  like a real founder: `FOUNDER_DELAY` from `since`, or the altitude floor. A
+  JSON round trip mid-founder continues identically (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -237,7 +266,8 @@ be read as having pre-committed their design.
   `{ x, y, z }`), `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
   `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, the
-  debris id counter `debrisNextId`, without which a restored state would reuse
+  founder fields `foundered`, `lastDock` and `recoveredAt`, the debris id
+  counter `debrisNextId`, without which a restored state would reuse
   ids, and the dock contact episode `ship.dockContact` (`null` or
   `{ dock, clear, struck, berthed }`: `dock` is an index into `terrain.js`
   `docks`, `clear` counts whole ticks clear of that dock and its berth, `struck`
@@ -266,10 +296,11 @@ be read as having pre-committed their design.
   **Moor** / **Cast off** button; `moor` also runs at spawn and on reset),
   `setAltitudeTarget`, `repairPart` (H), `attach` (right click, F, the touch
   Grapple button and a touch or pen tap on a ring marker), `climbLadder` and
-  `grabLedge` (C and the touch Climb button); the direct writes to `sailTrim`
-  and `reef` (the `[`/`]` and T keys), the rope release (`player.rope = null`,
-  from right click, F, Space, the touch button, and in Hold mode the button's
-  release, a pause or the window losing focus), the ambient wind (`ship.wind`,
+  `grabLedge` (C and the touch Climb button), and `trimSail` and `reefSail`
+  (the `[`/`]` and T keys, which change `sailTrim` and `reef`); the direct
+  writes: the rope release (`player.rope = null`, from right click, F, Space,
+  the touch button, and in Hold mode the button's release, a pause or the
+  window losing focus), the ambient wind (`ship.wind`,
   at spawn and on reset) and a reset that replaces the whole state with
   `createState()`; in `refit.js`, `install` on Apply, which takes the draft as
   it is, including the `health` of 100 that **Repair all** writes to every draft

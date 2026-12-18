@@ -140,7 +140,7 @@ These names are illustrative, not approved signatures. The physics stream docume
 
 The catalog and builder supply installed lift modules. `parts.js` supplies mass. `lift.js` computes capacity. `flight.js` or the physics adapter applies no more than that capacity.
 
-Callers should provide finite values. A non-finite health value or an inherited type key counts as zero lift, so a bad record cannot poison the total; keep that validation when network-derived or restored runtime records reach this function.
+`liftCapacity` reads health through `healthOf` in `hull.js`, as every other health reading does: a non-finite or non-number health counts as 0, and an inherited type key counts as zero lift (`Object.hasOwn`), so a network-derived or restored record cannot poison the total or turn capacity into `NaN`. Keep that validation when such records reach this function.
 
 ### Input traces: `src/trace.js`
 

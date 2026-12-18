@@ -43,6 +43,9 @@ Status values: **Open**, **Math only** (pure module and tests, not applied in `s
 | P2 | Compare wood and metal panels by mass and durability. | Phase 5 | Partly done. Material is applied to mass and impact damage (`massOf` and `materialOf` in `parts.js`). The builder has a Wood or Metal picker, shows each part's mass and shades metal parts. It does not show durability or compare the two side by side. |
 | P2 | Compare available lift and loaded weight before committing a refit. | Phase 5 | Done through the builder lift readout, which updates in the draft before Apply. |
 | P2 | Fall back to a dock if the custom hull's helm tile is lost. | Phase 6 | Done (`test/helm-loss.test.js`). The pilot is set down on the nearest dock's island at `dockLanding`, or on the nearest deck square when that dock has no landing. |
+| P1 | Founder a ship whose root part reaches 0 health, then recover it. | Phase 5 | In review (`hector/m2-hull-founder`, `test/founder.test.js`). Before this, nothing happened when the hull reached 0. The ship now falls out of the sky at 5 m/s. Recovery at the last dock, fully repaired, is a stopgap so the run can go on. |
+| P2 | Give each ship system its own damage effect, and break a part at 0. | Phase 5 | Open. Direction (17 December): different systems will affect the ship differently. Engines, lift pods, the sail and drag already lose performance with health. Fins, the helm and power parts do not. See [part health](../docs/physics-and-testing.md#part-health-and-performance). Builder and UI work is pinned. |
+| P2 | Shed hull pieces as the hull takes damage. | Phase 5 | Open. Direction (17 December): the hull takes damage and has parts come off before it reaches 0. Today a part breaks away only at 0 health, and the root never does. |
 
 **Pass when** a player launches Skylark from the home dock, moors at the destination dock below a set speed, loads cargo and refits, then flies home. The trial record shows a measurable change in time or climb rate. Overloading the ship blocks launch or makes it descend. A recorded helm trace of the outbound trip ends at the same pose at 30 and 120 frames per second.
 
@@ -66,7 +69,7 @@ Sailing uses the Milestone 1 docks and route.
 | P0 | Make rudder authority depend on airflow. | Done (PR #19). Authority rises with airflow up to 2 m/s, with a floor of 0.78. |
 | P2 | Make fin damage and placement matter. | Open. Part of the Phase 5 item to extend failure to other force-producing modules. A damaged fin bites as hard as a healthy one, and position has no effect. |
 | P1 | Let the pilot reef the sail to reduce force. | Done. T cycles full, half and storm sail (100%, 50% and 20%). |
-| P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30). The player cannot select a buoy. |
+| P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30), now drawn as a banded mark with a top mark and a balloon. The player cannot select a buoy. |
 
 **Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record. Status: the voyage passes headless, not yet in a browser (`test/sail-home.test.js`). The engine-less starter runs downwind to the far dock in 61 s, beats home with 6 tacks in 188 s and moors both times. The placement comparison is not possible yet: `fly` in `src/sim.js` only checks that a mast is fitted and never reads where it stands.
 

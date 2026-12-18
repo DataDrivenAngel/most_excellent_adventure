@@ -159,8 +159,10 @@ engines idle.
   values change and the drive responds.
 - **Leeway and the buoy:** turn across the wind onto a beam reach. Look for: the
   HUD `leeway` shows a sideways drift angle, and `VMG` shows the speed made good
-  toward the red buoy (positive closes on it). Fit a **Fin** in the Shipyard and
-  look for: less leeway for the same reach.
+  toward the red buoy (positive closes on it). The buoy is a red and white
+  banded float with a thin staff, a red ball on top and a pale gold balloon
+  holding it up. Fit a **Fin** in the Shipyard and look for: less leeway for the
+  same reach.
 
 ## 7. Dock and moor
 
@@ -229,6 +231,16 @@ engines idle.
   and you stay there and can walk. The ship carries on without you. Walk off
   the island's edge: you fall, then stand again on the landing of the dock
   nearest your ship.
+- **Hull lost:** ram the practice island again and again until the hull reaches
+  0%. Look for: the guide reads "Hull lost · sinking", you are put off the helm
+  and cannot take it, and thrust, steering, lift, trim and reef do nothing. The
+  ship falls out of the sky and you ride it down on the deck; jump or grapple
+  off if you want to. A few seconds later the ship is back in the berth of the
+  last dock you moored at, moored, with every part at 100%. The guide reads
+  "Recovered at the dock · ship repaired" for 3 s. You are not at the helm, and
+  keys held through the fall do not cast off. Take the helm (**E**) and throttle
+  up, or press **G**, to fly off and do it again: it works every time. The
+  return to the dock is a stopgap.
 
 ## Known limits
 

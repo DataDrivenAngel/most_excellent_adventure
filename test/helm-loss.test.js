@@ -309,18 +309,18 @@ test("a helm below zero health is lost like a broken one, and the root keel stay
   });
 });
 
-// A NaN health makes fly() return a NaN ship pose before the part detaches
-// (a fly() issue, outside recovery). Recovery must still never claim a
-// surface: the pilot leaves the helm and nothing holds them up.
-test("a helm at NaN health ends piloting and never claims a surface", () => {
+// A NaN health counts as 0 (hull.js healthOf), so the helm is lost exactly as
+// a broken one is, with a finite ship pose and the pilot set down.
+test("a helm at NaN health is lost exactly like a broken one", () => {
   const s = piloted();
   s.ship.parts[HELM].health = Number.NaN;
-  const pose = s.player.pos.clone();
   step(s);
+  const broken = piloted();
+  broken.ship.parts[HELM].health = 0;
+  step(broken);
   assert.equal(s.piloting, false);
-  assert.equal(s.player.grounded, false);
-  assert.equal(s.player.onIsland, false);
-  assert.ok(finite(s.player.pos) && s.player.pos.distanceTo(pose) < 1);
+  assertOnIsland(s, "health NaN");
+  assert.equal(JSON.stringify(s), JSON.stringify(broken));
 });
 
 // Recovery ends any climb by setting it to null; the field stays present.
