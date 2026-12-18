@@ -73,6 +73,12 @@ const STATES = {
       return !s.player.grounded && !s.player.rope;
     },
   },
+  "pulled in by a new rope": {
+    enter: (s) => {
+      attach(s, 0);
+      return Boolean(s.player.rope) && s.player.rope.pull > 0;
+    },
+  },
   "on a locked rope": { enter: roped },
   "reeling out a rope": { enter: roped, input: { reel: 1 } },
   "climbing a ladder": {
@@ -162,6 +168,18 @@ const ROWS = [
   ],
   [
     "airborne over the deck",
+    false,
+    null,
+    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
+  ],
+  [
+    "pulled in by a new rope",
+    true,
+    null,
+    { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
+  ],
+  [
+    "pulled in by a new rope",
     false,
     null,
     { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
