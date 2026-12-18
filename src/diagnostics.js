@@ -4,7 +4,7 @@
 
 import { Ray, Vector3 } from "../vendor/three.core.min.js";
 import { grappleCandidates } from "./grapple-candidates.js";
-import { chooseTarget, STICKY, scoreCandidate, scoreTerms } from "./targeting.js";
+import { AIM_CONE_DEGREES, chooseTarget, inAim } from "./targeting.js";
 import { islands } from "./terrain.js";
 
 const sectors = 32;
@@ -34,42 +34,37 @@ export function groundInfo(x, z) {
   return null;
 }
 
-// Grapple ring scores for the playground overlay. They come from the same
-// candidates, scoring and hysteresis the game uses, so the readout shows exactly
-// what F would pick. `input` is the world-space movement input and `held` the
-// ring held last frame, which gets the STICKY bonus. A ring with no mount (a
-// custom hull without its sail) is left out. Each entry is the candidate record
-// from grapple-candidates.js plus:
+// Grapple ring readout for the playground overlay. It comes from the same
+// candidates and aim rule (chooseTarget) the game uses, so it shows exactly what
+// the grapple button would take. `input` is the world-space movement input. A
+// ring with no mount (a custom hull without its sail) is left out. Each entry is
+// the candidate record from grapple-candidates.js plus:
 //   anchor   the ring's world position (Vector3)
-//   score    the sum of the terms plus the sticky bonus; pickTarget compares
-//            this for an eligible ring
 //   label    "ring <id>"
-//   terms    { align, input, distance }, each already weighted
-//   sticky   the hysteresis bonus applied (0 or STICKY)
-//   eligible visible and within rope reach, so pickTarget may choose it
-//   picked   the ring F fires at this frame (chooseTarget; the playground has no
+//   offAim   degrees between the camera forward and the ring
+//   inCone   offAim is within AIM_CONE_DEGREES
+//   eligible visible, in rope reach and in the cone
+//   picked   the ring chooseTarget takes this frame (the playground has no
 //            surface aim)
-// Eligible entries come first, each group by descending score. Ties keep ring
-// order, as pickTarget does, so the pick (when there is one) is always first.
-export function grappleTargetScores(state, camera, { input, held = null } = {}) {
+// Eligible entries come first, each group nearest the aim first. The pick is the
+// first eligible entry, except on an exact tie in aim, where chooseTarget lets
+// the movement input decide and this order keeps the candidate list order.
+export function grappleTargetScores(state, camera, { input } = {}) {
   const candidates = grappleCandidates(state, camera, input);
-  const pick = chooseTarget({ candidates, held });
+  const pick = chooseTarget({ candidates });
   const entries = candidates
     .filter((c) => c.point)
     .map((c) => {
-      const terms = scoreTerms(c);
-      const eligible = scoreCandidate(c) !== Number.NEGATIVE_INFINITY;
-      const sticky = eligible && c.id === held ? STICKY : 0;
+      const offAim = (Math.acos(Math.min(1, Math.max(-1, c.align))) * 180) / Math.PI;
       return {
         ...c,
         anchor: new Vector3(c.point.x, c.point.y, c.point.z),
-        score: terms.align + terms.input + terms.distance + sticky,
         label: `ring ${c.id}`,
-        terms,
-        sticky,
-        eligible,
+        offAim,
+        inCone: offAim <= AIM_CONE_DEGREES + 1e-9,
+        eligible: inAim(c),
         picked: c.id === pick,
       };
     });
-  return entries.sort((a, b) => b.eligible - a.eligible || b.score - a.score);
+  return entries.sort((a, b) => b.eligible - a.eligible || a.offAim - b.offAim);
 }
