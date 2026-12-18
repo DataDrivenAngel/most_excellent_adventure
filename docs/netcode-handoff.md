@@ -161,13 +161,14 @@ William can build on.
   design is safe and a parts object passed straight to `install` is not.
 - **Stable part IDs; part iteration is sorted in two places only.** Part IDs are
   stable. `pieces(parts)` (`hull.js`) returns filtered `Object.entries` in
-  insertion order without sorting, and most loops over parts use it, so float
-  sums over parts (mass and centre in `stats`, for example) follow insertion
-  order. Two loops sort by part ID: `detachBroken` (broken parts detach in
-  sorted order) and `nearestFooting` (the deck square a pilot is set down on). A
-  sorted create/remove order everywhere is a compatibility requirement for
-  replication, not a current guarantee. Tick order within a frame is fixed
-  regardless of how many ticks a frame runs.
+  insertion order without sorting. Every loop over parts, through `pieces` or
+  `Object.values`, follows insertion order, except two that sort by part ID:
+  `detachBroken` (broken parts detach in sorted order) and `nearestFooting` (the
+  deck square a pilot is set down on). So float sums over parts (mass and centre
+  in `stats`, for example) follow insertion order. A sorted create/remove order
+  everywhere is a compatibility requirement for replication, not a current
+  guarantee. Tick order within a frame is fixed regardless of how many ticks a
+  frame runs.
 - **Debris is plain data and bounded.** `ship.debris` holds plain bodies
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
