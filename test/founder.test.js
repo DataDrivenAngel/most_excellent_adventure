@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FOUNDER_DELAY, FOUNDER_SINK, founderLabel, RECOVERED_SHOW } from "../src/founder.js";
-import { cell, example, lookout } from "../src/hull.js";
+import { cell, example, lookout, piece } from "../src/hull.js";
 import { mooringButton, mooringPrompt } from "../src/moor-prompt.js";
 import { damage, starter } from "../src/parts.js";
 import {
@@ -267,17 +267,36 @@ test("a ship that founders over an island stays on it until the delay ends", () 
 
 // A recovered ship is the current design, fully repaired and moored in the
 // berth of its last dock: as the yard's Repair all and a fresh berth leave it.
+// The skiff carries a power store and a fuel tank, both run low before the
+// founder, and sheds a tile just before the recovery, so on the last foundered
+// tick the stores are low and a debris body is still falling.
 test("recovery moors the ship at its last dock, repaired, refilled and cleared", () => {
   const ENGINE = "p-2_2_0"; // the skiff's starboard engine, shed before the founder
-  const s = underway(example(false));
+  const LATE = cell(3, 1); // the bow's starboard tile, shed during the fall
+  const parts = example(false);
+  parts[cell(0, 2)] = piece("power", 0, 2);
+  parts[cell(0, -2)] = piece("fuel", 0, -2);
+  const s = underway(parts);
+  assert.ok(s.ship.maxPower > 0 && s.ship.maxFuel > 0, "a power store and a fuel tank");
+  s.ship.power = 50;
+  s.ship.fuel = 40;
   s.ship.parts[ENGINE].health = 0;
   s.ship.parts[cell(0, 1)].health = 30;
   step(s);
-  assert.equal(s.ship.debris.length, 1);
+  assert.equal(Object.hasOwn(s.ship.parts, ENGINE), false);
   setAltitudeTarget(s, 3);
   sink(s);
-  untilRecovered(s);
+  const ticks = untilRecovered(revive(s));
+  for (let i = 0; i < ticks - 3; i++) step(s);
+  s.ship.parts[LATE].health = 0;
+  step(s);
+  step(s);
+  assert.ok(s.ship.foundered, "the last foundered tick");
+  assert.ok(s.ship.debris.length > 0, "a debris body is still falling");
+  assert.ok(s.ship.power <= 50 && s.ship.fuel <= 40, "the stores are still low");
+  step(s);
   const { ship } = s;
+  assert.equal(ship.foundered, null, "recovered");
   const dock = docks[0];
   assert.deepEqual(ship.pos.toArray(), [dock.x, dock.y, dock.z]);
   assert.deepEqual(ship.moored, { x: dock.x, y: dock.y, z: dock.z });
@@ -287,9 +306,12 @@ test("recovery moors the ship at its last dock, repaired, refilled and cleared",
   assert.equal(ship.altitude, dock.y);
   assert.equal(ship.altitudeTarget, null);
   for (const [id, part] of Object.entries(ship.parts)) assert.equal(part.health, 100, id);
-  assert.equal(Object.hasOwn(ship.parts, ENGINE), false, "a part that broke away stays lost");
+  for (const id of [ENGINE, LATE])
+    assert.equal(Object.hasOwn(ship.parts, id), false, `${id}: a part that broke away stays lost`);
   assert.deepEqual(ship.debris, []);
   assert.equal(ship.impact, null);
+  assert.equal(ship.maxPower, 1000);
+  assert.equal(ship.maxFuel, 800);
   assert.equal(ship.power, ship.maxPower);
   assert.equal(ship.fuel, ship.maxFuel);
   assert.equal(ship.dockContact?.berthed, true);
