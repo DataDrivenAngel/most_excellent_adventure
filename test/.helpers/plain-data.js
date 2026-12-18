@@ -12,7 +12,7 @@ export const VECTOR_PATHS = [
   "player.pos",
   "player.vel",
   "player.run",
-  // known: the plain-object clause fails for player.climb.landing and player.climb.from (Vector3s), tracked for the boundary-hardening change
+  // known: the plain-object clause fails for player.climb.landing (ledge) and player.climb.from (ledge and ladder), both Vector3s, in the climbs of plain-data-states.test.js, tracked for the boundary-hardening change
   "player.climb.landing",
   "player.climb.from",
 ];
@@ -30,7 +30,7 @@ export function notPlain(state) {
   return walk(state, "state", new Map(), state);
 }
 
-// known: the one-object-one-path clause fails for player.climb.p (the ladder's own part record), tracked for the boundary-hardening change
+// known: the one-object-one-path clause fails for player.climb.p (the ladder's own part record) in the ladder climb of plain-data-states.test.js, tracked for the boundary-hardening change
 // So player.climb.p may be the same object as ship.parts[id] for one own id,
 // and nothing else. Decided from the state, not from which path came first.
 function shared(root, value, paths) {

@@ -4,13 +4,16 @@ import { DEBRIS_CAP, DEBRIS_LIFETIME } from "../src/debris.js";
 import { example, piece, pieces } from "../src/hull.js";
 import { createState, install, step } from "../src/sim.js";
 import { groundAt, islands } from "../src/terrain.js";
+import { assertPlainState } from "./.helpers/plain-data.js";
 
 // Debris past its cap, made the way the game makes it: the wide hull hovers
 // over an island, and every 40 ticks a wave of its parts break at once and are
 // put back. Every body lands and rests, so the third and fourth waves overflow
 // the cap of 32. Waves of 12 make 48 bodies and overflow by 4 then 12; waves of
 // 11 make 44 and overflow by 1 then 11, so an eviction that removes one body
-// too many shows as a short count. Fixed inputs only.
+// too many shows as a short count. The state is checked to be plain data on
+// every tick, so bodies falling, landing and at rest are all walked. Fixed
+// inputs only.
 
 const WAVES = 4;
 const GAP = 40;
@@ -39,6 +42,7 @@ function overflow(wave) {
     const before = s.ship.debris.map((d) => ({ ...d }));
     const next = s.ship.debrisNextId;
     step(s);
+    assertPlainState(s, `tick ${tick}`);
     for (const [id, p] of refill) s.ship.parts[id] = p;
     ticks.push({
       tick,
@@ -55,8 +59,11 @@ for (const wave of [12, 11]) {
   test(`waves of ${wave}: past the cap the oldest are evicted, the newest kept, no id returns`, () => {
     const gone = new Set();
     const evicted = [];
+    let landed = 0;
     for (const { tick, before, next, after, nextAfter } of overflow(wave)) {
       const ids = after.map((d) => d.id);
+      const falling = new Set(before.filter((d) => !d.resting).map((d) => d.id));
+      landed += after.filter((d) => d.resting && falling.has(d.id)).length;
       // No body expires or falls away in this run, so every tick keeps exactly
       // the newest min(cap, live + made) ids.
       const count = Math.min(DEBRIS_CAP, before.length + nextAfter - next);
@@ -82,6 +89,7 @@ for (const wave of [12, 11]) {
       }
     }
     const made = WAVES * wave;
+    assert.equal(landed, made, "fixture: every body went from falling to resting under the walker");
     assert.deepEqual(
       evicted,
       Array.from({ length: made - DEBRIS_CAP }, (_, i) => i),
