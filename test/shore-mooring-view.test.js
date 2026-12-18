@@ -82,7 +82,7 @@ test("a shore berth with a broken anchor gives no line and never throws", () => 
   }
 });
 
-test("shore-moored, the rope shows, every ring hides and no post is added", () => {
+test("shore-moored, the rope shows, every berth circle hides and no post is added", () => {
   const scene = new Group();
   const v = makeMooringView(scene);
   const count = v.group.children.length;

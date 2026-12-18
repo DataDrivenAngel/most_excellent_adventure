@@ -18,7 +18,7 @@ function berthed() {
   return s;
 }
 
-test("every dock gets a post, a lantern and a berth ring, built once", () => {
+test("every dock gets a post, a lantern and a berth circle, built once", () => {
   const scene = new Group();
   const v = view.makeMooringView(scene);
   assert.equal(v.posts.length, docks.length);
@@ -31,7 +31,7 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
     assert.equal(ring.position.y, docks[i].y);
     assert.equal(ring.position.x, docks[i].x);
     assert.equal(ring.position.z, docks[i].z);
-    // The ring traces the berth: the dock's radius, lying flat, unscaled.
+    // The berth circle traces the berth: the dock's radius, lying flat, unscaled.
     assert.equal(ring.geometry.parameters.radius, docks[i].r);
     assert.equal(ring.rotation.x, Math.PI / 2);
     assert.equal(ring.rotation.y, 0);
@@ -53,7 +53,7 @@ test("every dock gets a post, a lantern and a berth ring, built once", () => {
   }
 });
 
-test("rings show only while the ship is not moored, the rope only while it is", () => {
+test("berth circles show only while the ship is not moored, the rope only while it is", () => {
   const v = view.makeMooringView(new Group());
   const free = createState();
   v.update(free);

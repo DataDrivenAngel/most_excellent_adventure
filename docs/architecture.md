@@ -108,7 +108,7 @@ browser side reads the simulation state and draws it.
   (skipping any tucked under an island) to the post top or the top of a stake
   at the shore anchor, and `ropePoints(line)` the points the rope is drawn
   through, kept above the ground, as plain numbers.
-- `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
+- `src/mooring-view.js` — the dock posts with lanterns, a berth circle per dock
   while the ship is free, and the mooring rope (with the stake at a shore)
   while it is moored. Read-only; no colliders.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch

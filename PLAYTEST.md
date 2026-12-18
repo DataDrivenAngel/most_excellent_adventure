@@ -180,11 +180,11 @@ engines idle.
   guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
   off**) until you let go, then throttle casts off again. While you sail out
   of the berth you just left, the guide gives no reason a moor would fail
-  until you are about half a second clear of that dock's ring; **G · Moor**
-  still shows if you slow down inside it.
+  until you are about half a second clear of that dock's berth circle;
+  **G · Moor** still shows if you slow down inside it.
 - **Find a dock:** look for a wooden post with a glowing lantern on the island
-  next to each dock, and a thin gold ring in the air that marks the berth circle
-  to stop inside. Look for: while moored, the ring is gone and a sagging rope
+  next to each dock, and a thin gold berth circle in the air that marks where
+  to stop. Look for: while moored, the berth circle is gone and a sagging rope
   runs from the hull to the post; the rope disappears the moment you cast off.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
@@ -197,13 +197,13 @@ engines idle.
 - **Moor at a shore:** away from the docks, slow below 3 m/s with the hull
   alongside an island's edge (within about 6 m of the rim, a hull's width) and
   no more than 4 m above or below its top. The practice island next to the
-  spawn dock works: drift a few metres sideways out of the dock's ring, along
+  spawn dock works: drift a few metres sideways out of the dock's berth circle, along
   the island's edge. Look
   for: the guide reads **G · Moor at the shore** (touch: **Moor at the
   shore**). Press **G**. Look for: the ship holds against the wind, a rope runs
   from the nearest rail to a knee-high wooden stake just inside the edge and
   stays above the ground all the way, also when you moored below the island's
-  top, there is no post or ring there, and the trial clock stops without a
+  top, there is no post or berth circle there, and the trial clock stops without a
   result. Cast off (G or throttle): the stake goes with the rope, and no trial
   starts until you leave a dock.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
