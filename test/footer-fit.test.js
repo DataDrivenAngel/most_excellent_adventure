@@ -732,7 +732,8 @@ const AT_960 = "  footer { font-size: 12px; gap: 7px; }";
 const AT_820 = "  footer { font-size: 11px; gap: 5px; }";
 const WRAP = "  footer { flex-wrap: wrap; align-content: center; gap: 3px 9px; }";
 const BASE_PADDING = "  padding: 0 6px;\n  pointer-events: none;";
-const tall = (query, declaration) => `${css}\n@media ${query} {\n  footer { ${declaration}; }\n}\n`;
+const inMedia = (query, declaration) =>
+  `${css}\n@media ${query} {\n  footer { ${declaration}; }\n}\n`;
 
 const MUTANTS = [
   // The four the old test let through.
@@ -848,23 +849,29 @@ const MUTANTS = [
   // both ways.
   [
     "nowrap on a tall screen",
-    () => tall("(min-width: 741px) and (min-height: 1000px)", "flex-wrap: nowrap"),
+    () => inMedia("(min-width: 741px) and (min-height: 1000px)", "flex-wrap: nowrap"),
     "flex-wrap nowrap",
   ],
   [
     "side padding on a tall screen, after a comma",
-    () => tall("(max-width: 100px), (min-height: 1000px)", "padding: 0 6px"),
+    () => inMedia("(max-width: 100px), (min-height: 1000px)", "padding: 0 6px"),
     "padding-left 6px",
   ],
   [
     "overflow: visible on a tall screen",
-    () => tall("(min-width: 741px) and (min-height: 1000px)", "overflow: visible"),
+    () => inMedia("(min-width: 741px) and (min-height: 1000px)", "overflow: visible"),
     "does not clip: flex-wrap wrap, flex-direction row, align-content flex-start, overflow-x visible",
   ],
   [
     "overflow: visible on a tall screen, after a comma",
-    () => tall("(max-width: 100px), (min-height: 1000px)", "overflow: visible"),
+    () => inMedia("(max-width: 100px), (min-height: 1000px)", "overflow: visible"),
     "does not clip: flex-wrap wrap, flex-direction row, align-content flex-start, overflow-x visible",
+  ],
+  // A breakpoint of its own between two of the fixed sample widths.
+  [
+    "side padding between two sample widths",
+    () => inMedia("(min-width: 1001px) and (max-width: 1050px)", "padding: 0 6px"),
+    "padding-left 6px",
   ],
 ];
 
