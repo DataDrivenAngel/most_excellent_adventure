@@ -131,8 +131,10 @@ William can build on.
   `anchor` `null`, so a corrupt state is never ok to moor. `moor`
   decides through the same rule (it still re-berths an already moored ship);
   any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
-  touch button read the same rule, so they cannot disagree with the sim. A
-  server can call it to check a moor request before calling `moor`. The dock
+  touch button read the same rule, so they cannot disagree with the sim. The
+  prompt also reads `ship.dockContact`: while a berthed episode is open it
+  holds back the refusal hints, so a client needs that field to show the
+  same line. A server can call it to check a moor request before calling `moor`. The dock
   sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
   non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
   it; an open episode then counts clear ticks and ends.

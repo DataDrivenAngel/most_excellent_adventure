@@ -178,7 +178,10 @@ engines idle.
   button). Look for: the status reads **Moored** and the ship holds its berth
   against the wind. Keys still held from the approach do not cast off: the
   guide reads **G · Cast off** (touch: **Let go, then throttle up to cast
-  off**) until you let go, then throttle casts off again.
+  off**) until you let go, then throttle casts off again. While you sail out
+  of the berth you just left, the guide gives no reason a moor would fail
+  until you are about half a second clear of that dock's ring; **G · Moor**
+  still shows if you slow down inside it.
 - **Find a dock:** look for a wooden post with a glowing lantern on the island
   next to each dock, and a thin gold ring in the air that marks the berth circle
   to stop inside. Look for: while moored, the ring is gone and a sagging rope
@@ -244,6 +247,9 @@ engines idle.
   island's cliff. A shore rope ties at ground level, so it sags into the
   ground unless the ship is moored well above the island's top. That is
   expected for now.
+- **Hints after a shore cast-off:** leaving a shore berth, the guide reads
+  **Too fast to moor** as soon as you pass 3 m/s. Only a dock berth holds the
+  hints back while you leave.
 
 ## When something feels wrong
 

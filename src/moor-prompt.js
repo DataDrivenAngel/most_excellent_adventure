@@ -11,6 +11,15 @@ const why = {
   far: () => "Closer to moor",
 };
 
+// True while the ship is still leaving the dock it cast off from: the dock
+// contact episode that mooring opened (see dockStrike in sim.js) stays open
+// until the ship has been clear of that berth and dock for 30 ticks. Hints for
+// that dock, and for the shore beside it, would only nag the pilot then.
+function leaving(ship, check) {
+  const episode = ship?.dockContact;
+  return episode?.berthed === true && (check.kind === "shore" || check.dock === episode.dock);
+}
+
 export function mooringPrompt({ piloting, ship }, check, touch) {
   if (!piloting) return null;
   // Until the keys from the approach are let go, throttle does not cast off.
@@ -22,6 +31,7 @@ export function mooringPrompt({ piloting, ship }, check, touch) {
     return touch ? "Moor at the shore" : "G · Moor at the shore";
   if (check.ok) return touch ? "Moor" : "G · Moor";
   if (!why[check.reason] || !(check.distance <= NEAR_RADII * check.radius)) return null;
+  if (leaving(ship, check)) return null;
   return why[check.reason](check, touch);
 }
 
