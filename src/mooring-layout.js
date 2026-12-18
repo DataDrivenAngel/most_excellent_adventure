@@ -14,8 +14,14 @@ const POST_INSET = 1;
 // two ground wedges where groundAt's ray can miss both. Keep the post at least
 // this fraction of a rim segment away from either end.
 const SEAM_MARGIN = 0.25;
-// Post height (m) above the ground; the line ties off at the top.
+// Post height (m) from its foot; the line ties off at the top.
 export const POST_HEIGHT = 2.2;
+// Radius (m) of the post's foot.
+export const POST_FOOT = 0.16;
+// How far (m) the foot is sunk below the ground at the post's centre. The
+// ground under a foot varies by up to 0.068 m (dock 1), so a foot set on the
+// centre's ground leaves a gap on the downhill side.
+const POST_SINK = 0.07;
 // Ship-local tie points on the starter hull: bow, stern and three pairs along
 // the deck edge, from the rib table in ship.js.
 export const STARTER_CLEATS = [
@@ -32,8 +38,8 @@ export const STARTER_CLEATS = [
 const finite = (...values) => values.every(Number.isFinite);
 
 // The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
-// segment ends), pulled POST_INSET toward the island centre, on the ground
-// there. Works for any dock with an island.
+// segment ends), pulled POST_INSET toward the island centre, its foot sunk
+// POST_SINK into the ground there. Works for any dock with an island.
 export function dockPost(index) {
   if (!Number.isInteger(index) || index < 0 || index >= docks.length) return null;
   const dock = docks[index];
@@ -51,9 +57,9 @@ export function dockPost(index) {
   const inward = Math.hypot(land.x - best.x, land.z - best.z);
   const x = best.x + ((land.x - best.x) / inward) * POST_INSET;
   const z = best.z + ((land.z - best.z) / inward) * POST_INSET;
-  const y = groundAt(x, z);
-  if (y === null) return null;
-  return { x, y, z, height: POST_HEIGHT };
+  const ground = groundAt(x, z);
+  if (ground === null) return null;
+  return { x, y: ground - POST_SINK, z, height: POST_HEIGHT };
 }
 
 function closestOnSegment(px, pz, ax, az, bx, bz) {

@@ -7,7 +7,7 @@
 // there is no pier or planking over open air, which the player would fall
 // through. See mooring-layout.js.
 import * as T from "../vendor/three.module.min.js";
-import { dockPost, mooringLine, POST_HEIGHT } from "./mooring-layout.js";
+import { dockPost, mooringLine, POST_FOOT, POST_HEIGHT } from "./mooring-layout.js";
 import { docks } from "./terrain.js";
 
 // Colours already in use: oak from blocks.js, brass from blocks.js, and the
@@ -39,7 +39,7 @@ export function makeMooringView(scene) {
   // Unlit and outside the fog, so the lantern reads from a distance.
   const glow = new T.MeshBasicMaterial({ color: BRASS, fog: false });
   const cord = new T.MeshLambertMaterial({ color: CORD });
-  const pole = new T.CylinderGeometry(0.12, 0.16, POST_HEIGHT, 8);
+  const pole = new T.CylinderGeometry(0.12, POST_FOOT, POST_HEIGHT, 8);
   const lamp = new T.BoxGeometry(0.3, 0.3, 0.3);
   const posts = [];
   const rings = [];
