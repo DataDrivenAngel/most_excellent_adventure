@@ -443,3 +443,172 @@ test("the docks keep their landings and a generated top has room for one", () =>
     }
   }
 });
+
+// Values a save, a snapshot or a caller could hand over instead of a number,
+// an array or a shape. None may make a query throw, run the caller's code or
+// leak a non-finite number.
+const throwing = (name) => ({
+  [name]() {
+    throw new Error(`${name} called`);
+  },
+});
+const trapAll = new Proxy(
+  {},
+  Object.fromEntries(
+    ["get", "has", "ownKeys", "getOwnPropertyDescriptor", "getPrototypeOf"].map((trap) => [
+      trap,
+      () => {
+        throw new Error(`${trap} trap`);
+      },
+    ]),
+  ),
+);
+const JUNK = [
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  Number.NEGATIVE_INFINITY,
+  null,
+  undefined,
+  "1",
+  true,
+  [],
+  {},
+  1n,
+  Symbol("junk"),
+  throwing("valueOf"),
+  throwing("toString"),
+  trapAll,
+];
+const label = (value) => {
+  try {
+    return String(value);
+  } catch {
+    return typeof value;
+  }
+};
+
+// Every number anywhere inside a result is finite.
+function assertFinite(value, where) {
+  if (typeof value === "number") assert.ok(Number.isFinite(value), `${where}: ${value}`);
+  else if (typeof value === "object" && value !== null)
+    for (const [k, v] of Object.entries(value)) assertFinite(v, `${where}.${k}`);
+}
+
+// A copy of a valid shape with one field or one nested value replaced.
+function broken(shape) {
+  const copy = () => roundTrip(shape);
+  const cases = [];
+  for (const field of ["x", "y", "z", "r", "tip", "rings", "lip", "base"])
+    for (const value of JUNK)
+      cases.push([`${field} = ${label(value)}`, { ...copy(), [field]: value }]);
+  const edit = (name, change) => {
+    const s = copy();
+    change(s);
+    cases.push([name, s]);
+  };
+  edit("a short inner ring", (s) => s.rings[2].pop());
+  edit("a missing ring", (s) => s.rings.pop());
+  edit("a short lip", (s) => s.lip.pop());
+  edit("a short base", (s) => s.base.pop());
+  edit("a two-number tip", (s) => s.tip.pop());
+  edit("a four-number vertex", (s) => s.rings[0][3].push(0));
+  for (const value of JUNK) {
+    edit(`ring vertex = ${label(value)}`, (s) => {
+      s.rings[1][4] = value;
+    });
+    edit(`ring coordinate = ${label(value)}`, (s) => {
+      s.rings[5][9][1] = value;
+    });
+    edit(`lip coordinate = ${label(value)}`, (s) => {
+      s.lip[7][0] = value;
+    });
+    edit(`base vertex = ${label(value)}`, (s) => {
+      s.base[30] = value;
+    });
+    edit(`tip coordinate = ${label(value)}`, (s) => {
+      s.tip[1] = value;
+    });
+  }
+  edit("a Proxy ring", (s) => {
+    s.rings[3] = trapAll;
+  });
+  return cases;
+}
+
+test("the shape functions are total for any argument and any shape", () => {
+  const descriptor = MANY[6];
+  const shape = islandShape(descriptor);
+  const queries = [shapeGroundAt, shapeCeilingAt];
+  for (const value of JUNK) {
+    assert.equal(islandShape(value), null, label(value));
+    for (const field of ["id", "x", "y", "z", "r", "phase"])
+      assert.equal(
+        islandShape({ ...descriptor, [field]: value }),
+        null,
+        `${field} ${label(value)}`,
+      );
+    assert.deepEqual(shapeTriangles(value), [], label(value));
+    for (const query of queries) {
+      assert.equal(query(value, shape.x, shape.z), null, label(value));
+      assert.equal(query(shape, value, shape.z), null, label(value));
+      assert.equal(query(shape, shape.x, value), null, label(value));
+    }
+  }
+  for (const [name, bad] of broken(shape)) {
+    assert.deepEqual(shapeTriangles(bad), [], name);
+    for (const query of queries)
+      for (const [x, z] of [
+        [shape.x, shape.z],
+        [shape.x + 0.3 * shape.r, shape.z - 0.2 * shape.r],
+      ])
+        assert.equal(query(bad, x, z), null, name);
+  }
+  // Huge but finite numbers overflow inside the maths; the result is still
+  // null or a finite height.
+  const scale = (v) => (Array.isArray(v) ? v.map(scale) : typeof v === "number" ? v * 1e300 : v);
+  const huge = scale(roundTrip(shape));
+  huge.id = shape.id;
+  for (const query of queries)
+    for (const [x, z] of [
+      [huge.x, huge.z],
+      [huge.x * 0.999, huge.z],
+      [0, 0],
+    ]) {
+      const height = query(huge, x, z);
+      assert.ok(height === null || Number.isFinite(height), `huge ${height}`);
+    }
+  assertFinite(shapeTriangles(huge), "huge faces");
+});
+
+test("a descriptor or a shape is read once, so a getter cannot change it midway", () => {
+  const descriptor = MANY[6];
+  const expected = islandShape(descriptor);
+  // Each getter answers with the real value the first time and NaN after.
+  const fickle = (source, fields) => {
+    const reads = {};
+    const object = { ...source };
+    for (const field of fields) {
+      reads[field] = 0;
+      Object.defineProperty(object, field, {
+        enumerable: true,
+        get: () => (reads[field]++ === 0 ? source[field] : Number.NaN),
+      });
+    }
+    return { object, reads };
+  };
+  const fields = ["id", "x", "y", "z", "r", "phase"];
+  const { object, reads } = fickle(descriptor, fields);
+  assert.deepEqual(islandShape(object), expected);
+  for (const field of fields) assert.equal(reads[field], 1, `${field} read ${reads[field]} times`);
+  for (const query of [shapeGroundAt, shapeCeilingAt]) {
+    const shape = fickle(expected, ["x", "y", "z", "r", "rings", "lip", "base", "tip"]);
+    const height = query(shape.object, expected.x, expected.z);
+    assert.equal(height, query(expected, expected.x, expected.z));
+    for (const [field, count] of Object.entries(shape.reads))
+      assert.ok(count <= 1, `${field} read ${count} times`);
+  }
+  const shape = fickle(expected, ["x", "y", "z", "r", "rings", "lip", "base", "tip"]);
+  const faces = shapeTriangles(shape.object);
+  assert.deepEqual(faces, shapeTriangles(expected));
+  assertFinite(faces, "faces");
+});
