@@ -145,8 +145,10 @@ William can build on.
   `step` throws on a NaN player position, in the same tick for a walking player
   and on the next tick for a pilot (a pilot's `step` returns before the walking
   ground lookup, `groundAt`, and reaches the previous-floor lookup on the next
-  tick). A piloted ship with an infinite position or velocity does not throw:
-  `groundAt` returns null at infinity, and the ship keeps stepping there.
+  tick). A piloted ship with an infinite x or z position keeps stepping there,
+  because `groundAt` returns null at infinity. An infinite height, an infinite y
+  or z velocity, or an infinite x velocity in the game's steady wind makes the
+  player's position NaN, and `step` throws within three ticks.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
