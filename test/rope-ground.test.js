@@ -3,7 +3,7 @@ import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { collide } from "../src/contact.js";
 import { createState, moor, mooringCheck, unmoor } from "../src/sim.js";
-import { docks, groundAt, islands } from "../src/terrain.js";
+import { ceilingAt, docks, groundAt, islands } from "../src/terrain.js";
 import { Group, Matrix4, Vector3 } from "../vendor/three.module.min.js";
 
 const layout = await import("../src/mooring-layout.js");
@@ -34,14 +34,15 @@ function rimAlong(land, a) {
   return r;
 }
 
-// Shore berths round every island on every bearing, 3 to 6 m off the rim,
-// from 3.9 m below to 3.9 m above the top there, bow and stern in.
-function* shoreSweep() {
+// Shore berths round every island on every bearing, 3 to 6 m off the rim (or
+// the offsets given), from 3.9 m below to 3.9 m above the top there, bow and
+// stern in.
+function* shoreSweep(offsets = [3, 4.5, 6]) {
   for (const [island, land] of islands.entries())
     for (const a of BEARINGS) {
       const rim = rimAlong(land, a);
       const top = groundAt(land.x + (rim - 1) * Math.cos(a), land.z + (rim - 1) * Math.sin(a));
-      for (const off of [3, 4.5, 6])
+      for (const off of offsets)
         for (const rise of RISES)
           for (const turn of [0, Math.PI]) {
             const s = createState();
@@ -319,4 +320,42 @@ test("a corrupt shore anchor gives no stake, no rope and never throws", () => {
     assert.equal(v.stake.visible, false, name);
     assert.equal(v.rope.visible, false, name);
   }
+});
+
+// How deep (m) a rope's straight segments run into an island: below its top and
+// above its underside, sampled 16 times along each segment.
+function rockCut(points) {
+  let deepest = 0;
+  for (let i = 1; i < points.length; i++)
+    for (let k = 1; k < 16; k++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const t = k / 16;
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const top = groundAt(x, z);
+      if (top === null || y >= top) continue;
+      const underside = ceilingAt(x, z);
+      if (underside === null || y > underside) deepest = Math.max(deepest, top - y);
+    }
+  return deepest;
+}
+
+// A rope's segments are straight, so over a ridge of the top one can dip a
+// little below the ground between two lifted points; never more than this (m).
+const RIDGE_DIP = 0.05;
+
+test("no rope runs through an island, even from a cleat tucked under its rim", () => {
+  const deep = [];
+  let ropes = 0;
+  const sweeps = [shoreSweep([0.5, 1, 1.5, 2, 2.5, 3, 4.5, 6]), dockSweep()];
+  for (const sweep of sweeps)
+    for (const { s, label } of sweep) {
+      const cut = rockCut(layout.ropePoints(layout.mooringLine(s)));
+      if (cut > RIDGE_DIP) deep.push(`${label}: ${cut.toFixed(3)} m`);
+      ropes++;
+    }
+  assert.ok(ropes > 2500, `${ropes} ropes`);
+  assert.deepEqual(deep.slice(0, 5), [], `${deep.length} of ${ropes} ropes cut into an island`);
 });
