@@ -63,11 +63,13 @@ model existed.
   over the rim is fine. For each island, `shoreAnchors` takes the rim
   point nearest the ship (kept off the wedge seams, as a dock post is) and the
   ground 1 m inland of it; the island whose rim point is nearest the hull's
-  collider spheres (`hullGap`) is the shore, so a ship in a channel ties to the
-  shore it lies beside. It is in reach when that gap is at most `SHORE_REACH`,
-  6 m: about the starter's beam (its engine spheres reach 3.02 m to each side,
-  6.04 m in all), so a ship can lie a hull's width off the rim but cannot tie
-  up across a wider channel. The height (4 m from the ground at the anchor) and
+  collider spheres (`circlesGap`) is the shore, so a ship in a channel ties to
+  the shore it lies beside. It is in reach when that gap is at most
+  `SHORE_REACH`, 6 m: about the starter's beam (its engine spheres reach 3.02 m
+  to each side, 6.04 m in all), so a ship can lie a hull's width off the rim
+  but cannot tie up across a wider channel. The check runs every frame, so it
+  skips the hull work over a top and any island whose rim cannot be in reach
+  (by bounding radii), with the same result as without the skips. The height (4 m from the ground at the anchor) and
   speed limits are the dock's. A dock in reach always wins. A shore moor holds
   the pose on the same path as a dock, opens no dock contact episode and
   records no docking speed; it stops a running trial with no result, and

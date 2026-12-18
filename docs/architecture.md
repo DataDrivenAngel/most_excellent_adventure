@@ -42,9 +42,10 @@ browser side reads the simulation state and draws it.
   touch the ship, the player or other debris and deals no damage.
 - `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
-  deepest overlap and returns the struck part and impact speed. `hullGap(ship,
-  x, z)` gives the horizontal gap from the hull's spheres to a point, which the
-  shore mooring check reads.
+  deepest overlap and returns the struck part and impact speed. For the shore
+  mooring check, `liveColliders(ship)` skips spheres whose part is gone,
+  `hullCircles` places them through the pose as seen from above, and
+  `circlesGap` gives the horizontal gap from them to a point.
 - `src/terrain.js` — island geometry and docks. It builds the four islands
   procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
   (underside height). It also holds the `docks` list and `nearestDock(x, z)`.
