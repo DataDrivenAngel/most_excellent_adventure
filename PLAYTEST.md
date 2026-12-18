@@ -140,8 +140,9 @@ engines idle.
   has two axes: any drag with real up or down travel is thrust and casts off.
 - **Return to a dock:** sail slowly up to a dock (one sits south of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
-  moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
-  moor** or **Closer to moor**. Pressing **G** while too fast does nothing; a
+  moor would fail: **Too fast to moor · S brakes** (touch: **pull back to
+  brake**), **Too high to moor**, **Too low to moor** or **Closer to moor**.
+  Hold **S** (or pull the touch stick back) to brake below 3 m/s. Pressing **G** while too fast does nothing; a
   fast approach costs health only if the hull touches the dock point (see
   **Dock strike** below). When the moor would succeed it reads
   **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
@@ -159,8 +160,18 @@ engines idle.
 - Press **G** again to cast off, then sail to the **destination dock** south of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
-- **Too fast:** come into a dock above 2 m/s and press **G** several times.
+- **Too fast:** come into a dock above 3 m/s and press **G** several times.
   Look for: the ship does not moor and takes no damage from the key presses.
+- **Moor at a shore:** away from the docks, slow below 3 m/s with the hull
+  alongside an island's edge (within about 6 m of the rim, a hull's width) and
+  no more than 4 m above or below its top. The practice island next to the
+  spawn dock works: drift a few metres sideways out of the dock's ring, along
+  the island's edge. Look
+  for: the guide reads **G · Moor at the shore** (touch: **Moor at the
+  shore**). Press **G**. Look for: the ship holds against the wind, a rope runs
+  from the nearest rail to a point on the ground just inside the edge, there is
+  no post or ring there, and the trial clock stops without a result. Cast off
+  (G or throttle): no trial starts until you leave a dock.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
   for: one strike on the part that hit it. The contact guide reads "Dock
   contact", then the part's name and its health ("lost" if it broke away). Fly
@@ -201,7 +212,9 @@ engines idle.
 
 - **Mooring rope through rock:** moored below dock height (the berth allows
   down to 4 m below), the rope from the hull to the post can run through the
-  island's cliff. That is expected for now.
+  island's cliff. A shore rope ties at ground level, so it sags into the
+  ground unless the ship is moored well above the island's top. That is
+  expected for now.
 
 ## When something feels wrong
 

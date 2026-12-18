@@ -32,7 +32,8 @@ browser side reads the simulation state and draws it.
   `step(state, input)` advances it one tick. It covers player movement and
   jumping, the grapple rope (`attach`, `constrain`), ladder climbing and
   deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
-  mooring to a dock (`moor`, `unmoor`), and passenger contact with the moving
+  mooring at a dock or an island's shore (`moor`, `unmoor`, `mooringCheck`),
+  and passenger contact with the moving
   deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
   altitude-trim autopilot, and sheds a broken part as free debris.
 - `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
@@ -41,7 +42,9 @@ browser side reads the simulation state and draws it.
   touch the ship, the player or other debris and deals no damage.
 - `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
-  deepest overlap and returns the struck part and impact speed.
+  deepest overlap and returns the struck part and impact speed. `hullGap(ship,
+  x, z)` gives the horizontal gap from the hull's spheres to a point, which the
+  shore mooring check reads.
 - `src/terrain.js` — island geometry and docks. It builds the four islands
   procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
   (underside height). It also holds the `docks` list and `nearestDock(x, z)`.
@@ -94,9 +97,11 @@ browser side reads the simulation state and draws it.
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
-- `src/mooring-layout.js` — pure dock layout: `dockPost(i)` puts a post on each
-  dock's island just inside the rim, and `mooringLine(state)` gives the line
-  from the moored hull's nearest tie point to that post, as plain numbers.
+- `src/mooring-layout.js` — pure mooring layout: `dockPost(i)` puts a post on
+  each dock's island just inside the rim, `shoreAnchor(x, z, y)` and
+  `shoreAnchors` find the tie point on an island's shore from its geometry, and
+  `mooringLine(state)` gives the line from the moored hull's nearest tie point
+  to the post top or the shore anchor, as plain numbers.
 - `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
   while the ship is free, and the mooring rope while it is moored. Read-only;
   no colliders.

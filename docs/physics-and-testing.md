@@ -42,9 +42,28 @@ model existed.
   the band and switches the hold off for a non-finite value; `fly` re-checks the
   stored target each tick. `ship.altitudeManual` is true while a lift command
   overrides the hold, and false while moored.
-- **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
-  height) can moor and hold the berth until cast off. A refused attempt changes
-  nothing.
+- **Mooring.** A slow ship (at most 3 m/s, `MOOR_MAX_SPEED`, which is
+  `HARMLESS_SPEED` in `parts.js`, the speed below which a contact costs no
+  health) in a dock's berth (within its radius and 4 m of its height) can moor
+  and hold the berth until cast off. A refused attempt changes nothing.
+- **Shore mooring.** Outside every dock's berth, a ship can moor at the
+  nearest island shore instead. For each island, `shoreAnchors` takes the rim
+  point nearest the ship (kept off the wedge seams, as a dock post is) and the
+  ground 1 m inland of it; the island whose rim point is nearest the hull's
+  collider spheres (`hullGap`) is the shore, so a ship in a channel ties to the
+  shore it lies beside. It is in reach when that gap is at most `SHORE_REACH`,
+  6 m: about the starter's beam (its engine spheres reach 3.02 m to each side,
+  6.04 m in all), so a ship can lie a hull's width off the rim but cannot tie
+  up across a wider channel. The height (4 m from the ground at the anchor) and
+  speed limits are the dock's. A dock in reach always wins. A shore moor holds
+  the pose on the same path as a dock, opens no dock contact episode and
+  records no docking speed; it stops a running trial with no result, and
+  casting off from a shore starts no trial. Only docks start and finish
+  trials. Tests: every island at eight bearings (a scripted 1.5 m/s approach,
+  then 600 ticks moored in the wind with no overlap and no health lost), the
+  refusals, a dock winning, the shared cast-off cases, trials, a JSON round
+  trip, a legacy berth with no kind, and determinism
+  (`test/shore-mooring.test.js`).
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can

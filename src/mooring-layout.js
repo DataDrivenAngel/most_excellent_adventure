@@ -1,6 +1,7 @@
 // Where each dock's mooring post stands, where a ship ties up at an island's
-// shore, and the line from a moored hull to its post or shore anchor. Pure and headless: plain numbers in and out, no scene objects, so a
-// replay or a server could draw the same line.
+// shore, and the line from a moored hull to its post or shore anchor. Pure and
+// headless: plain numbers in and out, no scene objects, so a replay or a
+// server could draw the same line.
 //
 // Not in this module (as debris.js lists its own): the post has no collider and
 // neither the ship nor the player can hit it, there is no pier over open air,
@@ -9,7 +10,8 @@
 // a ship moored 1-4 m above dock height with its bow out over the island can
 // enclose it (about 1-2 % of berth and heading combinations). The rope is a
 // straight sagging line and can pass through the cliff when the ship moors
-// below dock height.
+// below dock height, and into the ground at a shore, where it ties at ground
+// level.
 import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 
 // How far (m) inside the island's rim a post stands, so its foot is on the top

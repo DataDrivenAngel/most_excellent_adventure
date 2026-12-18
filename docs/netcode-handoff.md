@@ -109,12 +109,20 @@ William can build on.
   the value `true` counts as armed, so a restored state without the field, or
   with a non-boolean, stays moored until one neutral tick.
 - **One mooring rule, exported.** `mooringCheck(state)` reads state only and
-  returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
-  `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
-  horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
-  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
-  numeric field `null`, so a corrupt state is never ok to moor. `moor`
+  returns plain data:
+  `{ ok, reason, kind, dock, radius, distance, rise, speed, anchor }`. `kind`
+  is `"dock"` when the ship is inside a dock's berth, `"shore"` when it is
+  outside every berth with an island's shore in reach, else `null`. At a dock,
+  `dock` is its index in `docks` (`terrain.js`), `radius` its berth radius,
+  `distance` horizontal to its centre, `rise` ship height minus dock height,
+  and `anchor` the `{ x, y, z }` top of its mooring post. At a shore, `dock`
+  is `null`, `radius` is the shore reach (6 m), `distance` the hull's gap to
+  the rim, `rise` ship height minus the ground at the anchor, and `anchor` the
+  shore point. With `kind` `null` (`"far"`), the numbers are the nearest
+  dock's and `anchor` is `null`. `reason` is one of `"ok"`, `"moored"`,
+  `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`. A non-finite ship
+  position or speed is `"invalid"`, with every numeric field, `kind` and
+  `anchor` `null`, so a corrupt state is never ok to moor. `moor`
   decides through the same rule (it still re-berths an already moored ship);
   any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
   touch button read the same rule, so they cannot disagree with the sim. A
@@ -178,7 +186,11 @@ be read as having pre-committed their design.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, the
+  `dockingSpeed`, `trialRunning`), the berth `ship.moored` (`null`, or
+  `{ x, y, z, kind, anchor }`: the held position, `kind` `"dock"` or
+  `"shore"`, and `anchor` the plain `{ x, y, z }` the rope ties to; a berth
+  saved before shores, with no `kind`, is a dock, and casting off from it
+  starts a trial), the cast-off arming `castOffArmed`, the
   debris id counter `debrisNextId`, without which a restored state would reuse
   ids, and the dock contact episode
   `ship.dockContact` (`null` or `{ dock, clear, struck, berthed }`: `dock` is an
