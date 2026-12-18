@@ -91,6 +91,97 @@ test("each post's foot is below the ground all round, so no gap shows on a slope
   }
 });
 
+// Docks that do not exist: every 5 degrees round each island, 5 m and 8 m off
+// the rim vertex nearest that bearing. A post must stand on any ground, not
+// only under the two real docks.
+function syntheticDocks() {
+  const out = [];
+  for (const [island, land] of islands.entries()) {
+    const rim = land.cliffs.map((faces) => faces[0][0]);
+    for (let deg = 0; deg < 360; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      let vertex = rim[0];
+      let off = Number.POSITIVE_INFINITY;
+      for (const v of rim) {
+        const b = Math.atan2(v.z - land.z, v.x - land.x);
+        const d = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+        if (d < off) [off, vertex] = [d, v];
+      }
+      const radius = Math.hypot(vertex.x - land.x, vertex.z - land.z);
+      for (const gap of [5, 8]) {
+        const x = land.x + (radius + gap) * Math.cos(a);
+        const z = land.z + (radius + gap) * Math.sin(a);
+        out.push({ x, z, island, label: `island ${island} at ${deg} deg, ${gap} m out` });
+      }
+    }
+  }
+  return out;
+}
+
+// The lowest ground under a foot's edge, sampled finer than the layout does.
+function footEdgeGaps(post) {
+  const gaps = [];
+  for (let k = 0; k < 64; k++) {
+    const a = (k * 2 * Math.PI) / 64;
+    const ground = groundAt(post.x + layout.POST_FOOT * Math.cos(a), post.z + layout.POST_FOOT * Math.sin(a));
+    if (ground !== null && ground < post.y) gaps.push(post.y - ground);
+  }
+  return gaps;
+}
+
+test("a post for any dock round any island has no gap under its foot", () => {
+  const docksRound = syntheticDocks();
+  assert.equal(docksRound.length, 576);
+  let posts = 0;
+  const gapped = [];
+  for (const dock of docksRound) {
+    const post = layout.postFor(dock);
+    if (!post) continue;
+    posts++;
+    assert.ok(Number.isFinite(post.y), `${dock.label}: foot ${post.y}`);
+    assert.ok(post.y < groundAt(post.x, post.z), `${dock.label}: foot above the centre ground`);
+    const gaps = footEdgeGaps(post);
+    if (gaps.length) gapped.push(`${dock.label}: ${Math.max(...gaps).toFixed(3)} m`);
+  }
+  assert.equal(posts, 576, "every synthetic dock gets a post");
+  assert.deepEqual(gapped.slice(0, 5), [], `${gapped.length} of ${posts} posts show a gap`);
+});
+
+// A stand-in ground for postFoot: a plane falling `slope` per metre toward +x
+// from 0 at the origin, with no ground where `missing` says so.
+const plane =
+  (slope, missing = () => false) =>
+  (x, z) =>
+    missing(x, z) ? null : -slope * x;
+
+test("a post's foot sits below the lowest ground round its edge", () => {
+  const flat = layout.postFoot(0, 0, plane(0));
+  assert.ok(flat < 0, `flat ground: foot ${flat}`);
+  for (const slope of [0.1, 0.5, 1]) {
+    const foot = layout.postFoot(0, 0, plane(slope));
+    const lowest = -slope * layout.POST_FOOT;
+    assert.ok(foot < lowest, `slope ${slope}: foot ${foot}, lowest edge ground ${lowest}`);
+    assert.ok(foot >= lowest + flat - 1e-12, `slope ${slope}: sunk no deeper than on flat ground`);
+  }
+});
+
+test("missing ground round a foot is skipped, and with none the centre ground decides", () => {
+  // Half the edge over open air: the foot follows the ground that is there.
+  const downhillGone = layout.postFoot(0, 0, plane(0.5, (x) => x > 0.01));
+  assert.ok(Number.isFinite(downhillGone));
+  assert.ok(downhillGone < 0, "never above the centre ground");
+  const uphillGone = layout.postFoot(0, 0, plane(0.5, (x) => x < -0.01));
+  assert.ok(uphillGone < -0.5 * layout.POST_FOOT, `downhill edge kept: foot ${uphillGone}`);
+  // The edge entirely over open air: as on flat ground at the centre's height.
+  const ringGone = layout.postFoot(0, 0, plane(0.5, (x, z) => Math.hypot(x, z) > 0.01));
+  assert.equal(ringGone, layout.postFoot(0, 0, plane(0)));
+  // Non-numbers are missing ground, not NaN feet.
+  const nan = layout.postFoot(0, 0, (x, z) => (Math.hypot(x, z) > 0.01 ? Number.NaN : 0));
+  assert.equal(nan, layout.postFoot(0, 0, plane(0)));
+  // No ground at the centre: no post.
+  assert.equal(layout.postFoot(1, 0, plane(0.5, (x) => x > 0.5)), null);
+});
+
 test("each post stands clear of the island's triangle seams", () => {
   // groundAt picks a wedge by angle, so a point on a seam can miss in one
   // engine and hit in another. A post 5 cm off in any direction is still on
