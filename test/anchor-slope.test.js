@@ -23,8 +23,10 @@ const HULLS = [
 // The shank's length (m), ring end to crown.
 const SHANK = 0.5;
 // The crown end's centre line lies within this (m) of ANCHOR_LIFT above the
-// ground under it, and the shank's middle within MIDDLE_TOLERANCE.
+// ground under it, and the shank's middle within MIDDLE_TOLERANCE. Below the
+// lift it may sink at most CROWN_SINK, or the iron shows in the ground.
 const CROWN_TOLERANCE = 0.05;
+const CROWN_SINK = 0.02;
 const MIDDLE_TOLERANCE = 0.1;
 // Lying down: the anchor's world box is no taller (m) than its pitched shank
 // plus this, the thickness of its parts lying flat.
@@ -111,6 +113,7 @@ function alongShank(to, pose, t) {
 
 function assertLies(label, crown, middle) {
   assert.ok(crown === null || Math.abs(crown) <= CROWN_TOLERANCE, `${label}: crown ${crown} m off`);
+  assert.ok(crown === null || crown >= -CROWN_SINK, `${label}: crown ${crown} m sunk`);
   assert.ok(
     middle === null || Math.abs(middle) <= MIDDLE_TOLERANCE,
     `${label}: middle ${middle} m`,
