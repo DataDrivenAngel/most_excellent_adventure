@@ -124,16 +124,18 @@ William can build on.
   returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
   `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
   horizontal, `rise` is ship height minus dock height, and `reason` is one of
-  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
-  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
-  numeric field `null`, so a corrupt state is never ok to moor. `moor`
-  decides through the same rule (it still re-berths an already moored ship);
-  any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
-  touch button read the same rule, so they cannot disagree with the sim. A
-  server can call it to check a moor request before calling `moor`. The dock
-  sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
-  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
-  it; an open episode then counts clear ticks and ends.
+  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`.
+  A non-finite ship position or speed is `"invalid"`, with every numeric field
+  `null`, so a corrupt state is never ok to moor. `moor` decides through the
+  same rule (it still re-berths an already moored ship); any refused `moor`,
+  `"fast"` included, changes nothing. The HUD prompt and touch button read the
+  same rule, so they cannot disagree with the sim. A server can call it to check
+  a moor request before calling `moor`. The dock sensor (`dockContact` in
+  `contact.js`) reports no touch for a ship with a non-finite position,
+  velocity, yaw or bank, so `dockStrike` never strikes it; an open episode then
+  counts clear ticks and ends. That is true of the dock rule alone: later in the
+  same tick `step` throws on such a ship, when the player's ground lookup
+  (`groundAt`) gets a non-finite position.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
@@ -160,14 +162,21 @@ William can build on.
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
   body, broken parts detach in sorted part-ID order, and `install` clears
-  `ship.debris` but keeps the counter, so an id never names two bodies within
-  one state's lifetime. One rule repairs the counter, both where an id is
-  allocated and on refit: if `debrisNextId` is not a safe non-negative integer
-  (`Number.isSafeInteger`), it becomes one more than the largest id among the
-  bodies in `ship.debris`, or 0 when there are none. At most 32 bodies live at once (the oldest is evicted), each lives
-  1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
-  into the ship or the player, so it could be replicated as cosmetic (William's
-  call), but it is in the authoritative aggregate today.
+  `ship.debris` but keeps the counter, so in a state that starts from
+  `createState` ids do not repeat in practice. One rule repairs the counter,
+  both where an id is allocated and on refit (`repairDebrisId` in `debris.js`):
+  if `debrisNextId` is not a safe non-negative integer (`Number.isSafeInteger`),
+  it becomes one more than the largest safe id among the bodies in
+  `ship.debris`, or 0 when there are none. Known gaps for a hand-built or
+  restored state: a counter of exactly 2^53 - 1 or 2^53 - 2 is still safe, so it
+  is used, but within two bodies the counter passes `Number.MAX_SAFE_INTEGER`,
+  the repair resumes at 2^53, and every later body repeats that id; and a refit
+  with a corrupt counter resumes at 0, because `install` clears the bodies
+  before the repair runs, so new bodies reuse ids that earlier bodies had. At
+  most 32 bodies live at once (the oldest is evicted), each lives 1200 ticks,
+  and a body below y = -40 m is removed. Debris never feeds back into the ship
+  or the player, so it could be replicated as cosmetic (William's call), but it
+  is in the authoritative aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
   or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
   catalog type id and `health` its health just after the strike (0 when it

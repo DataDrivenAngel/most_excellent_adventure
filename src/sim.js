@@ -792,9 +792,9 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
-  // A refit clears the bodies but keeps the id counter, so an id never names
-  // two bodies within one state's lifetime; a corrupt counter is repaired by
-  // the same rule as at allocation.
+  // A refit clears the bodies but keeps the id counter, so ids do not repeat in
+  // practice; a corrupt counter is repaired by the same rule as at allocation,
+  // which restarts it at 0 here because the bodies are already cleared.
   ship.debris = [];
   repairDebrisId(ship);
   ship.altitudeManual = false;
