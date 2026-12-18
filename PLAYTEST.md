@@ -189,10 +189,12 @@ engines idle.
   until you are about half a second clear of that dock's berth circle;
   **G · Moor** still shows if you slow down inside it. Turn back toward
   that dock and the reasons show again (for example **Too fast to moor**).
-- **Find a dock:** look for a wooden post with a glowing lantern on the island
+- **Find a dock:** look for a small glowing lamp on the ground of the island
   next to each dock, and a thin gold berth circle in the air that marks where
-  to stop. Look for: while moored, the berth circle is gone and a sagging rope
-  runs from the hull to the post; the rope disappears the moment you cast off.
+  to stop. No pole stands on the island. Look for: while moored, the berth
+  circle is gone and a sagging rope runs from the hull down to a small dark
+  anchor lying on the island's top, 1 m inside the edge at the point nearest
+  the ship; the rope and the anchor disappear the moment you cast off.
 - **Build while moored:** with the ship moored at a dock, press **B**. Look
   for: the Shipyard opens even though you are not standing on deck, because the
   mooring holds the ship. Repair and the Shipyard need a dock: moored at a
@@ -205,15 +207,22 @@ engines idle.
 - **Moor at a shore:** away from the docks, slow below 3 m/s with the hull
   alongside an island's edge (within about 6 m of the rim, a hull's width) and
   no more than 4 m above or below its top. The practice island next to the
-  spawn dock works: drift a few metres sideways out of the dock's berth circle, along
-  the island's edge. Look
-  for: the guide reads **G · Moor at the shore** (touch: **Moor at the
-  shore**). Press **G**. Look for: the ship holds against the wind, a rope runs
-  from the nearest rail to a knee-high wooden stake just inside the edge and
-  stays above the ground all the way, also when you moored below the island's
-  top, there is no post or berth circle there, and the trial clock stops without a
-  result. Cast off (G or throttle): the stake goes with the rope, and no trial
-  starts until you leave a dock.
+  spawn dock works: drift a few metres sideways out of the dock's berth
+  circle, along the island's edge. Look for: the guide reads **G · Moor at
+  the shore** (touch: **Moor at the shore**). Press **G**. Look for: the ship
+  holds against the wind, and a rope runs from the nearest rail to an anchor
+  lying on the ground 1 m inside the edge. The rope stays above the ground up
+  to the anchor, where it rests, and bends over the edge when the ship lies
+  low, even below the island's top. There is no pole or berth circle there, and
+  the trial clock stops without a result. Cast off (G or throttle): the
+  anchor goes with the rope, and no trial starts until you leave a dock.
+- **Check in a browser (the headless tests cannot):** the anchor reads as an
+  anchor and its crown points away from the ship; on a slope it lies flat, so
+  one side can sink a little into the ground; the rope meets the anchor's ring
+  end; the lamp is easy to spot from the berth and across the island; no rope
+  shows inside the rock when the hull lies below the top. Known limits: the
+  anchor is not dropped (it appears when you moor), neither the anchor nor the
+  lamp has a collider, and the lamp sits on the ground.
 - **No shore over a top:** hover a few metres over an island's top, away from
   the docks, slow. Look for: no **G · Moor at the shore**; the guide reads
   **Closer to moor** only near a dock. Fly out until the ship's middle is past
@@ -227,7 +236,7 @@ engines idle.
   berth adds no more damage unless it is harder than the first. Casting off from
   a berth and leaving under full power takes none, also when you moored with
   **W** held, let go and then throttled out. (The strike point is the dock point
-  itself, a 1 m sensor; the mooring post beside it has no collider.)
+  itself, a 1 m sensor; the lamp and the anchor have no collider.)
 
 ## 8. Damage, repair and breakaway
 

@@ -9,13 +9,14 @@ import { Object3D } from "../vendor/three.module.min.js";
 
 const layout = await import("../src/mooring-layout.js").catch(() => ({}));
 
-// Where each dock's mooring post stands, and the line from a moored hull to it.
+// Where each dock's post foot (now its lamp) stands, and the line from a moored
+// hull to the anchor on the island top.
 // Plain data from terrain and ship state; no scene objects. The module is loaded
 // softly, so each test fails on its own assertion while it is missing.
 
 // A post stands this close to its dock point at most, so the rope stays short.
 const POST_REACH = 8;
-// The line from any moored hull to its post is never longer than this (m).
+// The line from any moored hull to its anchor is never longer than this (m).
 const LINE_MAX = 14;
 
 const json = (value) => JSON.parse(JSON.stringify(value));
@@ -266,9 +267,10 @@ test("moored at spawn the line runs to dock 0, at the destination to dock 1", ()
     const line = layout.mooringLine(s);
     assert.ok(line, `no line at dock ${index}`);
     assert.equal(line.dock, index);
-    const post = layout.dockPost(index);
-    assert.deepEqual(line.to, { x: post.x, y: post.y + post.height, z: post.z });
     const { from, to } = line;
+    assert.equal(to.y, groundAt(to.x, to.z) + layout.ANCHOR_LIFT, `dock ${index}: anchor lift`);
+    const reach = Math.hypot(to.x - docks[index].x, to.z - docks[index].z);
+    assert.ok(reach <= POST_REACH, `dock ${index}: anchor ${reach} m from the dock`);
     const length = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
     assert.ok(Math.abs(line.length - length) < 1e-9);
     assert.deepEqual(json(line), line);
@@ -362,33 +364,6 @@ test("a starter with one placed piece still ties off from its near rail", () => 
       }
     }
   }
-});
-
-test("a line from posts built once equals the line that builds its own post", () => {
-  const posts = docks.map((_, i) => layout.dockPost(i));
-  let lines = 0;
-  for (const parts of [undefined, example(false), example(true)])
-    for (const dock of docks)
-      for (const [dx, dy, dz] of [
-        [1, 1, -1],
-        [-2, -3, 1],
-        [0, 3.5, 2],
-        [2, 0, 2],
-      ])
-        for (const bank of [0, 0.35, -0.35])
-          for (let k = 0; k < 12; k++) {
-            const s = createState();
-            if (parts) install(s, structuredClone(parts), true);
-            s.ship.pos.set(dock.x + dx, dock.y + dy, dock.z + dz);
-            assert.equal(moor(s), true);
-            s.ship.yaw = (k * Math.PI) / 6;
-            s.ship.bank = bank;
-            const own = layout.mooringLine(s);
-            assert.ok(own);
-            assert.deepEqual(layout.mooringLine(s, posts), own);
-            lines++;
-          }
-  assert.equal(lines, 864);
 });
 
 test("the line is deterministic and the same from a state restored from JSON", () => {

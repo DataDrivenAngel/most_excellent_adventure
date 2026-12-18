@@ -230,7 +230,8 @@ test("no pole or stake anywhere; the anchor lies at the rope's end only while mo
       const at = v.anchor.position;
       assert.ok(at.distanceTo(new Vector3(line.to.x, line.to.y, line.to.z)) < 1e-9, where);
       assert.ok(lastDrawnEnd(v.rope).distanceTo(at) < 0.002, `${where}: rope end off the anchor`);
-      const size = new Box3().setFromObject(v.anchor).getSize(new Vector3());
+      // Precise: from the vertices, so the turn toward the hull does not grow the box.
+      const size = new Box3().setFromObject(v.anchor, true).getSize(new Vector3());
       assert.ok(Math.max(size.x, size.y, size.z) <= ANCHOR_MAX, `${where}: ${size.toArray()}`);
     }
     v.update(fitted(parts));

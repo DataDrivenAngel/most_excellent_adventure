@@ -1,35 +1,35 @@
-// Where each dock's mooring post stands, where a ship ties up at an island's
-// shore, and the line from a moored hull to its post or shore stake, with the
-// points the rope is drawn through. Pure and headless: plain numbers in and
-// out, no scene objects, so a replay or a server could draw the same line.
+// Where each dock's lamp stands (the foot of its old mooring post), where a
+// ship ties up at an island's shore, and the line from a moored hull to the
+// island top nearest its berth, with the points the rope is drawn through. Pure
+// and headless: plain numbers in and out, no scene objects, so a replay or a
+// server could draw the same line.
 //
-// Not in this module (as debris.js lists its own): the post and the stake have
-// no collider and neither the ship nor the player can hit them, there is no
-// pier over open air, and nothing here adds sim state, a command or work in
-// step. So the post is guaranteed to stand outside the berth circle, not
-// outside every moored hull: a ship moored 1-4 m above dock height with its
-// bow out over the island can enclose it (about 1-2 % of berth and heading
-// combinations). The rope keeps its drawn points above the ground, but between
-// two points a straight segment can still dip a few centimetres into a ridge
-// of the island top (see ropePoints).
+// Not in this module (as debris.js lists its own): the rope's anchor and the
+// lamp have no collider and neither the ship nor the player can hit them,
+// there is no pier over open air, and nothing here adds sim state, a command
+// or work in step. The rope keeps its drawn points above the ground but its
+// end, which rests on it; between two points a straight segment can still dip
+// a few centimetres into a ridge of the island top (see ropePoints).
 import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 
-// How far (m) inside the island's rim a post stands, so its foot is on the top
-// surface and not on the cliff lip.
+// How far (m) inside the island's rim a post's foot, a shore anchor and the
+// rope's end lie, so they are on the top surface and not on the cliff lip.
 const POST_INSET = 1;
 // The nearest rim point is often a rim vertex, which sits on the seam between
-// two ground wedges where groundAt's ray can miss both. Keep the post at least
+// two ground wedges where groundAt's ray can miss both. Keep the point at least
 // this fraction of a rim segment away from either end. This works around a
 // terrain seam defect (groundOn misses on wedge seams inside the rim, too),
 // which belongs to terrain.js.
 const SEAM_MARGIN = 0.25;
-// Post height (m) from its foot; the line ties off at the top.
-export const POST_HEIGHT = 2.2;
-// Radius (m) of the post's foot, and of the shore stake's.
+// Height (m) of the old post's top above its foot. No post is drawn, but the
+// sim still writes that point as a dock berth's anchor (see sim.js berthCheck),
+// so it stays the same number.
+const POST_HEIGHT = 2.2;
+// Radius (m) of the post's foot, where the dock's lamp now rests.
 export const POST_FOOT = 0.16;
-// Shore stake height (m) from its foot, knee to waist high; the line ties off
-// at the top.
-export const STAKE_HEIGHT = 0.8;
+// Height (m) of the rope's end above the ground: the anchor's shank radius, so
+// the anchor lies on the ground and not in it.
+export const ANCHOR_LIFT = 0.04;
 // The rope is drawn as this many straight segments.
 export const ROPE_SEGMENTS = 10;
 // Height (m) the rope's centre line keeps above any ground under a drawn
@@ -203,26 +203,24 @@ function tiePoints(parts) {
   return parts.hull?.type === "hull" ? [...STARTER_CLEATS, ...placed] : placed;
 }
 
-// The line from the moored hull to where it is tied, or null when not moored
-// or when the state cannot give finite numbers. At a shore it ends at the top
-// of a stake standing on the berth's stored anchor (stake: its foot, as for a
-// post, and height), names no dock, and is null when the anchor has no ground.
-// A dock line has stake null. At a dock (or a berth saved before
-// shores, which has no kind) it ends at the top of the post of the dock nearest
-// the berth, recomputed so the rope always meets the drawn post. The line
-// starts at the tie point nearest that end, skipping any tucked under an
-// island's top (a rope from there would climb through the rock) unless every
-// one is; on a tie the first point in tiePoints order wins (cleats first, then
-// Object.values order for placed parts). `posts`, when given, is dockPost(i)
-// for every dock i, built once by the caller, so a frame does not rebuild the
-// post's foot; the line is the same either way.
-export function mooringLine(state, posts = null) {
+// The line from the moored hull to where it is tied, { dock, from, to, length },
+// or null when not moored or when the state cannot give finite numbers. It ends
+// ANCHOR_LIFT above the ground at the island top's point nearest the berth (see
+// berthEnd). It starts at the tie point nearest that end, skipping any tucked
+// under an island's top (a rope from there would climb through the rock)
+// unless every one is; on a tie the first point in tiePoints order wins
+// (cleats first, then Object.values order for placed parts).
+export function mooringLine(state) {
   const ship = state?.ship;
   if (!ship?.moored || !ship.parts || typeof ship.parts !== "object" || !ship.pos) return null;
   if (!finite(ship.pos.x, ship.pos.y, ship.pos.z, ship.yaw, ship.bank)) return null;
-  const end = berthEnd(ship.moored, posts);
+  const end = berthEnd(ship.moored);
   if (!end) return null;
-  const { to } = end;
+  const tie = nearestTie(ship, end.to);
+  return tie && { dock: end.dock, from: tie.from, to: end.to, length: tie.length };
+}
+
+function nearestTie(ship, to) {
   let best = null;
   for (const local of tiePoints(ship.parts)) {
     const from = toWorld(ship, local.x, local.y, local.z);
@@ -231,8 +229,7 @@ export function mooringLine(state, posts = null) {
     if (!best || (best.tucked && !tucked) || (best.tucked === tucked && length < best.length))
       best = { from, length, tucked };
   }
-  if (!best || !Number.isFinite(best.length)) return null;
-  return { dock: end.dock, stake: end.stake, from: best.from, to, length: best.length };
+  return best && Number.isFinite(best.length) ? best : null;
 }
 
 // Whether a world point is below an island's top, horizontally inside it.
@@ -241,22 +238,33 @@ function underTop(p) {
   return ground !== null && p.y < ground;
 }
 
-function berthEnd(moored, posts) {
-  if (moored.kind === "shore") {
-    const a = moored.anchor;
-    if (!a || typeof a !== "object" || !finite(a.x, a.y, a.z)) return null;
-    const foot = postFoot(a.x, a.z);
-    if (foot === null) return null;
-    const stake = { x: a.x, y: foot, z: a.z, height: STAKE_HEIGHT };
-    return { dock: null, stake, to: { x: a.x, y: foot + STAKE_HEIGHT, z: a.z } };
-  }
+// Where the rope ends, { dock, to }: one rule for every berth, the island top's
+// point nearest the berth (its rim point, pulled POST_INSET inland), ANCHOR_LIFT
+// above the ground there. A shore berth stored that point as its anchor when
+// it moored. A dock berth (or one saved before shores, with no kind, or of any
+// other kind) finds it from the berth position on the island of the dock
+// nearest the berth, which `dock` names. Null when the berth's numbers are not
+// finite or the ground misses.
+function berthEnd(moored) {
+  const end = moored.kind === "shore" ? shoreEnd(moored.anchor) : dockEnd(moored);
+  if (!end) return null;
+  const ground = groundAt(end.x, end.z);
+  if (ground === null) return null;
+  return { dock: end.dock, to: { x: end.x, y: ground + ANCHOR_LIFT, z: end.z } };
+}
+
+function shoreEnd(a) {
+  if (!a || typeof a !== "object" || !finite(a.x, a.y, a.z)) return null;
+  return { dock: null, x: a.x, z: a.z };
+}
+
+function dockEnd(moored) {
   if (!finite(moored.x, moored.z)) return null;
   const dock = nearestDock(moored.x, moored.z);
-  if (!dock) return null;
-  const index = docks.indexOf(dock);
-  const post = posts ? posts[index] : dockPost(index);
-  if (!post) return null;
-  return { dock: index, stake: null, to: { x: post.x, y: post.y + post.height, z: post.z } };
+  const island = dock?.island;
+  if (!Number.isInteger(island) || island < 0 || island >= islands.length) return null;
+  const point = inland(islands[island], nearestRim(rims[island], moored.x, moored.z));
+  return point && { dock: docks.indexOf(dock), x: point.x, z: point.z };
 }
 
 export function ropeSag(length) {

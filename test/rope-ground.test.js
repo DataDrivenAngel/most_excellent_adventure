@@ -10,9 +10,9 @@ const layout = await import("../src/mooring-layout.js");
 const view = await import("../src/mooring-view.js");
 const { shoreAnchors } = layout;
 
-// The mooring rope never runs through the ground: at a shore it ties to a
-// short stake at the anchor, and every drawn point of any rope stays above the
-// ground it crosses. The anchor itself, the sim and the berth rules do not
+// The mooring rope never runs through the ground: every rope ends at an anchor
+// lying on the island top, and every drawn point of any rope but that end stays
+// above the ground it crosses. The berth, the sim and the berth rules do not
 // change.
 
 // The rope is 0.03 m thick; its centre line keeps at least this much above the
@@ -23,9 +23,6 @@ const MIN_CLEARANCE = 0.04;
 const DRAWN_SLACK = 0.002;
 const RISES = [-3.9, -2, -1, 0, 1, 2, 3.9];
 const BEARINGS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4 + Math.PI / 32);
-// Knee to waist high (m).
-const STAKE_MIN = 0.5;
-const STAKE_MAX = 1.1;
 
 function rimAlong(land, a) {
   let r = 0;
@@ -139,9 +136,11 @@ function plainRope(line, n) {
 // Whether a polyline stays CLEAR above the ground, sampled 16 times along each
 // segment, and where a segment comes in over a rim, at the rim itself (found by
 // halving). CLEAR is a little over the layout's clearance, so a rope this test
-// calls clear is one the ground rule must leave alone.
+// calls clear is one the ground rule must leave alone. With restsOnEnd the last
+// segment's samples off the rim are not read: it comes down to the anchor on
+// the ground by design, and the ground rule moves only inner points.
 const CLEAR = 0.06;
-function clears(points) {
+function clears(points, restsOnEnd = false) {
   const at = (a, b, t) => ({
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
@@ -155,8 +154,9 @@ function clears(points) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
+    const resting = restsOnEnd && i === points.length - 1;
     for (let k = 0; k <= 16; k++) {
-      if (low(at(a, b, k / 16))) return false;
+      if (!resting && low(at(a, b, k / 16))) return false;
       if (k === 0 || over(at(a, b, (k - 1) / 16)) || !over(at(a, b, k / 16))) continue;
       let outside = (k - 1) / 16;
       let inside = k / 16;
@@ -200,78 +200,70 @@ test("no drawn point of a shore or dock rope sits below the ground", () => {
   assert.deepEqual(low.slice(0, 5), [], `${low.length} drawn rope points below the ground`);
 });
 
-test("a dock rope that already clears the ground is drawn exactly as before", () => {
+test("a dock rope that clears the ground down to its anchor is drawn exactly as before", () => {
   let clear = 0;
   for (const { s, label } of dockSweep()) {
     const line = layout.mooringLine(s);
     const plain = plainRope(line, layout.ROPE_SEGMENTS);
-    if (!clears(plain)) continue;
+    if (!clears(plain, true)) continue;
     assert.deepEqual(layout.ropePoints(line), plain, label);
     clear++;
   }
-  assert.equal(clear, 743, "dock ropes that clear the ground");
+  // Fewer than the 743 that cleared when the rope ended on a post top 2.2 m up:
+  // a rope that comes down to the ground passes lower over the rim and the top.
+  assert.equal(clear, 405, "dock ropes that clear the ground");
 });
 
-test("a shore berth ties to a knee-high stake on the anchor's island, no gap under it", () => {
-  let stakes = 0;
+test("a shore rope ends on the stored anchor, on the anchor's island, resting on the ground", () => {
+  let ends = 0;
   for (const { s, label } of shoreSweep()) {
     const { anchor } = s.ship.moored;
     const island = anchorIsland(s);
     assert.ok(island >= 0, `${label}: no island gave this anchor`);
-    const line = layout.mooringLine(s);
-    const { stake } = line;
-    assert.ok(stake, `${label}: no stake`);
-    assert.equal(stake.x, anchor.x, label);
-    assert.equal(stake.z, anchor.z, label);
-    assert.equal(stake.y, layout.postFoot(anchor.x, anchor.z), label);
-    assert.ok(stake.height >= STAKE_MIN && stake.height <= STAKE_MAX, `${label}: ${stake.height}`);
-    assert.deepEqual(line.to, { x: stake.x, y: stake.y + stake.height, z: stake.z }, label);
-    assert.ok(line.to.y - anchor.y >= STAKE_MIN - 0.05, `${label}: top at the ground`);
-    assert.ok(insideRim(islands[island], stake.x, stake.z), `${label}: off its island`);
+    const { to } = layout.mooringLine(s);
+    assert.equal(to.x, anchor.x, label);
+    assert.equal(to.z, anchor.z, label);
+    assert.equal(to.y, groundAt(to.x, to.z) + layout.ANCHOR_LIFT, label);
+    assert.ok(insideRim(islands[island], to.x, to.z), `${label}: off its island`);
     for (const [other, land] of islands.entries())
-      if (other !== island)
-        assert.ok(!insideRim(land, stake.x, stake.z), `${label}: on island ${other}`);
-    for (let k = 0; k < 64; k++) {
-      const a = (k * 2 * Math.PI) / 64;
-      const r = layout.POST_FOOT;
-      const ground = groundAt(stake.x + r * Math.cos(a), stake.z + r * Math.sin(a));
-      assert.ok(ground === null || ground >= stake.y, `${label}: gap at ${k}`);
-    }
-    stakes++;
+      if (other !== island) assert.ok(!insideRim(land, to.x, to.z), `${label}: on island ${other}`);
+    ends++;
   }
-  assert.equal(stakes, 997);
+  assert.equal(ends, 997);
 });
 
-test("a dock berth has no stake, in the layout or the view", () => {
+test("no berth, dock or shore, has a stake; the view's anchor lies at the rope's end", () => {
   const v = view.makeMooringView(new Group());
-  for (const { s, label } of dockSweep()) {
-    assert.equal(layout.mooringLine(s).stake, null, label);
+  for (const { s, label } of [...dockSweep(), shoreSweep().next().value]) {
+    const line = layout.mooringLine(s);
+    assert.equal("stake" in line, false, label);
     v.update(s);
-    assert.equal(v.stake.visible, false, label);
+    assert.equal(v.anchor.visible, true, label);
+    assert.deepEqual(v.anchor.position.toArray(), [line.to.x, line.to.y, line.to.z], label);
   }
 });
 
-test("the stake shows while shore-moored and goes on cast-off", () => {
+test("the anchor shows while shore-moored and goes on cast-off", () => {
   const v = view.makeMooringView(new Group());
   const count = v.group.children.length;
   const free = createState();
   v.update(free);
-  assert.equal(v.stake.visible, false);
+  assert.equal(v.anchor.visible, false);
   const { value } = shoreSweep().next();
   const { s } = value;
   v.update(s);
-  const { stake } = layout.mooringLine(s);
-  assert.equal(v.stake.visible, true);
-  assert.deepEqual(v.stake.position.toArray(), [stake.x, stake.y, stake.z]);
-  assert.equal(v.stake.parent, v.group);
+  const { to } = layout.mooringLine(s);
+  assert.equal(v.anchor.visible, true);
+  assert.deepEqual(v.anchor.position.toArray(), [to.x, to.y, to.z]);
+  assert.equal(v.anchor.parent, v.group);
   unmoor(s);
   v.update(s);
-  assert.equal(v.stake.visible, false, "the stake is gone on the cast-off frame");
+  assert.equal(v.anchor.visible, false, "the anchor is gone on the cast-off frame");
   assert.equal(v.rope.visible, false);
-  assert.equal(v.group.children.length, count, "the stake is built once");
+  assert.equal(v.group.children.length, count, "the anchor is built once");
 });
 
-test("a corrupt shore anchor gives no stake, no rope and never throws", () => {
+test("a corrupt shore anchor gives no anchor, no rope and never throws", () => {
   const v = view.makeMooringView(new Group());
   for (const [name, spoil] of [
     [
@@ -313,11 +305,11 @@ test("a corrupt shore anchor gives no stake, no rope and never throws", () => {
   ]) {
     const { s } = shoreSweep().next().value;
     v.update(s);
-    assert.equal(v.stake.visible, true, name);
+    assert.equal(v.anchor.visible, true, name);
     spoil(s.ship.moored);
     assert.equal(layout.mooringLine(s), null, name);
     v.update(s);
-    assert.equal(v.stake.visible, false, name);
+    assert.equal(v.anchor.visible, false, name);
     assert.equal(v.rope.visible, false, name);
   }
 });
@@ -362,12 +354,12 @@ test("no rope runs through an island, even from a cleat tucked under its rim", (
 });
 
 // No dock in the table hangs a rope low over the ground after the rim bend, so
-// lines across each island's top, dock (stake null) and shore (with a stake),
+// lines across each island's top, dock (naming dock 0) and shore (naming none),
 // check the lift directly.
 test("a rope hung low across an island's top is lifted clear at every point, dock or shore", () => {
   for (const [index, land] of islands.entries())
-    for (const stake of [null, { x: 0, y: 0, z: 0, height: 0.8 }]) {
-      const label = `island ${index} ${stake ? "shore" : "dock"}`;
+    for (const dock of [0, null]) {
+      const label = `island ${index} ${dock === null ? "shore" : "dock"}`;
       const end = (dx) => {
         const x = land.x + dx * land.r * 0.7;
         return { x, y: groundAt(x, land.z) + 0.15, z: land.z };
@@ -375,7 +367,7 @@ test("a rope hung low across an island's top is lifted clear at every point, doc
       const from = end(-1);
       const to = end(1);
       const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
-      const line = { dock: stake ? null : 0, stake, from, to, length };
+      const line = { dock, from, to, length };
       assert.equal(clears(plainRope(line, layout.ROPE_SEGMENTS)), false, `${label}: hangs clear`);
       const points = layout.ropePoints(line);
       assert.deepEqual(points[0], from, label);

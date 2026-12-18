@@ -72,7 +72,7 @@ model existed.
   on the rim's corners, exact on the wedge seams) no shore is offered, and the
   check gives the reason a ship out of reach gets. A bow or a wing reaching
   over the rim is fine. For each island, `shoreAnchors` takes the rim
-  point nearest the ship (kept off the wedge seams, as a dock post is) and the
+  point nearest the ship (kept off the wedge seams, as `dockPost` is) and the
   ground 1 m inland of it; the island whose rim point is nearest the hull's
   collider spheres (`circlesGap`) is the shore, so a ship in a channel ties to
   the shore it lies beside. It is in reach when that gap is at most

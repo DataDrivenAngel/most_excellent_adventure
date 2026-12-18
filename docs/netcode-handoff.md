@@ -277,9 +277,11 @@ be read as having pre-committed their design.
   (`maxPower`/`maxFuel`), `altitudeTarget` and `altitudeManual`, the trial
   fields (`trialTime`, `dockingSpeed`, `trialRunning`), the berth
   `ship.moored` (`null`, or `{ x, y, z, kind, anchor }`: the held position,
-  `kind` `"dock"` or `"shore"`, and `anchor` the plain `{ x, y, z }` the rope
-  ties to; a berth saved before shores, with no `kind`, is a dock, and casting
-  off from it starts a trial), the cast-off arming `castOffArmed`, the founder
+  `kind` `"dock"` or `"shore"`, and `anchor` the plain `{ x, y, z }` tie
+  point; a berth saved before shores, with no `kind`, is a dock, and casting
+  off from it starts a trial; the shape is unchanged by the rope's anchor on
+  the island: for a dock berth the view's layout (`mooring-layout.js`)
+  derives that point from the berth position, so a codec carries nothing new), the cast-off arming `castOffArmed`, the founder
   fields `foundered`, `lastDock` and `recoveredAt`, the debris id counter
   `debrisNextId`, without which a restored state would reuse
   ids, and the dock contact episode `ship.dockContact` (`null` or

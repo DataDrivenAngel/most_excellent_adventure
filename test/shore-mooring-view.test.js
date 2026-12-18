@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mooringButton, mooringPrompt } from "../src/moor-prompt.js";
-import { dockPost, mooringLine, STARTER_CLEATS } from "../src/mooring-layout.js";
+import { ANCHOR_LIFT, dockPost, mooringLine, STARTER_CLEATS } from "../src/mooring-layout.js";
 import { makeMooringView } from "../src/mooring-view.js";
 import { anchor, createState, moor, mooringCheck } from "../src/sim.js";
-import { docks } from "../src/terrain.js";
+import { docks, groundAt } from "../src/terrain.js";
 import { Group, Vector3 } from "../vendor/three.module.min.js";
 
-// What a shore berth looks like: the rope runs to a stake at the shore anchor,
-// there is no post there and no berth circle, and the prompt says it is the
+// What a shore berth looks like: the rope runs to an anchor lying on the ground
+// at the shore anchor, there is no berth circle, and the prompt says it is the
 // shore.
 
 const json = (value) => JSON.stringify(value);
@@ -31,14 +31,13 @@ function shoreMoored() {
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-test("moored at a shore the line runs from the nearest cleat to the stake at the anchor", () => {
+test("moored at a shore the line runs from the nearest cleat to the anchor on the ground", () => {
   const s = shoreMoored();
   const line = mooringLine(s);
   assert.ok(line, "no line at the shore");
   assert.equal(line.dock, null);
   const tie = s.ship.moored.anchor;
-  const { stake } = line;
-  assert.deepEqual(line.to, { x: tie.x, y: stake.y + stake.height, z: tie.z });
+  assert.deepEqual(line.to, { x: tie.x, y: groundAt(tie.x, tie.z) + ANCHOR_LIFT, z: tie.z });
   const cleats = STARTER_CLEATS.map((c) => anchor(s.ship, { local: new Vector3(c.x, c.y, c.z) }));
   const nearest = Math.min(...cleats.map((c) => distance(c, line.to)));
   assert.ok(Math.abs(line.length - nearest) < 1e-9);
@@ -46,17 +45,17 @@ test("moored at a shore the line runs from the nearest cleat to the stake at the
   assert.deepEqual(JSON.parse(json(line)), line);
 });
 
-test("a dock berth's line ends at the anchor it stored, the post top, and names the dock", () => {
+test("a dock berth keeps the post top as its stored anchor; its line ends on the ground and names the dock", () => {
   const s = createState();
   assert.equal(moor(s), true);
   const post = dockPost(0);
+  assert.deepEqual(s.ship.moored.anchor, { x: post.x, y: post.y + post.height, z: post.z });
   const line = mooringLine(s);
   assert.equal(line.dock, 0);
-  assert.deepEqual(line.to, s.ship.moored.anchor);
-  assert.deepEqual(line.to, { x: post.x, y: post.y + post.height, z: post.z });
+  assert.equal(line.to.y, groundAt(line.to.x, line.to.z) + ANCHOR_LIFT);
 });
 
-test("a berth saved before shores (no kind, no anchor) ties to the nearest dock's post", () => {
+test("a berth saved before shores (no kind, no anchor) ties as a dock berth does", () => {
   const s = createState();
   assert.equal(moor(s), true);
   const fresh = mooringLine(s);
@@ -82,7 +81,7 @@ test("a shore berth with a broken anchor gives no line and never throws", () => 
   }
 });
 
-test("shore-moored, the rope shows, every berth circle hides and no post is added", () => {
+test("shore-moored, the rope and the anchor show, every berth circle hides and nothing is added", () => {
   const scene = new Group();
   const v = makeMooringView(scene);
   const count = v.group.children.length;
@@ -91,8 +90,9 @@ test("shore-moored, the rope shows, every berth circle hides and no post is adde
   v.update(s);
   assert.equal(json(s), before, "the view wrote state");
   assert.equal(v.rope.visible, true);
+  assert.equal(v.anchor.visible, true);
   assert.ok(v.rings.every((ring) => !ring.visible));
-  assert.equal(v.posts.length, docks.length);
+  assert.equal(v.lamps.length, docks.length);
   assert.equal(v.group.children.length, count);
 });
 
