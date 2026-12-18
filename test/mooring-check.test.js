@@ -38,8 +38,8 @@ test("each failed limit has its own reason, checked in moor()'s order", () => {
     [at(home.x + 5, home.y + 9, home.z, [9, 0, 0]), "far"],
     [at(home.x, home.y + 4.5, home.z), "height"],
     [at(home.x, home.y - 4.5, home.z, [9, 0, 0]), "height"],
-    [at(home.x, home.y, home.z, [2.5, 0, 0]), "fast"],
-    [at(home.x + 4, home.y + 4, home.z, [2, 0, 0]), "ok"], // every limit is inclusive
+    [at(home.x, home.y, home.z, [3.5, 0, 0]), "fast"],
+    [at(home.x + 4, home.y + 4, home.z, [3, 0, 0]), "ok"], // every limit is inclusive
   ];
   for (const [state, reason] of cases) {
     const check = sim.mooringCheck(state);

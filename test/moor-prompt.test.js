@@ -45,7 +45,7 @@ test("at the helm, slow and in reach of a dock, the prompt offers to moor", () =
 
 test("near a dock but failing the check, the prompt says why", () => {
   const cases = [
-    [helm(0, 0, 3), "Too fast to moor"],
+    [helm(0, 0, 3.5), "Too fast to moor"],
     [helm(0, 6), "Too high to moor"],
     [helm(0, -6), "Too low to moor"],
     [helm(home.r + 1, 0), "Closer to moor"],
@@ -85,7 +85,7 @@ test("the touch button reads Cast off when moored and Moor when the check is ok"
 });
 
 test("the touch button hides when the check fails or the pilot is off the helm", () => {
-  for (const state of [helm(0, 0, 3), helm(0, 6), helm(home.r + 1, 0), helm(50, 0)]) {
+  for (const state of [helm(0, 0, 3.5), helm(0, 6), helm(home.r + 1, 0), helm(50, 0)]) {
     assert.equal(words.mooringButton(state, mooringCheck(state)), null);
   }
   const deck = helm(0, 0);

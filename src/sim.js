@@ -13,7 +13,7 @@ import {
   supported,
 } from "./hull.js";
 import { LIFT, liftCapacity, loadWeight, remainingLift, withinLiftLimit } from "./lift.js";
-import { damage, starter, stats } from "./parts.js";
+import { damage, HARMLESS_SPEED, starter, stats } from "./parts.js";
 import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
@@ -35,11 +35,13 @@ const SAIL_AREA = 12;
 // shape or speed - refine when the hull models lateral resistance.
 const SAIL_LEEWAY = 0.35;
 // Mooring limits: the ship must be this slow (m/s) and this close in altitude
-// (m) to a dock to moor. shortcut: fixed thresholds, not tuned per hull size.
-const MOOR_MAX_SPEED = 2;
+// (m) to a dock to moor. The speed limit is HARMLESS_SPEED, the speed up to
+// which a contact (island or dock) costs no health, so the two rules are one
+// number. shortcut: fixed thresholds, not tuned per hull size.
+const MOOR_MAX_SPEED = HARMLESS_SPEED;
 const MOOR_MAX_RISE = 4;
 // Closing speed (m/s) above which a contact counts as an impact and shows on
-// the HUD; parts.damage only removes health above 3 m/s.
+// the HUD; parts.damage only removes health above HARMLESS_SPEED.
 const IMPACT_SPEED = 1;
 // Seconds an impact stays on ship.impact for the HUD.
 const IMPACT_SHOW = 1.5;

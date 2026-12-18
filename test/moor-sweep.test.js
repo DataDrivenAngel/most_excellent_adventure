@@ -6,7 +6,7 @@ import { docks, nearestDock } from "../src/terrain.js";
 // Pins moor() to the rule it had before mooringCheck existed, as changed by the
 // dock contact fix: a too-fast moor no longer deals damage (dock damage comes
 // from contact in step), so every refused moor changes nothing. oldMoor is that
-// function (limits 2 m/s and 4 m), so any change in what moor() decides or
+// function with the speed limit raised to 3 m/s (limits 3 m/s and 4 m), so any change in what moor() decides or
 // writes shows up as a state difference.
 function oldMoor(state) {
   const { ship } = state;
@@ -14,7 +14,7 @@ function oldMoor(state) {
   if (!dock) return false;
   const reach = Math.hypot(ship.pos.x - dock.x, ship.pos.z - dock.z);
   if (reach > dock.r || Math.abs(ship.pos.y - dock.y) > 4) return false;
-  if (ship.vel.length() > 2) return false;
+  if (ship.vel.length() > 3) return false;
   ship.dockingSpeed = ship.vel.length();
   ship.trialRunning = false;
   ship.moored = { x: ship.pos.x, y: ship.pos.y, z: ship.pos.z };
@@ -38,7 +38,7 @@ function placed(x, y, z, speed, startMoored) {
 test("moor() decides and berths exactly as the original rule, and a refusal writes nothing", () => {
   const offsets = [-6, -4.01, -4, -2.83, 0, 2.83, 3.99, 4, 6];
   const heights = [-5, -4.01, -4, -1, 0, 3.99, 4, 4.01, 9];
-  const speeds = [0, 1.5, 2, 2.01, 4, 9];
+  const speeds = [0, 1.5, 3, 3.01, 4, 9];
   const origins = [...docks.map((d) => [d.x, d.z]), [15.5, 4.5], [200, -80]];
   let cases = 0;
   let berthed = 0;
