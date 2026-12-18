@@ -251,7 +251,11 @@ measured side by side in Node 24.
 ## 9. What job 2 has to change
 
 - `src/sim.js`: add `world: { seed }` to `createState`; pass the world to
-  ground, ceiling and dock queries.
+  ground, ceiling and dock queries. `moor()` and `mooringCheck` share one
+  check that finds the nearest dock in the fixed `docks` list and reports
+  its index there, and the moor prompt in `src/game.js` reads
+  `mooringCheck`. Docks on generated islands need that check to search docks
+  near the ship.
 - `src/terrain.js`: route `groundAt` and `ceilingAt` by cell: the authored
   islands as now, generated ones through `shapeGroundAt` and `shapeCeilingAt`
   from a shape cache. Built in job 1c: the generated geometry and both queries
