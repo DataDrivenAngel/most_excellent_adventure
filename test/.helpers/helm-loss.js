@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { example, lookout, moduleOf, supported } from "../../src/hull.js";
 import { createState, deckLocal, install, moor, step, toggleHelm, unmoor } from "../../src/sim.js";
-import { ceilingAt, docks, groundAt, islands } from "../../src/terrain.js";
+import { ceilingAt, dockLanding, docks, groundAt, islands } from "../../src/terrain.js";
 
 // Shared by the helm-loss-*.test.js files. It sits in a dot folder because
 // `node --test` with no arguments loads every .js file under test/ except
@@ -39,13 +39,29 @@ export const PLACES = {
   "above an island": (s) => s.ship.pos.set(43, 8, -22),
   "under an island": (s) => s.ship.pos.set(-6, -20, -53),
 };
-// The island a pilot lost near a dock must be set down on.
+// The island a pilot lost near a dock must be set down on, and the spot on it:
+// that dock's own landing, as the terrain module gives it.
 export const LANDS_ON = { "the home dock": docks[0].island, "the far dock": docks[1].island };
+export const LANDING = {
+  "the home dock": dockLanding(docks[0]),
+  "the far dock": dockLanding(docks[1]),
+};
+// m: the sim puts the pilot on the landing point itself; this only absorbs rounding.
+export const LANDING_TOLERANCE = 0.01;
 
 // Index of the island whose top spans the point horizontally, or -1. A top's
 // rim reaches at most 1.26 radii from its centre (see terrain.js island()).
 export const islandAt = ({ x, z }) =>
   islands.findIndex((land) => Math.hypot(x - land.x, z - land.z) <= land.r * 1.26);
+
+// Fails unless the point is on the island of the dock at `place` and within
+// LANDING_TOLERANCE of that dock's landing.
+export function assertLanded(pos, place, label = place) {
+  assert.equal(islandAt(pos), LANDS_ON[place], `${label}: landing island`);
+  const { x, y, z } = LANDING[place];
+  const off = Math.hypot(pos.x - x, pos.y - y, pos.z - z);
+  assert.ok(off <= LANDING_TOLERANCE, `${label}: ${off.toFixed(2)} m from the dock's landing`);
+}
 
 export const MOTIONS = {
   idle: {},
@@ -67,7 +83,7 @@ export function lose(preset, place, input, cast) {
   s.ship.parts[helmId(s.ship.parts)].health = 0;
   step(s, input);
   assert.equal(moduleOf(s.ship.parts, "helm"), undefined, "fixture: the helm is gone");
-  if (place in LANDS_ON) assert.equal(islandAt(s.player.pos), LANDS_ON[place], `${place}: landing`);
+  if (place in LANDS_ON) assertLanded(s.player.pos, place);
   return s;
 }
 
