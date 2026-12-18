@@ -1,12 +1,20 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import ts from "typescript";
 
-const limits = { cyclomatic: 30, cognitive: 40 };
+import { changes, limits, snapshot, summary, totals, validate } from "./quality.js";
+
 const rule = "complexity/noExcessiveCognitiveComplexity";
 
 // Match by lexical scope, not line number. Disambiguate repeated callbacks.
@@ -105,16 +113,25 @@ async function baseline(ref) {
   }
 }
 
-export function blocks(metric, score, previous = 0) {
-  return score > limits[metric] && score > previous;
+export function blocks(metric, score, previous = 0, approvedMax = 0) {
+  return score > limits[metric] && score > previous && score > approvedMax;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const ref = process.env.QUALITY_BASE || "HEAD";
-  const before = new Map((await baseline(ref)).map((row) => [row.key, row.score]));
-  for (const { key, file, line, metric, score } of await scores(process.cwd())) {
+  const oldRows = await baseline(ref);
+  const rows = await scores(process.cwd());
+  const basePolicy = snapshot(ref),
+    policy = snapshot();
+  const changed = changes(basePolicy.entries, policy.entries);
+  const report = summary(totals(oldRows, basePolicy), totals(rows, policy), changed.length);
+  console.log(report);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+  const requested = validate(policy.entries, rows, changed);
+  const before = new Map(oldRows.map((row) => [row.key, row.score]));
+  for (const { key, file, line, metric, score } of rows) {
     const previous = before.get(key);
-    const failed = blocks(metric, score, previous);
+    const failed = blocks(metric, score, previous, requested.get(key));
     const level = failed ? "error" : "warning";
     const label = process.env.GITHUB_ACTIONS
       ? `::${level} file=${file},line=${line}::`

@@ -26,11 +26,55 @@ as new functions. Repeated anonymous callbacks in a scope match by order.
 Use named functions for complex callbacks. Both revisions use the same tool
 versions and rules. No baseline file needs updating.
 
-For physics or rendering, preserve tick order and test the behavior before
-extracting helpers. Keep related decisions together. If an engine algorithm
-truly needs a higher ceiling, propose a separate reviewed policy change with
-a function-specific cap, rationale and regression test. There is no blanket
-engine exemption.
+## Request an exception
+
+Keep order-sensitive physics together when extraction would obscure an invariant.
+First consider whether a separate responsibility could move out safely.
+Moderate warnings need no exception.
+
+1. Copy the metric and fully qualified function key from `npm run complexity`.
+2. Add one record per affected metric to `complexity-exceptions.json`. Set
+   `max` to today's measured score. Describe the invariant, cite a real regression
+   test and give a future UTC review date. This example is illustrative.
+
+```json
+[
+  {
+    "key": "cognitive src/contact.js.collide",
+    "max": 47,
+    "reason": "The contact pass must update velocity before resolving the next hit. Splitting the loop would hide that ordering.",
+    "protectedBy": "test/contact.test.js",
+    "reviewAfter": "2030-01-15"
+  }
+]
+```
+
+3. Run `npm run check`. CI checks the reference and runs the suite. The reviewer
+   should verify that the test exercises the stated invariant and consider simpler
+   organization. A nonempty test file alone cannot establish coverage.
+4. An owner, member or collaborator other than the author must approve the
+   latest PR commit. Re-run the failed **exception-review** job after approval.
+   This read-only job checks GitHub reviews separately from the tests.
+   Local checks and pushes validate proposals without granting review approval.
+
+The base score remains the effective ceiling for unchanged records. If 47 falls
+to 43, returning to 44 requires a revised request and approval. Delete the
+record if the function disappears or returns to the normal limit. Removing
+a record requires no special approval. Overdue reviews warn without blocking
+unrelated changes. No exception is granted for an entire file or subsystem.
+
+To enforce these checks at merge time, require both `check` and
+`exception-review` in the target branch rules. Require current approvals
+and dismiss stale reviews there as well. The CI job checks reviews at run time.
+
+## Read the quality summary
+
+Open the PR's **Check the demo** run summary or run `npm run complexity`.
+The table compares the base and current source, counting each function once
+at its highest severity. Peak scores cover flagged functions. Registered
+exceptions include proposals awaiting review. The module count tracks
+explicit paths in the tsconfig include list. Use the changes to direct review.
+There is no requirement to reduce the totals on every PR.
 
 ## Incremental type checking
 
