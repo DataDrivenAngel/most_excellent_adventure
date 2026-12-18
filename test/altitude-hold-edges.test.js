@@ -114,14 +114,16 @@ test("an overloaded ship never gains altitude, through cargo loading and pod dam
   assert.deepEqual(failures, []);
 });
 
-test("a hold set while moored does not move the berth and is sought after casting off", () => {
+test("a hold set while moored does not move the berth under steering and is sought after casting off", () => {
   const s = createState();
   const dock = docks[0];
   s.ship.pos.set(dock.x, dock.y, dock.z);
   assert.equal(moor(s), true);
   toggleHelm(s);
   s.ship.altitudeTarget = 6;
-  for (let i = 0; i < 120; i++) step(s, { lift: 1 });
+  // Thrust or lift at a moored helm casts off; steering alone keeps the berth.
+  for (let i = 0; i < 120; i++) step(s, { steer: 1 });
+  assert.ok(s.ship.moored, "steering alone stays moored");
   assert.deepEqual([s.ship.pos.x, s.ship.pos.y, s.ship.pos.z], [dock.x, dock.y, dock.z]);
   unmoor(s);
   for (let i = 0; i < 300; i++) step(s, {});
