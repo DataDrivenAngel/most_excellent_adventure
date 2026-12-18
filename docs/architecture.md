@@ -137,9 +137,13 @@ Some pilot actions are out-of-band: the key handlers in `game.js` set
 part through `repairPart`, and set the altitude hold through `setAltitudeTarget`
 (clamped to the flight band; a non-finite value switches the hold off), rather
 than passing them through the `step` input object. A cast-off by thrust or lift
-at the helm is not out-of-band: `step` decides it. The simulation never imports
-`game.js` or the renderer. Input always flows in as plain data. State flows out
-as JavaScript objects whose positions and velocities are Three.js `Vector3`s.
+at the helm is not out-of-band: `step` decides it. Other actions change state
+outside `step` too: taking the helm (key and button), grapple attach and rope
+release, `climbLadder` and `grabLedge`, the yard refit through `install`, and
+the ambient wind. The [netcode handoff](netcode-handoff.md) lists every such
+write. The simulation never imports `game.js` or the renderer. Input always
+flows in as plain data. State flows out as JavaScript objects whose positions
+and velocities are Three.js `Vector3`s.
 
 ## Cross-cutting boundaries
 
