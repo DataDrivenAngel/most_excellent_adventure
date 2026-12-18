@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_STRETCH, REST_STRETCH, windsockPose } from "../src/windsock.js";
+import { WIND } from "../src/aero.js";
+import { createState, install, step } from "../src/sim.js";
+import { MAX_STRETCH, mastWindsockPose, REST_STRETCH, windsockPose } from "../src/windsock.js";
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
 
@@ -32,4 +34,77 @@ test("stronger wind stretches the sock, clamped at the maximum", () => {
   assert.ok(light > REST_STRETCH);
   assert.equal(windsockPose({ x: 1000, z: 0 }).stretch, MAX_STRETCH);
   assert.ok(windsockPose({ x: 6, z: 8 }).stretch <= MAX_STRETCH); // magnitude 10, clamped
+});
+
+// The sock on the mast shows the apparent wind at its mount, in the ship's
+// frame: angle 0 streams toward the bow, +PI/2 toward starboard. A ship-like
+// plain object is enough; the sim's Vector3 fields read the same way.
+const ship = ({ wind = { x: 6, z: 0 }, vel = { x: 0, z: 0 }, yaw = 0, turn = 0 } = {}) => ({
+  wind: { y: 0, ...wind },
+  vel: { y: 0, ...vel },
+  yaw,
+  turn,
+});
+
+test("at rest the mast sock shows the true wind", () => {
+  assert.deepEqual(mastWindsockPose(ship()), windsockPose({ x: 6, z: 0 }));
+});
+
+test("the mast sock streams downwind whichever way the ship points", () => {
+  // Bow toward -z (yaw PI/2): a wind toward +x blows to starboard.
+  const pose = mastWindsockPose(ship({ yaw: Math.PI / 2 }));
+  near(pose.angle, Math.PI / 2);
+  near(pose.stretch, windsockPose({ x: 6, z: 0 }).stretch);
+  // Bow toward -x, head to wind: the sock streams straight aft.
+  near(Math.abs(mastWindsockPose(ship({ yaw: Math.PI })).angle), Math.PI);
+});
+
+test("running dead downwind at wind speed the mast sock goes limp", () => {
+  const pose = mastWindsockPose(ship({ vel: { x: 6, z: 0 } }));
+  assert.equal(pose.stretch, REST_STRETCH);
+  assert.ok(Number.isFinite(pose.angle));
+  // Half the wind's speed leaves half the stretch above rest.
+  const half = mastWindsockPose(ship({ vel: { x: 3, z: 0 } }));
+  near(half.stretch - REST_STRETCH, (windsockPose({ x: 6, z: 0 }).stretch - REST_STRETCH) / 2);
+});
+
+test("beating upwind the apparent wind swings forward and freshens", () => {
+  // Heading 45 degrees off a wind toward +x, sailing at 0.5 m/s along the bow.
+  const heading = (3 * Math.PI) / 4; // atan2(z, x) frame; the sim's yaw is its negative
+  const vel = { x: 0.5 * Math.cos(heading), z: 0.5 * Math.sin(heading) };
+  const sailing = mastWindsockPose(ship({ yaw: -heading, vel }));
+  const anchored = mastWindsockPose(ship({ yaw: -heading }));
+  // The sock streams aft of the bow, on the side away from the wind.
+  near(anchored.angle, -heading);
+  // The wind comes from further forward, so the sock lies further aft.
+  assert.ok(Math.abs(sailing.angle) > Math.abs(anchored.angle) + 0.01);
+  assert.ok(sailing.stretch > anchored.stretch);
+});
+
+test("a non-finite ship state leaves the mast sock limp, never NaN", () => {
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const s of [
+      ship({ yaw: bad }),
+      ship({ turn: bad }),
+      ship({ vel: { x: bad, z: 0 } }),
+      ship({ wind: { x: 6, z: bad } }),
+    ])
+      assert.deepEqual(mastWindsockPose(s), { angle: 0, stretch: REST_STRETCH });
+  }
+});
+
+test("the starter's sock reads the sim's own state: less wind on a downwind run", () => {
+  const state = createState();
+  state.ship.wind.set(WIND.x, 0, WIND.z);
+  const draft = structuredClone(state.ship.parts);
+  draft.port = { type: "empty", health: 100 };
+  draft.starboard = { type: "empty", health: 100 };
+  install(state, draft, false);
+  const before = mastWindsockPose(state.ship);
+  assert.deepEqual(before, windsockPose(state.ship.wind));
+  for (let i = 0; i < 600; i++) step(state, {});
+  const after = mastWindsockPose(state.ship);
+  assert.ok(state.ship.vel.x > 0.3, `ship speed ${state.ship.vel.x}`);
+  assert.ok(after.stretch < before.stretch);
+  assert.ok(Number.isFinite(after.angle));
 });
