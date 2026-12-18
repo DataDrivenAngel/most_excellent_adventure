@@ -136,3 +136,14 @@ test("an offset mount on a turning, yawed ship sees its own swing", () => {
     );
   }
 });
+
+test("a still or broken state gives the exact rest pose at any yaw", () => {
+  for (const yaw of [2, -2, 0.5]) {
+    for (const s of [
+      ship({ yaw, vel: { x: Number.NaN, z: 0 } }),
+      { ...ship({ yaw }), turn: undefined },
+      ship({ yaw, wind: { x: 0, z: 0 } }),
+    ])
+      assert.deepEqual(mastWindsockPose(s), { angle: 0, stretch: REST_STRETCH }, `yaw ${yaw}`);
+  }
+});
