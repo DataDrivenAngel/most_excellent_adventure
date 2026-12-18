@@ -103,7 +103,7 @@ test("mooring clears the manual flag so no stale override is left in state", () 
   for (let i = 0; i < 20; i++) step(s, { lift: 1 });
   assert.equal(s.ship.altitudeManual, true);
   s.ship.moored = { x: s.ship.pos.x, y: s.ship.pos.y, z: s.ship.pos.z };
-  step(s, { lift: 1 });
+  step(s, {}); // a neutral tick: lift at the helm would cast off instead
   assert.equal(s.ship.altitudeManual, false);
   assert.equal(gauges.formatHold(s.ship), `${Math.round(s.ship.altitudeTarget)} m`);
 });
@@ -141,4 +141,47 @@ test("the HUD reads the hold the sim flies through hold, manual and off", () => 
   sim.setAltitudeTarget(s, null);
   step(s, {});
   assert.equal(gauges.formatHold(s.ship), "off");
+});
+
+test("formatHold reads off for a missing target even with a stale manual flag", () => {
+  // Only a restored or hand-written snapshot reaches this; the hold is off.
+  for (const altitudeTarget of [null, undefined, Number.NaN, "5"])
+    assert.equal(gauges.formatHold({ altitudeTarget, altitudeManual: true }), "off");
+});
+
+test("a negative zero target is stored as zero and round-trips exactly", () => {
+  const s = createState();
+  sim.setAltitudeTarget(s, -0);
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "stored -0");
+  toggleHelm(s);
+  step(s, {});
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "the hold tick kept -0");
+  const copy = JSON.parse(JSON.stringify(s.ship.altitudeTarget));
+  assert.ok(Object.is(copy, s.ship.altitudeTarget));
+  // A -0 written straight into state is normalized by the next tick as well.
+  s.ship.altitudeTarget = -0;
+  step(s, {});
+  assert.ok(Object.is(s.ship.altitudeTarget, 0), "fly kept a raw -0");
+});
+
+test("a raw hold target outside the band is normalised on a moored tick", () => {
+  // A restored or hand-built state can carry any target; the moored tick must
+  // apply the same rule as flight, so the HUD never reads a height like 50 m.
+  const cases = [
+    [50, sim.ALTITUDE_CEILING, "12 m"],
+    [-50, sim.ALTITUDE_FLOOR, "-12 m"],
+    [Number.NaN, null, "off"],
+    ["abc", null, "off"],
+  ];
+  for (const piloting of [true, false]) {
+    for (const [raw, expected, readout] of cases) {
+      const s = moored();
+      s.piloting = piloting;
+      s.ship.altitudeTarget = raw;
+      step(s, {});
+      assert.ok(s.ship.moored, "stayed moored");
+      assert.equal(s.ship.altitudeTarget, expected, `raw ${String(raw)}`);
+      assert.equal(gauges.formatHold(s.ship), readout, `readout for ${String(raw)}`);
+    }
+  }
 });

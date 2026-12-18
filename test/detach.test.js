@@ -91,13 +91,13 @@ test("debris state is plain serializable data", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(s.ship.debris)), s.ship.debris);
 });
 
-test("installing a hull clears debris and restarts the id counter", () => {
+test("installing a hull clears debris and keeps the id counter", () => {
   const s = shed();
   install(s, example(false), true);
   assert.deepEqual(s.ship.debris, []);
   s.ship.parts[cell(3, 1)].health = 0;
   step(s);
-  assert.equal(s.ship.debris[0].id, 0);
+  assert.equal(s.ship.debris[0].id, 1);
 });
 
 // Any placed part whose health is not a positive number counts as broken, so a
