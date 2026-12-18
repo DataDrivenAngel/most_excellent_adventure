@@ -14,10 +14,10 @@ import * as cases from "./mooring-cases.js";
 
 const json = (s) => JSON.stringify(s);
 // The longest rope a shore berth may need (m). The hull's gap to the rim is at
-// most SHORE_REACH (6 m) and the anchor is 1 m inland, but the starter's
+// most SHORE_REACH (6 m) and the stake is 1 m inland, but the starter's
 // cleats sit on the deck edge, metres from the sphere that set the gap. Over
-// the sweep below the ropes run 1.73 to 8.58 m; approaches from other starts
-// reached 13.65 m.
+// the sweep below the ropes to the stake top run 1.33 to 8.47 m; approaches
+// from other starts reached 13.65 m to the anchor at ground level.
 const SHORE_LINE_MAX = 16;
 const BEARINGS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4 + Math.PI / 32);
 const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);

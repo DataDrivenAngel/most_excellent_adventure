@@ -185,9 +185,10 @@ function tiePoints(parts) {
 // A dock line has stake null. At a dock (or a berth saved before
 // shores, which has no kind) it ends at the top of the post of the dock nearest
 // the berth, recomputed so the rope always meets the drawn post. The line
-// starts at the tie point nearest that end; on a tie the first point in
-// tiePoints order wins (cleats first, then Object.values order for placed
-// parts).
+// starts at the tie point nearest that end, skipping any tucked under an
+// island's top (a rope from there would climb through the rock) unless every
+// one is; on a tie the first point in tiePoints order wins (cleats first, then
+// Object.values order for placed parts).
 export function mooringLine(state) {
   const ship = state?.ship;
   if (!ship?.moored || !ship.parts || typeof ship.parts !== "object" || !ship.pos) return null;
@@ -199,10 +200,18 @@ export function mooringLine(state) {
   for (const local of tiePoints(ship.parts)) {
     const from = toWorld(ship, local.x, local.y, local.z);
     const length = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
-    if (!best || length < best.length) best = { from, length };
+    const tucked = underTop(from);
+    if (!best || (best.tucked && !tucked) || (best.tucked === tucked && length < best.length))
+      best = { from, length, tucked };
   }
   if (!best || !Number.isFinite(best.length)) return null;
   return { dock: end.dock, stake: end.stake, from: best.from, to, length: best.length };
+}
+
+// Whether a world point is below an island's top, horizontally inside it.
+function underTop(p) {
+  const ground = groundAt(p.x, p.z);
+  return ground !== null && p.y < ground;
 }
 
 function berthEnd(moored) {
