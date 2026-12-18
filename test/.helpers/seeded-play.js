@@ -9,8 +9,10 @@ import {
   hooks,
   install,
   moor,
+  reefSail,
   step,
   toggleHelm,
+  trimSail,
   unmoor,
 } from "../../src/sim.js";
 import { Vector3 } from "../../vendor/three.core.min.js";
@@ -64,6 +66,9 @@ function act(s, rand, hull) {
   // A burst: every part takes a hard hit at once, so the debris can fill its cap.
   else if (r < 0.099)
     for (const part of Object.keys(s.ship.parts)) damage(s.ship.parts, { part, speed: 1000 });
+  // The trim and reef keys, a step that is not finite included.
+  else if (r < 0.104) trimSail(s, rand() < 0.2 ? Number.NaN : rand() * 0.6 - 0.3);
+  else if (r < 0.106) reefSail(s);
 }
 
 export function play(seed, hull, ticks = TICKS) {
@@ -72,6 +77,8 @@ export function play(seed, hull, ticks = TICKS) {
   install(s, HULLS[hull](), true);
   let command = {};
   let peak = 0;
+  let founders = 0;
+  let recoveries = 0;
   for (let tick = 1; tick <= ticks; tick++) {
     if (tick % 30 === 1 || rand() < 0.02)
       command = {
@@ -84,7 +91,10 @@ export function play(seed, hull, ticks = TICKS) {
       };
     act(s, rand, hull);
     const next = s.ship.debrisNextId;
+    const wreck = s.ship.foundered;
     step(s, { ...command, jump: rand() < 0.03 });
+    if (!wreck && s.ship.foundered) founders++;
+    if (wreck && !s.ship.foundered) recoveries++;
     const bad = notPlain(s) ?? badHealth(s.ship.parts);
     if (bad) return { error: `tick ${tick}: ${bad}` };
     const { debris, debrisNextId } = s.ship;
@@ -95,5 +105,5 @@ export function play(seed, hull, ticks = TICKS) {
     if (tick % 500 === 0) assertPlainState(s, `tick ${tick}`);
   }
   assertPlainState(s, "end");
-  return { final: JSON.stringify(s), peak };
+  return { final: JSON.stringify(s), peak, founders, recoveries };
 }
