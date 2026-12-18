@@ -24,6 +24,9 @@ import { Vector3 } from "../vendor/three.core.min.js";
 const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const COPY_TICKS = FULL ? 1300 : 120;
 const OPEN_AIR = [0, 0, -20];
+// Ticks stepped before a copy is taken, so some bodies are still falling and
+// the copy carries bodies mid-fall.
+const BEFORE_COPY = 25;
 
 function prng(seed) {
   let a = seed >>> 0;
@@ -147,7 +150,7 @@ test("a JSON copy of the state with bodies mid-fall and at rest continues bit-id
   const a = customAt([land.x, groundAt(land.x, land.z) + 4, land.z]);
   a.ship.vel.set(3, 0, 1);
   for (const id of breakable(a.ship.parts).slice(0, 12)) a.ship.parts[id].health = 0;
-  for (let i = 0; i < 25; i++) step(a);
+  for (let i = 0; i < BEFORE_COPY; i++) step(a);
   const states = new Set(a.ship.debris.map((d) => d.resting));
   assert.ok(states.has(false), "fixture: some bodies still falling");
   const b = roundTrip(a);
@@ -174,7 +177,7 @@ test("a JSON copy of bodies alone continues bit-identically until they expire", 
     const pos = { x, y: groundAt(x, z) + 1 + rand() * 4, z };
     spawnDebris(a, "tile", pos, { x: rand() * 6 - 3, y: rand() * 4, z: rand() * 6 - 3 });
   }
-  for (let i = 0; i < 25; i++) stepDebris(a, DT);
+  for (let i = 0; i < BEFORE_COPY; i++) stepDebris(a, DT);
   assert.ok(
     a.debris.some((d) => !d.resting),
     "fixture: some bodies still falling",
@@ -187,7 +190,7 @@ test("a JSON copy of bodies alone continues bit-identically until they expire", 
     stepDebris(b, DT);
     assert.equal(JSON.stringify(b), JSON.stringify(a), `tick ${i}`);
     rested ||= a.debris.some((d) => d.resting);
-    if (emptyAt === null && a.debris.length === 0) emptyAt = 25 + i + 1;
+    if (emptyAt === null && a.debris.length === 0) emptyAt = BEFORE_COPY + i + 1;
   }
   assert.ok(rested, "fixture: bodies came to rest after the copy");
   // All twelve were made on one tick, so they go together, on the tick their
