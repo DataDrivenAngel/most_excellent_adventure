@@ -72,6 +72,12 @@ test("a shore berth with a broken anchor gives no line and never throws", () => 
       m.anchor = { x: Number.NaN, y: 0, z: 0 };
     },
     (m) => {
+      m.anchor = { ...m.anchor, y: Number.NaN };
+    },
+    (m) => {
+      m.anchor = { ...m.anchor, y: Number.NEGATIVE_INFINITY };
+    },
+    (m) => {
       m.anchor = "post";
     },
   ]) {

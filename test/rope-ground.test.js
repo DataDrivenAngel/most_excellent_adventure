@@ -273,6 +273,18 @@ test("a corrupt shore anchor gives no anchor, no rope and never throws", () => {
       },
     ],
     [
+      "NaN height",
+      (m) => {
+        m.anchor = { ...m.anchor, y: Number.NaN };
+      },
+    ],
+    [
+      "infinite height",
+      (m) => {
+        m.anchor = { ...m.anchor, y: Number.POSITIVE_INFINITY };
+      },
+    ],
+    [
       "string",
       (m) => {
         m.anchor = "post";
