@@ -18,9 +18,9 @@ import { MAX_RANGE } from "./targeting.js";
 // Meters, seconds, Y up. No renderer, wall clock or browser input in this module.
 
 import { Vector3 } from "../vendor/three.core.min.js";
-import { collide, dockContact, hullGap } from "./contact.js";
+import { circlesGap, collide, dockContact, hullCircles, liveColliders } from "./contact.js";
 import { repairDebrisId, spawnDebris, stepDebris } from "./debris.js";
-import { dockPost, shoreAnchors } from "./mooring-layout.js";
+import { dockPost, overTop, shoreAnchors } from "./mooring-layout.js";
 import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -55,6 +55,10 @@ const MOOR_MAX_RISE = 4;
 // side, 6.04 m in all), so a ship can lie a hull's width off the rim but cannot
 // tie up across a wider channel. The rise and speed limits are the dock's.
 const SHORE_REACH = 6;
+// Margin (m) on the island skip in nearestShore, far above rounding error.
+const SKIP_SLACK = 0.01;
+// The dock posts are fixed by the terrain, so they are found once.
+const posts = docks.map((_, i) => dockPost(i));
 // Closing speed (m/s) above which a contact counts as an impact and shows on
 // the HUD; parts.damage only removes health above HARMLESS_SPEED.
 const IMPACT_SPEED = 1;
@@ -128,7 +132,7 @@ function berthCheck(ship) {
   const index = docks.indexOf(dock);
   const distance = dock && Math.hypot(x - dock.x, z - dock.z);
   if (dock && distance <= dock.r) {
-    const post = dockPost(index);
+    const post = posts[index];
     const anchor = post && { x: post.x, y: post.y + post.height, z: post.z };
     const fields = { dock: index, radius: dock.r, distance, rise: y - dock.y, speed };
     return limited({ ...fields, kind: "dock", anchor });
@@ -146,11 +150,23 @@ function berthCheck(ship) {
 
 // Of each island's shore anchor (nearest the ship's origin), the one whose rim
 // point lies nearest the hull, with that gap; so a ship in a channel ties up to
-// the shore its hull is beside.
+// the shore its hull is beside. The colliders are built once. An island is
+// skipped when its rim cannot come within SHORE_REACH of any sphere (by its
+// corner farthest from the centre and the sphere edge farthest from the ship's
+// origin, plus a margin for rounding): that gap is out of reach, and an island
+// in reach always beats it, so the berth is chosen exactly as without the skip.
 function nearestShore(ship) {
   let best = { shore: null, gap: null };
-  for (const shore of shoreAnchors(ship.pos.x, ship.pos.z, ship.pos.y)) {
-    const gap = shore && hullGap(ship, shore.edge.x, shore.edge.z);
+  const { x, y, z } = ship.pos;
+  if (overTop(x, z)) return best;
+  const colliders = liveColliders(ship);
+  if (colliders.length === 0) return best;
+  const hull = Math.max(...colliders.map((c) => c.local.length() + c.r));
+  const shores = shoreAnchors(x, z, y, SHORE_REACH + hull + SKIP_SLACK);
+  if (!shores.some(Boolean)) return best;
+  const circles = hullCircles(ship, colliders);
+  for (const shore of shores) {
+    const gap = shore && circlesGap(circles, shore.edge.x, shore.edge.z);
     if (gap !== null && (best.gap === null || gap < best.gap)) best = { shore, gap };
   }
   return best;

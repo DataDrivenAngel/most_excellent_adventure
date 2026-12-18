@@ -87,11 +87,13 @@ export function postFor(dock) {
 // hull's gap. An empty list for non-finite input; an island's entry is null
 // where the ground misses. Every entry is null when (x, z) is inside any
 // island's rim: a ship ties up beside an island, never over a top, not even to
-// the shore of a neighbour across a channel.
-export function shoreAnchors(x, z, y) {
+// the shore of a neighbour across a channel. With `within`, an island whose
+// whole rim is farther than that from (x, z) gets null without the rim search.
+export function shoreAnchors(x, z, y, within = Number.POSITIVE_INFINITY) {
   if (!finite(x, z, y)) return [];
-  if (rims.some((rim) => insideRim(rim, x, z))) return islands.map(() => null);
+  if (overTop(x, z)) return islands.map(() => null);
   return islands.map((land, island) => {
+    if (Math.hypot(x - land.x, z - land.z) - rimRadius[island] > within) return null;
     const rim = nearestRim(land, x, z);
     const point = inland(land, rim);
     if (!point) return null;
@@ -100,8 +102,17 @@ export function shoreAnchors(x, z, y) {
   });
 }
 
-// Each island's rim, the outline of its top, as the cliffs' top corners.
+// Each island's rim, the outline of its top, as the cliffs' top corners, and
+// how far its farthest corner lies from the island's centre.
 const rims = islands.map((land) => land.cliffs.map((faces) => faces[0][0]));
+const rimRadius = rims.map((rim, i) =>
+  Math.max(...rim.map((p) => Math.hypot(p.x - islands[i].x, p.z - islands[i].z))),
+);
+
+// Whether (x, z) is over an island's top: inside any island's rim.
+export function overTop(x, z) {
+  return rims.some((rim) => insideRim(rim, x, z));
+}
 
 // Whether (x, z) is inside a rim polygon, by counting the rim edges a ray
 // toward +x crosses. Exact on the wedge seams, where groundAt can miss.

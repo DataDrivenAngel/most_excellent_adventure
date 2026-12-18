@@ -141,21 +141,35 @@ export function collide(ship, onlyPart) {
   return impact;
 }
 
-// Horizontal gap (m) from the hull to a world point (x, z): the distance from
-// the point to the nearest collider sphere's surface, through the sim's pose.
-// Negative when a sphere reaches past the point; null when no part has a
-// collider. A sphere whose part is gone (a damaged or corrupt restored ship)
-// is skipped, so the check the screen reads every frame never throws.
-export function hullGap(ship, x, z) {
-  if (!ship.parts || typeof ship.parts !== "object") return null;
+// buildColliders without the spheres whose part is gone (a damaged or corrupt
+// restored ship), so the check the screen reads every frame never throws. No
+// parts object gives none.
+export function liveColliders(ship) {
+  if (!ship.parts || typeof ship.parts !== "object") return [];
+  return buildColliders(ship).filter((shape) => {
+    const type = ship.parts[shape.part]?.type;
+    return type !== undefined && type !== "empty";
+  });
+}
+
+// Colliders seen from above, through the sim's pose: each centre's world x and
+// z, and its radius r.
+export function hullCircles(ship, colliders) {
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
   const center = new Vector3();
-  let gap = null;
-  for (const shape of buildColliders(ship)) {
-    const type = ship.parts[shape.part]?.type;
-    if (type === undefined || type === "empty") continue;
+  return colliders.map((shape) => {
     center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
-    const d = Math.hypot(center.x - x, center.z - z) - shape.r;
+    return { x: center.x, z: center.z, r: shape.r };
+  });
+}
+
+// Horizontal gap (m) from hullCircles to a world point (x, z): the distance
+// from the point to the nearest circle's edge. Negative when a circle reaches
+// past the point; null when there are no circles.
+export function circlesGap(circles, x, z) {
+  let gap = null;
+  for (const c of circles) {
+    const d = Math.hypot(c.x - x, c.z - z) - c.r;
     if (gap === null || d < gap) gap = d;
   }
   return gap;
