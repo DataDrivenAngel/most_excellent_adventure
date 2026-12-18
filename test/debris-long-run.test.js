@@ -232,3 +232,24 @@ test("a strike that breaks a part keeps a sound HUD label for the whole display"
   }
   assert.ok(lostLabels >= 30, "fixture: a broken part stays on the HUD for 30 ticks");
 });
+
+test("debris ids stay unique across refits while bodies are still falling", () => {
+  // A renderer keyed by id must never see one id name two bodies.
+  const s = customAt();
+  const seen = [];
+  for (let refit = 0; refit < 4; refit++) {
+    if (refit > 0) {
+      install(s, example(true), false);
+      s.ship.pos.set(...OPEN_AIR);
+    }
+    s.ship.parts[breakable(s.ship.parts)[0]].health = 0;
+    step(s);
+    assert.ok(s.ship.debris.length > 0, `fixture: refit ${refit} shed a body`);
+    for (const { id } of s.ship.debris) if (!seen.includes(id)) seen.push(id);
+  }
+  assert.deepEqual(
+    seen,
+    [...new Set(seen)].sort((a, b) => a - b),
+  );
+  assert.equal(seen.length, 4, `ids ${seen}`);
+});
