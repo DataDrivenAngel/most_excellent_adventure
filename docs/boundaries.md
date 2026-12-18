@@ -85,7 +85,7 @@ The client may request a grapple using an object ID and aim direction. Validate 
 
 A submitted blueprint is design intent, not replacement runtime state. The server permits one designated crew editor, and only while the ship is moored. Server-side build validation rejects stale blueprint revisions, preserves health and other runtime fields only when both stable part ID and type match, and rejects delete-and-replace attempts as repair. Reassembling a client submission never provides free repair or mid-flight editing.
 
-Validation runs outside the fixed-tick critical path with per-crew rate and size limits. A measured 355-part design currently takes about 50.8 ms to validate, roughly three 60 Hz ticks, so synchronous validation in the simulation loop is prohibited. Benchmark representative and maximum-size designs before choosing a worker or optimized validator.
+Validation runs outside the fixed-tick critical path with per-crew rate and size limits. A 355-part design took about 20 to 60 ms to validate in `assemble` on a loaded desktop, one to several 60 Hz ticks, so synchronous validation in the simulation loop is prohibited. Benchmark representative and maximum-size designs before choosing a worker or optimized validator.
 
 ## Phase boundaries
 
