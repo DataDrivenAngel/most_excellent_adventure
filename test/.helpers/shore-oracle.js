@@ -150,9 +150,11 @@ export function expected(ship) {
   return shoreAnswer(near[0], speed);
 }
 
-// Poses where the answer is exact: the origin on the outward normal through a
-// rim segment's middle, which is then the nearest rim point and stays put
-// however it is kept off the seams. Every `every`th segment of each island.
+// Points to set poses off: each rim segment's middle, its outward normal and
+// the ground 1 m inland of it, for every `every`th segment of each island. A
+// pose there is near the limits it is set at, but a hull longer than a small
+// island, or nearer a neighbour, may tie up elsewhere, so `expected` still
+// judges it.
 export function shorePoints(every) {
   const out = [];
   for (const [i, segs] of segments.entries()) {
@@ -163,7 +165,7 @@ export function shorePoints(every) {
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       let n = { x: (b.z - a.z) / len, z: -(b.x - a.x) / len };
       if (n.x * (mid.x - land.x) + n.z * (mid.z - land.z) < 0) n = { x: -n.x, z: -n.z };
-      out.push({ island: i, mid, normal: n, ground: groundInland(i, mid) });
+      out.push({ island: i, segment: k, mid, normal: n, ground: groundInland(i, mid) });
     }
   }
   return out;

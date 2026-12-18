@@ -145,7 +145,7 @@ test("mooringCheck follows the documented limits around both docks and moor() do
 
 // m: gaps from the hull to a rim segment's middle, on both sides of the reach.
 const GAPS = [0.5, 3, SHORE_REACH - 0.25, SHORE_REACH + 0.25, SHORE_REACH + 3];
-// m: rises from the ground at the tie point, on both sides of the limit.
+// m: rises from the ground inland of that middle, on both sides of the limit.
 const RISES = [-6, -MAX_RISE - 0.25, -MAX_RISE + 0.25, 0, MAX_RISE - 0.25, MAX_RISE + 0.25, 6];
 
 // How far out along `normal` from a rim point the starter's origin must sit
@@ -163,10 +163,10 @@ function offsetFor(normal, gap) {
   return (lo + hi) / 2;
 }
 
-test("at the middle of a rim segment the shore's reach, rise and speed limits decide exactly", (t) => {
+test("off the middle of rim segments the shore's reach, rise and speed limits hold", (t) => {
   const poses = [];
-  for (const { island, mid, normal, ground } of shorePoints(4)) {
-    assert.notEqual(ground, null, `fixture: island ${island} has ground at its tie point`);
+  for (const { island, segment, mid, normal, ground } of shorePoints(4)) {
+    assert.notEqual(ground, null, `fixture: ground inland of island ${island} segment ${segment}`);
     for (const gap of GAPS) {
       const out = offsetFor(normal, gap);
       const x = mid.x + normal.x * out;
@@ -175,7 +175,7 @@ test("at the middle of a rim segment the shore's reach, rise and speed limits de
         for (const speed of gap === 3 ? [0, MAX_SPEED, MAX_SPEED + 1e-4] : [0])
           poses.push([
             pose(x, ground + rise, z, speed),
-            `island ${island} gap ${gap} rise ${rise} @${speed}`,
+            `island ${island} segment ${segment} gap ${gap} rise ${rise} @${speed}`,
           ]);
     }
   }
