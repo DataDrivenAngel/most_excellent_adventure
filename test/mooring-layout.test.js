@@ -65,12 +65,29 @@ test("every dock has a post on real ground, outside the berth and close by", () 
     assert.ok(post, `dock ${i} has no post`);
     const ground = groundAt(post.x, post.z);
     assert.notEqual(ground, null, `dock ${i} post is over open air`);
-    assert.equal(post.y, ground);
+    const sunk = ground - post.y;
+    assert.ok(sunk > 0 && sunk <= 0.1, `dock ${i} post foot ${sunk} m into the ground`);
     const reach = Math.hypot(post.x - dock.x, post.z - dock.z);
     assert.ok(reach > dock.r, `dock ${i} post inside the berth (${reach} m)`);
     assert.ok(reach <= POST_REACH, `dock ${i} post ${reach} m from the dock`);
     assert.ok(post.height > 0);
     assert.deepEqual(json(post), post);
+  }
+});
+
+test("each post's foot is below the ground all round, so no gap shows on a slope", () => {
+  for (let i = 0; i < docks.length; i++) {
+    const post = layout.dockPost(i);
+    for (let k = 0; k < 64; k++) {
+      const a = (k * 2 * Math.PI) / 64;
+      const x = post.x + layout.POST_FOOT * Math.cos(a);
+      const z = post.z + layout.POST_FOOT * Math.sin(a);
+      const ground = groundAt(x, z);
+      assert.ok(
+        ground !== null && ground >= post.y,
+        `dock ${i} foot edge ${k}: ground ${ground}, foot ${post.y}`,
+      );
+    }
   }
 });
 
