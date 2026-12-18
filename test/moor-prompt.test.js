@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createState, moor, mooringCheck, step } from "../src/sim.js";
+import { createState, moor, mooringCheck, step, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 
 // The module may not exist yet; load it softly so each row fails on its own.
@@ -100,4 +100,83 @@ test("too fast, the prompt names the brake: S on keys, the stick pulled back on 
   const s = helm(0, 0, 3.5);
   assert.equal(prompt(s, false), "Too fast to moor · S brakes");
   assert.equal(prompt(s, true), "Too fast to moor · pull back to brake");
+});
+
+// The refusal hints: every prompt that says why a moor would fail.
+const refusal = (text) => /^(Too fast|Too high|Too low|Closer)/.test(text ?? "");
+
+// The prompt as it reads for a ship that never berthed: the same state with no
+// dock contact episode.
+function arrivalPrompt(state, check, touch) {
+  const ship = { ...state.ship, dockContact: null };
+  return words.mooringPrompt({ ...state, ship }, check, touch);
+}
+
+// Moored at a dock and armed, then cast off by throttle or by G, then held at
+// `thrust` for `ticks` ticks; calls visit(state) after every tick.
+function castOff(dock, how, thrust, ticks, visit) {
+  const s = createState();
+  s.ship.pos.set(dock.x, dock.y, dock.z);
+  assert.equal(moor(s), true);
+  s.piloting = true;
+  step(s, {});
+  if (how === "G") unmoor(s);
+  for (let t = 0; t < ticks; t++) {
+    step(s, { thrust });
+    visit(s, t);
+  }
+}
+
+test("after a cast-off no refusal hint shows until the berthed episode closes", () => {
+  for (const [i, dock] of docks.entries())
+    for (const how of ["throttle", "G"])
+      for (const thrust of [1, -1]) {
+        const label = `dock ${i} cast off by ${how}, thrust ${thrust}`;
+        let hidden = 0;
+        let closedAt = null;
+        castOff(dock, how, thrust, 600, (s, t) => {
+          assert.equal(s.ship.moored, null, `${label} tick ${t}: moored`);
+          const check = mooringCheck(s);
+          const open = s.ship.dockContact?.berthed === true;
+          if (!open && closedAt === null) closedAt = t;
+          for (const touch of [false, true]) {
+            const shown = words.mooringPrompt(s, check, touch);
+            const before = arrivalPrompt(s, check, touch);
+            if (open) {
+              assert.ok(!refusal(shown), `${label} tick ${t}: "${shown}" while leaving`);
+              if (refusal(before)) hidden++;
+              else assert.equal(shown, before, `${label} tick ${t}`);
+            } else {
+              assert.equal(shown, before, `${label} tick ${t}: after the episode closed`);
+            }
+          }
+        });
+        assert.ok(closedAt !== null, `${label}: the episode never closed`);
+        assert.ok(hidden > 0, `${label}: no hint was held back, so the case proves nothing`);
+      }
+});
+
+test("a ship that never berthed at the dock gets the refusal hints", () => {
+  const struck = helm(0, 0, 3.5);
+  struck.ship.dockContact = { dock: 0, clear: 0, struck: 3.5, berthed: false };
+  assert.equal(prompt(struck, false), "Too fast to moor · S brakes");
+  const otherDock = helm(home.r + 1, 0);
+  otherDock.ship.dockContact = { dock: 1, clear: 0, struck: 0, berthed: true };
+  assert.equal(prompt(otherDock, false), "Closer to moor");
+  assert.equal(prompt(otherDock, true), "Closer to moor");
+});
+
+test("while leaving a berth, a check that passes still offers to moor", () => {
+  let offered = 0;
+  castOff(home, "G", 0, 20, (s) => {
+    assert.equal(s.ship.dockContact?.berthed, true);
+    s.ship.vel.set(1, 0, 0);
+    const check = mooringCheck(s);
+    assert.equal(check.ok, true);
+    assert.equal(words.mooringPrompt(s, check, false), "G · Moor");
+    assert.equal(words.mooringPrompt(s, check, true), "Moor");
+    assert.equal(words.mooringButton(s, check), "Moor");
+    offered++;
+  });
+  assert.equal(offered, 20);
 });
