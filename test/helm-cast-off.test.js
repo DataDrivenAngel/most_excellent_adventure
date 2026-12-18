@@ -396,3 +396,56 @@ test("a refused helm toggle while piloting leaves the arming as it was", () => {
   step(s, { thrust: 1 });
   assert.notEqual(s.ship.moored, null, "the held key cast off after a refused toggle");
 });
+
+test("moor with a key held, let go, throttle away: no dock damage, then one strike back", () => {
+  const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
+  const berth = { dock: 0, clear: 0, struck: 0, berthed: true };
+  const s = arriving();
+  assert.equal(moor(s), true);
+  assert.equal(s.ship.castOffArmed, false);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Held from the approach: stays moored, not armed, inside the berth episode.
+  for (let i = 0; i < 30; i++) {
+    step(s, { thrust: 1 });
+    assert.notEqual(s.ship.moored, null, `held tick ${i}`);
+    assert.equal(s.ship.castOffArmed, false);
+    assert.deepEqual(s.ship.dockContact, berth);
+  }
+  // Let go: armed, still moored, same episode.
+  step(s, {});
+  assert.equal(s.ship.castOffArmed, true);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Throttle: casts off and leaves the berth episode alone.
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.moored, null);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Out of the berth and away: the episode never strikes and ends by itself.
+  let ticks = 0;
+  while (s.ship.dockContact && ticks < 600) {
+    step(s, { thrust: 1 });
+    ticks++;
+    assert.equal(s.ship.dockContact?.berthed ?? true, true);
+    assert.equal(s.ship.dockContact?.struck ?? 0, 0);
+    assert.equal(s.ship.impact, null, `out tick ${ticks}`);
+    assert.equal(total(s), 400, `out tick ${ticks}`);
+  }
+  assert.equal(s.ship.dockContact, null, "the berth episode never ended");
+  // Back through the dock point fast in reverse, no moor: one strike.
+  const episodes = new Set();
+  let peak = 0;
+  for (let i = 0; i < 600; i++) {
+    step(s, { thrust: -1 });
+    const episode = s.ship.dockContact;
+    if (episode) {
+      assert.equal(episode.berthed, false);
+      assert.equal(episode.dock, 0);
+      episodes.add(episode);
+      peak = Math.max(peak, episode.struck);
+    }
+    if (s.ship.impact) assert.equal(s.ship.impact.dock, 0);
+  }
+  assert.equal(s.ship.moored, null);
+  assert.equal(episodes.size, 1, "one contact episode");
+  assert.ok(peak > 3, `peak ${peak} strikes`);
+  assert.equal(total(s), 400 - Math.round((peak - 3) * 12));
+});
