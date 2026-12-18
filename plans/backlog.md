@@ -59,18 +59,18 @@ Sailing uses the Milestone 1 docks and route.
 | Pri | Item | Status |
 | --- | --- | --- |
 | P0 | Drive a windsock from a constant wind vector in the simulation. | Done. A windsock on the mast follows `ship.wind`, and the game sets a steady 6 m/s wind on start and reset. |
-| P0 | Show apparent wind using air velocity relative to the sail mount. | Open. The windsock shows the true wind, not the apparent wind. |
+| P0 | Show apparent wind using air velocity relative to the sail mount. | Partly done. On the starter, the mast windsock shows the apparent wind at its mount, in the ship's frame (`test/windsock.test.js`, `test/apparent-wind.test.js`). Open: custom hulls have no windsock, the sock ignores bank, and the sail force still reads the wind at the hull's centre (job 1c). |
 | P0 | Let the pilot trim the sail. | Done. [ and ] trim the sail by 0.1 rad steps, up to 1 rad either side. |
-| P0 | Apply sail lift and drag at the sail center using angle of attack. | Partly done. `fly` applies drive along the heading and 35% of the side force as leeway, with trim and reef. Sailing is live in play. A broad reach, with the wind 105 to 135 degrees off the bow, drives the ship astern. |
-| P0 | Add a fin to resist sideways drift. | Done (PR #19). A fin part sheds sideways drift. Each fin sheds 0.4 /s of sideways speed up to a 0.85 /s cap, so a second fin clearly helps and a third adds little. |
+| P0 | Apply sail lift and drag at the sail center using angle of attack. | Partly done. `fly` applies drive along the heading and 35% of the side force as leeway, with trim and reef. Sailing is live in play. With the sail sheeted to the hull, a broad reach, with the wind 105 to 135 degrees off the bow, drives the ship astern. |
+| P0 | Add a fin to resist sideways drift. | Done (PR #19). A fin part sheds sideways drift. Each fin sheds 0.4 /s (`FIN_DAMP`) up to the 0.85 /s cap (`FIN_MAX`), so two fins clearly beat one and a third adds little (`test/fins.test.js`). |
 | P0 | Make rudder authority depend on airflow. | Done (PR #19). Authority rises with airflow up to 2 m/s, with a floor of 0.78. |
 | P2 | Make fin damage and placement matter. | Open. Part of the Phase 5 item to extend failure to other force-producing modules. A damaged fin bites as hard as a healthy one, and position has no effect. |
 | P1 | Let the pilot reef the sail to reduce force. | Done. T cycles full, half and storm sail (100%, 50% and 20%). |
 | P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30). The player cannot select a buoy. |
 
-**Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record.
+**Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record. Status: the voyage passes headless, not yet in a browser (`test/sail-home.test.js`). The engine-less starter runs downwind to the far dock in 61 s, beats home with 6 tacks in 188 s and moors both times. The placement comparison is not possible yet: `fly` in `src/sim.js` only checks that a mast is fitted and never reads where it stands.
 
-The starter makes slow headway about 45 degrees off the wind even without a fin. The fin cuts leeway, which improves that headway. Treat the fin and trim as part of the sail force work, not as polish.
+The starter has no fin and still beats upwind, using trim (`test/sail-home.test.js`). An engineless raft with one fin makes headway upwind with the sail sheeted to the hull (`test/fins.test.js`). Treat fins and trim as part of the sail force work, not as polish.
 
 **Transport (Phase 8, first half): William Angel's.** The rows below stay as the roadmap's checklist. The team does not build them. It keeps the sim compatible, and the security checklist applies to William's server.
 

@@ -3,8 +3,8 @@
 // horizontal plane with plain {x, z} vectors in metres and m/s; the caller
 // measures the geometry each frame and hands this module plain numbers.
 //
-// src/sim.js turns these values into sail drive and leeway each tick, and
-// src/wind.js draws the windsock.
+// src/sim.js applies the sail force from apparentWind at the hull's centre; the
+// windsock (src/windsock.js) reads apparentWindAt at its mount.
 
 // A steady breeze blowing toward +x. Constant, so trials are repeatable.
 export const WIND = { x: 6, z: 0 };
@@ -17,6 +17,24 @@ export const CD_MAX = 1.2;
 // Air velocity seen at the sail mount: the wind minus the mount's own motion.
 export function apparentWind(wind, sailVelocity) {
   return { x: wind.x - sailVelocity.x, z: wind.z - sailVelocity.z };
+}
+
+// True for an {x, z} object whose fields are both finite numbers.
+function finiteXZ(v) {
+  return Number.isFinite(v?.x) && Number.isFinite(v?.z);
+}
+
+// Air velocity at a mount on a turning ship: the wind minus the mount's own
+// horizontal velocity. The mount moves with the hull's `velocity` plus the
+// turn rate (rad/s about +Y, the sim's ship.turn) crossed with its world-frame
+// `offset` from the ship's origin, which adds turn * (offset.z, -offset.x).
+// Any non-finite input gives zero wind, so a corrupt state never yields NaN.
+export function apparentWindAt(wind, velocity, turn, offset) {
+  if (!finiteXZ(wind) || !finiteXZ(velocity) || !Number.isFinite(turn) || !finiteXZ(offset))
+    return { x: 0, z: 0 };
+  const x = wind.x - velocity.x - turn * offset.z;
+  const z = wind.z - velocity.z + turn * offset.x;
+  return Number.isFinite(x) && Number.isFinite(z) ? { x, z } : { x: 0, z: 0 };
 }
 
 // Magnitude of an {x, z} vector.

@@ -1,5 +1,5 @@
 import * as T from "../vendor/three.module.min.js";
-import { MAX_STRETCH, REST_STRETCH, windsockPose } from "./windsock.js";
+import { MAX_STRETCH, mastWindsockPose, REST_STRETCH, SOCK_MOUNT } from "./windsock.js";
 
 // A flexible mast pennant and filtered wind noise share the same gusts.
 export function makeWind(boat) {
@@ -24,7 +24,7 @@ export function makeWind(boat) {
   sock.frustumCulled = false;
   sock.raycast = () => {};
   const sockPivot = new T.Group();
-  sockPivot.position.set(0, 6.5, 0);
+  sockPivot.position.set(SOCK_MOUNT.x, SOCK_MOUNT.y, SOCK_MOUNT.z);
   sockPivot.add(sock);
   boat.add(sockPivot);
   let audio,
@@ -79,9 +79,10 @@ export function makeWind(boat) {
     }
     pos.needsUpdate = true;
     fabric.computeVertexNormals();
-    // Point the windsock downwind and scale it by strength from ship.wind.
+    // Point the windsock down the apparent wind at its mount and scale it by
+    // strength. The pose is in the ship's frame, like the pivot inside the boat.
     sockPivot.visible = flag.visible;
-    const pose = windsockPose(ship.wind);
+    const pose = mastWindsockPose(ship);
     const lift = pose.stretch - REST_STRETCH;
     // three.js rotation.y turns +X toward -Z, so negate the atan2(z, x) heading.
     // A faint flutter, scaled by strength, keeps it alive without wind noise.

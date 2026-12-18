@@ -9,6 +9,7 @@ import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
 import { impactLabel } from "./impact-label.js";
 import { mooringButton, mooringPrompt } from "./moor-prompt.js";
+import { makeMooringView } from "./mooring-view.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
@@ -68,6 +69,7 @@ sun.shadow.normalBias = 0.035;
 scene.add(sun, new T.HemisphereLight(0xd5edff, 0xffdbc5, 1.68));
 const { boat, updateParts, wheel, gull, lamp } = makeShip();
 const debrisView = makeDebrisView(scene);
+const mooringView = makeMooringView(scene);
 
 const yard = refit();
 const wind = makeWind(boat);
@@ -453,6 +455,7 @@ function render() {
   boat.position.copy(ship.pos);
   boat.rotation.set(ship.bank, ship.yaw, 0, "YXZ");
   debrisView.sync(ship.debris);
+  mooringView.update(state);
   gull.rotation.y = 0.69 + 0.32 * Math.sin(state.time * 1.9);
   gull.rotation.z = 0.08 * Math.sin(state.time * 3.7);
   lamp.rotation.x = 0.09 * Math.sin(2.2 * state.time) + 0.19 * ship.turn;
