@@ -7,14 +7,24 @@ import { starter } from "../src/parts.js";
 import { createState, install, moor, mooringCheck, step, toggleHelm, unmoor } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
+import {
+  expected,
+  gapTo,
+  hullCircles,
+  MAX_RISE,
+  MAX_SPEED,
+  SHORE_REACH,
+  shorePoints,
+} from "./.helpers/shore-oracle.js";
 
 // Mooring as a player meets it, through createState, step and the public
-// actions only. The documented limits: within the dock radius horizontally,
-// within 4 m of its height, at most 2 m/s, every limit inclusive, checked in
-// that order. Fixed inputs only.
+// actions only. The documented limits: inside a dock's berth, within its
+// radius horizontally, within 4 m of its height and at most 3 m/s; outside
+// every berth, beside an island (the origin over no top), a shore within 6 m
+// of the hull, with the same rise (from the ground at the tie point) and speed
+// limits. Every limit is inclusive and checked in that order. The rule is
+// rebuilt in .helpers/shore-oracle.js. Fixed inputs only.
 
-const MAX_RISE = 4;
-const MAX_SPEED = 2;
 const HULLS = { starter, skiff: () => example(false), raft: () => example(true), lookout };
 
 // As the game starts: ambient wind, berthed at the home dock, player ashore.
@@ -68,41 +78,110 @@ test("on every preset, steering, a deadband command or nobody at the helm stays 
   }
 });
 
-function expectedReason(x, y, z, speed) {
-  const d = [...docks].sort(
-    (a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z),
-  )[0];
-  if (Math.hypot(x - d.x, z - d.z) > d.r) return "far";
-  if (Math.abs(y - d.y) > MAX_RISE) return "height";
-  return speed > MAX_SPEED ? "fast" : "ok";
+// Poses the oracle cannot decide (a possible tie point on each side of a
+// limit): at most this share of a grid.
+const MAX_SKIPPED = 0.1;
+// Every kind and reason the grids reach, so neither test can go quiet.
+const ALL = [
+  "dock:fast",
+  "dock:height",
+  "dock:ok",
+  "null:far",
+  "shore:fast",
+  "shore:height",
+  "shore:ok",
+];
+
+// Judges one pose against the oracle; returns the "kind:reason" it saw, or the
+// oracle's skip when it could not decide.
+function judge(s, at) {
+  const before = JSON.stringify(s);
+  const want = expected(s.ship);
+  const check = mooringCheck(s);
+  assert.equal(JSON.stringify(s), before, `${at}: the check reads only`);
+  if (want.skip) return want;
+  assert.deepEqual([check.kind, check.reason], [want.kind, want.reason], at);
+  assert.equal(check.ok, check.reason === "ok", at);
+  assert.equal(moor(s), check.ok, `${at}: moor agrees`);
+  if (check.ok) {
+    assert.equal(mooringCheck(s).reason, "moored", at);
+    assert.equal(s.ship.moored.kind, check.kind, `${at}: moored at that kind`);
+  } else assert.equal(JSON.stringify(s), before, `${at}: a refusal changes nothing`);
+  return { saw: `${check.kind}:${check.reason}` };
 }
 
-test("mooringCheck follows the documented limits around both docks and moor() does what it says", () => {
+function grid(t, poses) {
   const seen = new Set();
+  const skips = {};
+  for (const [s, at] of poses) {
+    const { saw, skip } = judge(s, at);
+    if (saw) seen.add(saw);
+    else skips[skip] = (skips[skip] ?? 0) + 1;
+  }
+  const skipped = Object.values(skips).reduce((a, b) => a + b, 0);
+  const why = `${skipped} of ${poses.length} poses skipped: ${JSON.stringify(skips)}`;
+  t.diagnostic(why);
+  assert.ok(skipped <= MAX_SKIPPED * poses.length, why);
+  return seen;
+}
+
+function pose(x, y, z, speed) {
+  const s = createState();
+  s.ship.pos.set(x, y, z);
+  s.ship.vel.set(0, speed * 0.6, -speed * 0.8);
+  return s;
+}
+
+test("mooringCheck follows the documented limits around both docks and moor() does what it says", (t) => {
+  const poses = [];
   for (const d of docks)
     for (let dx = -2 * d.r; dx <= 2 * d.r; dx += d.r / 2)
       for (let dz = -2 * d.r; dz <= 2 * d.r; dz += d.r / 2)
         for (const dy of [-6, -MAX_RISE - 1e-4, -MAX_RISE, 0, MAX_RISE, MAX_RISE + 1e-4])
-          for (const speed of [0, MAX_SPEED, MAX_SPEED + 1e-4]) {
-            const s = createState();
-            s.ship.pos.set(d.x + dx, d.y + dy, d.z + dz);
-            s.ship.vel.set(0, speed * 0.6, -speed * 0.8);
-            const before = JSON.stringify(s);
-            const check = mooringCheck(s);
-            const at = `${dx},${dy},${dz} @${speed}`;
-            assert.equal(JSON.stringify(s), before, `${at}: the check reads only`);
-            assert.equal(
-              check.reason,
-              expectedReason(d.x + dx, d.y + dy, d.z + dz, s.ship.vel.length()),
-              at,
-            );
-            assert.equal(check.ok, check.reason === "ok", at);
-            seen.add(check.reason);
-            assert.equal(moor(s), check.ok, `${at}: moor agrees`);
-            if (check.ok) assert.equal(mooringCheck(s).reason, "moored", at);
-            else assert.equal(JSON.stringify(s), before, `${at}: a refusal changes nothing`);
-          }
-  assert.deepEqual([...seen].sort(), ["far", "fast", "height", "ok"]);
+          for (const speed of [0, MAX_SPEED, MAX_SPEED + 1e-4])
+            poses.push([pose(d.x + dx, d.y + dy, d.z + dz, speed), `${dx},${dy},${dz} @${speed}`]);
+  assert.deepEqual([...grid(t, poses)].sort(), ALL);
+});
+
+// m: gaps from the hull to a rim segment's middle, on both sides of the reach.
+const GAPS = [0.5, 3, SHORE_REACH - 0.25, SHORE_REACH + 0.25, SHORE_REACH + 3];
+// m: rises from the ground at the tie point, on both sides of the limit.
+const RISES = [-6, -MAX_RISE - 0.25, -MAX_RISE + 0.25, 0, MAX_RISE - 0.25, MAX_RISE + 0.25, 6];
+
+// How far out along `normal` from a rim point the starter's origin must sit
+// for its hull to lie `gap` from that point: the gap grows as the ship moves out.
+function offsetFor(normal, gap) {
+  const { ship } = createState();
+  const local = hullCircles(ship).map((c) => ({ ...c, x: c.x - ship.pos.x, z: c.z - ship.pos.z }));
+  let lo = 0;
+  let hi = 60;
+  for (let i = 0; i < 80; i++) {
+    const t = (lo + hi) / 2;
+    if (gapTo(local, -normal.x * t, -normal.z * t) < gap) lo = t;
+    else hi = t;
+  }
+  return (lo + hi) / 2;
+}
+
+test("at the middle of a rim segment the shore's reach, rise and speed limits decide exactly", (t) => {
+  const poses = [];
+  for (const { island, mid, normal, ground } of shorePoints(4)) {
+    assert.notEqual(ground, null, `fixture: island ${island} has ground at its tie point`);
+    for (const gap of GAPS) {
+      const out = offsetFor(normal, gap);
+      const x = mid.x + normal.x * out;
+      const z = mid.z + normal.z * out;
+      for (const rise of RISES)
+        for (const speed of gap === 3 ? [0, MAX_SPEED, MAX_SPEED + 1e-4] : [0])
+          poses.push([
+            pose(x, ground + rise, z, speed),
+            `island ${island} gap ${gap} rise ${rise} @${speed}`,
+          ]);
+    }
+  }
+  const seen = grid(t, poses);
+  for (const want of ["null:far", "shore:fast", "shore:height", "shore:ok"])
+    assert.ok(seen.has(want), want);
 });
 
 // What pressing G, or throttle now, or throttle after one neutral tick would do.
