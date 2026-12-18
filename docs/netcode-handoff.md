@@ -92,7 +92,10 @@ William can build on.
   `thrust` or `lift` command is larger than 0.05 in magnitude (the altitude
   hold's deadband), `step` calls `unmoor` before that tick's trial clock and
   flight. Steering alone does not cast off. The G key still calls `unmoor` out
-  of band and always casts off.
+  of band and always casts off. Neither cast-off touches `ship.dockContact`:
+  the berth episode a successful `moor` opens (`berthed: true`, alongside
+  `castOffArmed = false`) ends by itself after 30 ticks clear of the dock and
+  its berth, and never strikes.
 - **The helm casts off on a new command, not a held one.** `ship.castOffArmed`
   (boolean) is set `false` by a successful `moor`, so keys held while mooring
   cannot undo the berth on the next tick. A moored tick sets it `true` when
@@ -112,9 +115,13 @@ William can build on.
   `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
   `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
   numeric field `null`, so a corrupt state is never ok to moor. `moor`
-  decides through the same rule (it still re-berths an already moored ship),
-  and the HUD prompt and touch button read it, so they cannot disagree with
-  the sim. A server can call it to check a moor request before calling `moor`.
+  decides through the same rule (it still re-berths an already moored ship);
+  any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
+  touch button read the same rule, so they cannot disagree with the sim. A
+  server can call it to check a moor request before calling `moor`. The dock
+  sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
+  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
+  it; an open episode then counts clear ticks and ends.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation

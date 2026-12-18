@@ -170,8 +170,13 @@ export function dockImpact(ship, dock) {
 
 // The first dock, in list order, that the hull touches, as { dock, part, speed }
 // with `dock` its index in terrain.js docks, or null. sim.step calls this every
-// tick and decides what each touch strikes.
+// tick and decides what each touch strikes. A ship with a non-finite position,
+// velocity, yaw or bank touches nothing: NaN fails every distance test and
+// would read as a touch with a NaN closing speed.
 export function dockContact(ship) {
+  const { pos, vel } = ship;
+  const pose = [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, ship.yaw, ship.bank];
+  if (!pose.every(Number.isFinite)) return null;
   const reach =
     pieces(ship.parts).reduce(
       (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + PIECE_REACH),
