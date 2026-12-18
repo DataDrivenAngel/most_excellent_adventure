@@ -660,7 +660,8 @@ for (const [name, parts] of Object.entries(ABOARD_HULLS)) {
 }
 
 // A rope that a restored state carries in a broken shape names no fixed anchor,
-// so the recovery ends it like a rope to the ship, without throwing.
+// so the recovery ends it like a rope to the ship, without throwing, whether the
+// player is aboard or in the air beside the ship.
 test("a corrupt rope ends at the recovery without throwing", () => {
   const BAD_ROPES = [
     true,
@@ -672,16 +673,23 @@ test("a corrupt rope ends at the recovery without throwing", () => {
     { index: { fixed: { x: Number.NaN, y: 0, z: 0 } }, length: 3, pull: 0 },
   ];
   for (const bad of BAD_ROPES) {
-    const label = JSON.stringify(bad);
-    const s = underway();
-    sink(s);
-    const ticks = untilRecovered(revive(s));
-    for (let i = 0; i < ticks - 1; i++) step(s);
-    s.player.rope = bad;
-    assert.doesNotThrow(() => step(s), `${label}: step threw`);
-    assert.equal(s.ship.foundered, null, `${label}: recovered`);
-    assert.equal(s.player.rope, null, `${label}: the rope ends`);
-    assertFinite(s, label);
+    for (const where of ["aboard", "in the air"]) {
+      const label = `${JSON.stringify(bad)} ${where}`;
+      const s = underway();
+      sink(s);
+      const ticks = untilRecovered(revive(s));
+      for (let i = 0; i < ticks - 1; i++) step(s);
+      if (where === "in the air") {
+        s.player.pos.set(s.ship.pos.x, s.ship.pos.y, s.ship.pos.z + 8);
+        s.player.vel.set(0, 0, 0);
+        s.player.grounded = false;
+      }
+      s.player.rope = bad;
+      assert.doesNotThrow(() => step(s), `${label}: step threw`);
+      assert.equal(s.ship.foundered, null, `${label}: recovered`);
+      assert.equal(s.player.rope, null, `${label}: the rope ends`);
+      assertFinite(s, label);
+    }
   }
 });
 
