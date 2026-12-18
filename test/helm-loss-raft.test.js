@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lose, MOTIONS, PLACES, watch } from "./.helpers/helm-loss.js";
 
-// Helm loss on the raft, one of three files (skiff, raft, lookout) so node
-// runs the hulls in parallel. The raft loses its helm near each dock, far
-// from both, over an island and under one, while idle, at full thrust or
-// climbing. After the loss the player stands on something every tick of the
-// watch, never inside an island. Casting off is in helm-loss-cast-off.test.js.
+// Helm loss on the raft, one of three files (skiff, raft, lookout) so node runs
+// the hulls in parallel. The raft loses its helm near each dock, far from both,
+// over an island and under one, while idle, at full thrust or climbing. Near a
+// dock the pilot is set down on that dock's island. After the loss the player
+// stands on something every tick of the watch, never inside an island. Casting
+// off is in helm-loss-cast-off.test.js.
 // Fixed inputs only.
 // Set SKYLARK_FULL_SOAK=1 to watch each landing for 5 s instead of 2 s.
 

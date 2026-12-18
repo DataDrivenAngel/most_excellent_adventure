@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { example, lookout, moduleOf, supported } from "../../src/hull.js";
 import { createState, deckLocal, install, moor, step, toggleHelm, unmoor } from "../../src/sim.js";
-import { ceilingAt, docks, groundAt } from "../../src/terrain.js";
+import { ceilingAt, docks, groundAt, islands } from "../../src/terrain.js";
 
 // Shared by the helm-loss-*.test.js files. It sits in a dot folder because
 // `node --test` with no arguments loads every .js file under test/ except
@@ -39,6 +39,14 @@ export const PLACES = {
   "above an island": (s) => s.ship.pos.set(43, 8, -22),
   "under an island": (s) => s.ship.pos.set(-6, -20, -53),
 };
+// The island a pilot lost near a dock must be set down on.
+export const LANDS_ON = { "the home dock": docks[0].island, "the far dock": docks[1].island };
+
+// Index of the island whose top spans the point horizontally, or -1. A top's
+// rim reaches at most 1.26 radii from its centre (see terrain.js island()).
+export const islandAt = ({ x, z }) =>
+  islands.findIndex((land) => Math.hypot(x - land.x, z - land.z) <= land.r * 1.26);
+
 export const MOTIONS = {
   idle: {},
   "at full thrust": { thrust: 1 },
@@ -59,6 +67,7 @@ export function lose(preset, place, input, cast) {
   s.ship.parts[helmId(s.ship.parts)].health = 0;
   step(s, input);
   assert.equal(moduleOf(s.ship.parts, "helm"), undefined, "fixture: the helm is gone");
+  if (place in LANDS_ON) assert.equal(islandAt(s.player.pos), LANDS_ON[place], `${place}: landing`);
   return s;
 }
 

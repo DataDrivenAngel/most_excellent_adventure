@@ -4,13 +4,14 @@ import { dockContact } from "../src/contact.js";
 import { example } from "../src/hull.js";
 import { attach, createState, install, step, toggleHelm } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
-import { helmId, standingOn, walkOff, watch } from "./.helpers/helm-loss.js";
+import { helmId, islandAt, LANDS_ON, standingOn, walkOff, watch } from "./.helpers/helm-loss.js";
 
 // Helm loss on the skiff at the home dock: by a dock strike, while roped, and
-// then walking from the landing: a short step in any of 8 directions stays on
-// the island, and walking off in any of 8 settles with no respawn loop. The far
-// dock is in helm-loss-far-dock.test.js, so node runs the two in parallel.
-// Fixed inputs only. Set SKYLARK_FULL_SOAK=1 to watch the landings 10 s instead of 2 s.
+// then walking from the landing. The pilot is set down on the home dock's
+// island; a short step in any of 8 directions stays on the island, and walking
+// off in any of 8 settles with no respawn loop. The far dock is in
+// helm-loss-far-dock.test.js, so node runs the two in parallel. Fixed inputs
+// only. Set SKYLARK_FULL_SOAK=1 to watch the landings 10 s instead of 2 s.
 
 const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const PLACE = "the home dock";
@@ -30,6 +31,7 @@ test("a dock strike that breaks the helm sets the pilot down on the dock island"
   assert.equal(s.ship.impact.part, helm);
   assert.equal(s.piloting, false);
   assert.equal(standingOn(s), "island");
+  assert.equal(islandAt(s.player.pos), LANDS_ON[PLACE], "the home dock's island");
   watch(s, SETTLE);
 });
 
