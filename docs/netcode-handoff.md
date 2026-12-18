@@ -297,7 +297,8 @@ So William inherits a clean seam rather than a tangle:
 1. **Keep `step(state, input)` deterministic and headless.** No wall clock, no
    randomness, no renderer or DOM reads (it mutates state in place, which is
    fine). Every new gameplay feature gets a fixed-input regression test (see
-   `physics-and-testing.md`).
+   `physics-and-testing.md`). Add deterministic sorted part-ID iteration before
+   it matters for replication (see **Stable part IDs** above).
 2. **Validate all externally-supplied data at the boundary.** Extend
    `sanitizeCommand` and the `Object.hasOwn` table guards whenever a new command
    field or lookup table is added, before the value reaches sim math. Assume the
