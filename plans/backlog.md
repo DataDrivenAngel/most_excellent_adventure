@@ -62,15 +62,15 @@ Sailing uses the Milestone 1 docks and route.
 | P0 | Show apparent wind using air velocity relative to the sail mount. | Open. The windsock shows the true wind, not the apparent wind. |
 | P0 | Let the pilot trim the sail. | Done. [ and ] trim the sail by 0.1 rad steps, up to 1 rad either side. |
 | P0 | Apply sail lift and drag at the sail center using angle of attack. | Partly done. `fly` applies drive along the heading and 35% of the side force as leeway, with trim and reef. Sailing is live in play. |
-| P0 | Add a fin to resist sideways drift. | Done (PR #19). A fin part sheds sideways drift. Extra fins add nothing yet, because one fin already reaches the cap. The Lead Engineer is tuning `FIN_DAMP` to 0.4 so two fins matter. |
+| P0 | Add a fin to resist sideways drift. | Done (PR #19). A fin part sheds sideways drift. Each fin sheds 0.4 /s (`FIN_DAMP`) up to the 0.85 /s cap (`FIN_MAX`), so two fins clearly beat one and a third adds little (`test/fins.test.js`). |
 | P0 | Make rudder authority depend on airflow. | Done (PR #19). Authority rises with airflow up to 2 m/s, with a floor of 0.78. |
 | P2 | Make fin damage and placement matter. | Open. Part of the Phase 5 item to extend failure to other force-producing modules. A damaged fin bites as hard as a healthy one, and position has no effect. |
 | P1 | Let the pilot reef the sail to reduce force. | Done. T cycles full, half and storm sail (100%, 50% and 20%). |
 | P1 | Show leeway and speed toward a selected buoy. | Done for one fixed buoy at (1, -30). The player cannot select a buoy. |
 
-**Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record.
+**Pass when** the Phase 4 test passes between the Milestone 1 docks. The pilot removes both engines in the shipyard, sails downwind, tacks back upwind and docks. Two sail placements are compared in identical wind using the trial record. Status: the voyage passes headless, not yet in a browser (`test/sail-home.test.js`). The engine-less starter runs downwind to the far dock in 61 s, beats home with 6 tacks in 188 s and moors both times. The placement comparison is not possible yet: `fly` in `src/sim.js` only checks that a mast is fitted and never reads where it stands.
 
-Without the fin and trim the craft cannot tack upwind. Treat them as part of the sail force work, not as polish.
+The starter has no fin and still beats upwind, using trim (`test/sail-home.test.js`). An engineless raft with one fin makes headway upwind with the sail sheeted to the hull (`test/fins.test.js`). Treat fins and trim as part of the sail force work, not as polish.
 
 **Transport (Phase 8, first half): William Angel's.** The rows below stay as the roadmap's checklist. The team does not build them. It keeps the sim compatible, and the security checklist applies to William's server.
 
