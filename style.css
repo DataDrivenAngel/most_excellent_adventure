@@ -152,8 +152,10 @@ footer span { display: inline-flex; gap: 6px; align-items: center; white-space: 
 footer b { font-weight: inherit; }
 /* Above 740 px the hints keep to one row. A hint that does not fit wraps to a
    second row, which the footer clips, so it cannot push the clock off-screen.
-   No side padding, so a hint wraps only where the row would overflow. */
-@media (min-width: 741px) {
+   No side padding, so a hint wraps only where the row would overflow. The query
+   is the exact negation of the wrap block's (max-width: 740px), so no width,
+   740.5 px in a zoomed browser included, falls between the two. */
+@media not all and (max-width: 740px) {
   footer { flex-wrap: wrap; align-content: flex-start; overflow: hidden; padding: 0; }
   footer > span { height: 100%; }
 }
