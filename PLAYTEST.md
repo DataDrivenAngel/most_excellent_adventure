@@ -232,12 +232,28 @@ engines idle.
   anchor and its crown points away from the ship; on a slope the shank tilts
   with the ground (up to about 46 degrees at the steepest berths) and both its
   ends rest on it, within 0.04 m (its middle can bridge a dip by up to
-  0.07 m); the stock and the flukes do not roll, so on
-  a slope across the shank one end of the stock or one fluke tip can sit up to
-  0.2 m in or above the ground; the rope meets the anchor's ring end; the lamp is easy to spot from the berth and across the island; no rope
-  shows inside the rock when the hull lies below the top. Known limits: the
-  anchor is not dropped (it appears when you moor), neither the anchor nor the
-  lamp has a collider, and the lamp sits on the ground.
+  0.07 m); the stock and the flukes do not roll, so on a slope across the
+  shank one end of the stock or one fluke tip can sit up to 0.2 m in or above
+  the ground; the rope meets the anchor's ring end; the lamp is easy to spot
+  from the berth and across the island; no rope shows inside the rock when the
+  hull lies below the top. Then check these five:
+  1. At the start, moored at the home dock (dock 0), look at the anchor and
+     the lamp.
+  2. Press **G** to cast off. Look for: the rope and the anchor go.
+  3. Moor at a shore of the large island that the destination dock belongs to
+     (island 3, centred near x 30, z 26), away from the dock. Look for: no
+     part of the anchor's crown sunk into the ground.
+  4. Moor at the destination dock (dock 1) well off the centre of its berth
+     circle. Look for: no part of the anchor's crown floating above the
+     ground.
+  5. Press **H**, then **B**, moored at a dock and then at a shore. Look for:
+     at the dock, **H** repairs and **B** opens the Shipyard; at the shore,
+     **H** repairs nothing and **B** opens the Shipyard only from the deck.
+
+  Known limits: the anchor is not dropped (it appears when you moor), neither
+  the anchor nor the lamp has a collider, and the lamp sits on the ground, its
+  lowest corner on it, so at the destination dock its opposite corner is
+  about 0.17 m into the slope.
 - **No shore over a top:** hover a few metres over an island's top, away from
   the docks, slow. Look for: no **G · Moor at the shore**; the guide reads
   **Closer to moor** only near a dock. Fly out until the ship's middle is past
