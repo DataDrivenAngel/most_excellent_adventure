@@ -29,11 +29,13 @@ function mooredAt(dockIndex, parts) {
   return s;
 }
 
-// Each candidate tie point on the hull, ship-local.
+// Each candidate tie point on the hull, ship-local: the placed parts, and on
+// the starter hull its cleats as well.
 function localCandidates(ship) {
-  const placed = Object.values(ship.parts).filter((p) => Number.isFinite(p.x));
-  if (placed.length > 0) return placed.map((p) => ({ x: p.x, y: p.y ?? 0, z: p.z }));
-  return layout.STARTER_CLEATS;
+  const placed = Object.values(ship.parts)
+    .filter((p) => Number.isFinite(p.x))
+    .map((p) => ({ x: p.x, y: p.y ?? 0, z: p.z }));
+  return ship.parts.hull?.type === "hull" ? [...layout.STARTER_CLEATS, ...placed] : placed;
 }
 
 function nearest(points, to) {
