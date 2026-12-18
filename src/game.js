@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
+import { BUOY, buoyParts } from "./buoy.js";
 import { makeDebrisView } from "./debris-view.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
@@ -89,13 +90,18 @@ line.frustumCulled = false;
 scene.add(boat, line);
 
 // A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
-// speed made good along the bearing to it.
-const BUOY = new T.Vector3(1, 0, -30);
-const buoy = new T.Mesh(
-  new T.ConeGeometry(0.8, 2.4, 8),
-  new T.MeshStandardMaterial({ color: 0xff5522 }),
-);
-buoy.position.copy(BUOY);
+// speed made good along the bearing to it. buoy.js holds its position and parts.
+const buoy = new T.Group();
+for (const part of buoyParts()) {
+  const geometry =
+    part.shape === "sphere"
+      ? new T.SphereGeometry(part.radius, 16, 10)
+      : new T.CylinderGeometry(part.radius, part.radius, part.height, 16);
+  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: part.color }));
+  mesh.position.y = part.y;
+  buoy.add(mesh);
+}
+buoy.position.set(BUOY.x, BUOY.y, BUOY.z);
 scene.add(buoy);
 
 // A steady ambient breeze so the sail is live in-game (the windsock reads it).
