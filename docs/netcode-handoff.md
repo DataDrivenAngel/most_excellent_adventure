@@ -54,7 +54,9 @@ William can build on.
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
   bricking position) could only affect the player's own browser. **But many state
   changes happen outside this boundary** and have their own, uneven validation:
-  `toggleHelm`, `moor`/`unmoor` (speed/distance checked), sail trim and reef
+  `toggleHelm`, `moor`/`unmoor` (speed/distance checked; a refused `moor`
+  changes nothing, and dock damage is decided by contact inside `step`), sail
+  trim and reef
   (`sailControls` clamps finite values to range and **fails closed** — furls the
   sail to zero force — if either is non-finite, so an invalid trim cannot produce
   a full-sail force), `setAltitudeTarget` (a finite number is clamped to the
@@ -85,9 +87,47 @@ William can build on.
   it is derived from the last command, and set false by `createState`, `install`,
   every moored tick and switching the hold off. `game.js` sets and clears the
   target only through `setAltitudeTarget(state, value)`, an out-of-band call like
-  `moor`. `fly` also normalizes the stored target each unmoored tick: a
-  non-finite target becomes `null`, and one outside the band
-  (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m and 12 m) becomes the band edge.
+  `moor`. `fly` also normalizes the stored target on every tick, moored or not,
+  by the same rule as the setter: a target that is not a finite number becomes
+  `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m
+  and 12 m) becomes the band edge.
+- **Cast-off from the helm is decided in the sim.** On a tick where
+  `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
+  the ship has a helm to command (a custom hull whose helm part is missing, or
+  has a `health` that is not a positive number, does not) and the sanitized
+  `thrust` or `lift` command is larger than 0.05 in magnitude (the altitude
+  hold's deadband), `step` calls `unmoor` before that tick's trial clock and
+  flight. Steering alone does not cast off. The G key still calls `unmoor` out
+  of band and always casts off. Neither cast-off touches `ship.dockContact`:
+  the berth episode a successful `moor` opens (`berthed: true`, alongside
+  `castOffArmed = false`) ends by itself after 30 ticks clear of the dock and
+  its berth, and never strikes.
+- **The helm casts off on a new command, not a held one.** `ship.castOffArmed`
+  (boolean) is set `false` by a successful `moor`, so keys held while mooring
+  cannot undo the berth on the next tick. A moored tick sets it `true` when
+  nobody is at the helm, or when the helm command's thrust and lift are both
+  inside the deadband; a piloted moored tick with thrust or lift held that
+  does not cast off sets it `false`, whether the flag was not armed or the
+  ship had no working helm (so an armed, helmless, held tick disarms it).
+  `toggleHelm` sets it `true` when it seats the pilot, because taking the helm
+  is a new command: a pilot who takes the helm with W already down casts off
+  on the first tick. `createState` starts it `false`; `install` keeps it. Only
+  the value `true` counts as armed, so a restored state without the field, or
+  with a non-boolean, stays moored until one neutral tick.
+- **One mooring rule, exported.** `mooringCheck(state)` reads state only and
+  returns plain data: `{ ok, reason, dock, radius, distance, rise, speed }`.
+  `dock` is the nearest dock's index in `docks` (`terrain.js`), `distance` is
+  horizontal, `rise` is ship height minus dock height, and `reason` is one of
+  `"ok"`, `"moored"`, `"invalid"`, `"no-dock"`, `"far"`, `"height"` or
+  `"fast"`. A non-finite ship position or speed is `"invalid"`, with every
+  numeric field `null`, so a corrupt state is never ok to moor. `moor`
+  decides through the same rule (it still re-berths an already moored ship);
+  any refused `moor`, `"fast"` included, changes nothing. The HUD prompt and
+  touch button read the same rule, so they cannot disagree with the sim. A
+  server can call it to check a moor request before calling `moor`. The dock
+  sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
+  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
+  it; an open episode then counts clear ticks and ends.
 - **Lookup tables reject inherited keys.** Client-supplied strings that index a
   table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
   `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
@@ -102,15 +142,21 @@ William can build on.
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
-  body, broken parts detach in sorted part-ID order, and `install` resets both
-  fields. At most 32 bodies live at once (the oldest is evicted), each lives
+  body, broken parts detach in sorted part-ID order, and `install` clears
+  `ship.debris` but keeps the counter, so an id never names two bodies within
+  one state's lifetime. One rule repairs the counter, both where an id is
+  allocated and on refit: if `debrisNextId` is not a safe non-negative integer
+  (`Number.isSafeInteger`), it becomes one more than the largest id among the
+  bodies in `ship.debris`, or 0 when there are none. At most 32 bodies live at once (the oldest is evicted), each lives
   1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
   into the ship or the player, so it could be replicated as cosmetic (William's
   call), but it is in the authoritative aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
-  or `{ part, speed, type, health, until }`: `type` is the struck part's catalog
-  type id and `health` its health just after the strike (0 when it broke).
-  `part` stays the id and may name a part that has already broken away.
+  or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
+  catalog type id and `health` its health just after the strike (0 when it
+  broke). `dock` is the struck dock's index in `terrain.js` `docks`, or `null`
+  for an island strike. `part` stays the id and may name a part that has
+  already broken away.
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -138,8 +184,15 @@ be read as having pre-committed their design.
   A codec must also carry non-obvious scalar state beyond pose/velocity that is
   easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), and the debris id counter `debrisNextId`,
-  without which a restored state would reuse ids. (Two parked branches,
+  `dockingSpeed`, `trialRunning`), the cast-off arming `castOffArmed`, the
+  debris id counter `debrisNextId`, without which a restored state would reuse
+  ids, and the dock contact episode
+  `ship.dockContact` (`null` or `{ dock, clear, struck, berthed }`: `dock` is an
+  index into `terrain.js` `docks`, `clear` counts whole ticks clear of that dock
+  and its berth, `struck` is the closing speed in m/s struck so far in the
+  episode, 0 for none, and `berthed` is true when mooring opened the episode,
+  which then never strikes). The episode is plain data. Without it, a restored
+  ship touching a dock takes a second strike. (Two parked branches,
   `sim-foundation` commit 1 and `netcode-snapshot`, each prototype a codec and
   each hit this same gap — useful as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative

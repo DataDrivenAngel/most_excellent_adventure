@@ -8,6 +8,7 @@ import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
 import { catalog } from "./hull.js";
 import { impactLabel } from "./impact-label.js";
+import { mooringButton, mooringPrompt } from "./moor-prompt.js";
 import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
@@ -21,6 +22,7 @@ import {
   DT,
   grabLedge,
   moor,
+  mooringCheck,
   nearbyLadder,
   nearbyLedge,
   setAltitudeTarget,
@@ -367,6 +369,10 @@ function release(code) {
   if (code === "KeyF") grapple("up");
 }
 $("climbLadder").onclick = () => press("KeyC");
+$("mooring").onclick = () => {
+  press("KeyG");
+  keys.delete("KeyG");
+};
 const touch = setupTouch(press, release);
 window.addEventListener("keydown", (e) => {
   if (yard.dialog.open) return;
@@ -500,6 +506,15 @@ function render() {
           : null;
   $("guide").hidden = !guide;
   if (guide) $("guide").textContent = guide;
+  const mooring = mooringCheck(state);
+  const mooringLine = guide ? null : mooringPrompt(state, mooring, touchScreen.matches);
+  if (mooringLine) {
+    $("guide").hidden = false;
+    $("guide").textContent = mooringLine;
+  }
+  const mooringLabel = mooringButton(state, mooring);
+  $("mooring").hidden = !mooringLabel;
+  if (mooringLabel) $("mooring").textContent = mooringLabel;
   wind(state, paused);
   camera.updateProjectionMatrix();
   camera.position.copy(p.pos);

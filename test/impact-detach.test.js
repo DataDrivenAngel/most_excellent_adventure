@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { example } from "../src/hull.js";
-import { createState, install, step, toggleHelm } from "../src/sim.js";
+import { createState, install, moor, step, toggleHelm, unmoor } from "../src/sim.js";
 
 // N3: an island strike can break the struck part, which then detaches on the
 // same tick while ship.impact still names it for about 1.5 s. Everything the
@@ -14,6 +14,10 @@ function strike() {
   b.pos.set(1, -1, 0);
   b.altitude = -1;
   b.yaw = -Math.PI / 2; // bow toward the practice island, as in hull.test.js
+  // The run starts in the home dock's berth and drives out past the dock: cast
+  // off as the game does, so only the cliff strikes the hull.
+  assert.ok(moor(s));
+  unmoor(s);
   for (const p of Object.values(b.parts)) if (p.type === "tile") p.health = 1; // engines keep full thrust
   let tick = 0;
   while (!b.impact) {
@@ -50,6 +54,8 @@ test("an impact on a part that survives records its type and health after the st
   b.pos.set(1, -1, 0);
   b.altitude = -1;
   b.yaw = -Math.PI / 2;
+  assert.ok(moor(s)); // cast off from the home berth, as above
+  unmoor(s);
   for (let i = 0; i < 150 && !b.impact; i++) step(s, { thrust: 1 });
   const part = b.parts[b.impact.part];
   assert.equal(b.impact.type, part.type);
