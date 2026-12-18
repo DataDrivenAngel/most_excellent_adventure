@@ -1,7 +1,7 @@
 // Trial-run readout formatting for the HUD. Pure, no DOM and no three.js, so
-// `node --test` covers it. The elapsed trial time (s) and the docking speed (m/s)
-// arrive from the sailing-trial sim slice; read them defensively, so the readout
-// is blank until that slice sets them and fills in as each value appears.
+// `node --test` covers it. The sim always sets the elapsed trial time (s) and the
+// docking speed (m/s), both 0 before the first trip; a non-finite value is left
+// out of the readout rather than shown.
 export function formatTrial(trialTime, dockingSpeed) {
   const parts = [];
   if (Number.isFinite(trialTime)) parts.push(`trial ${trialTime.toFixed(1)} s`);

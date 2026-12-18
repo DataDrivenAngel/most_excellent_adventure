@@ -2,8 +2,8 @@ import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core
 import { catalog, custom, directions, engines, pieces } from "./hull.js";
 import { docks, islands } from "./terrain.js";
 
-// Contact radius (m) of a dock platform for impact attribution. shortcut: a
-// sphere at the dock point, not the real pier mesh.
+// Contact radius (m) of a dock for impact attribution. shortcut: a sphere at
+// the dock point; there is no pier.
 const DOCK_RADIUS = 1;
 // Broad-phase bounds (m) for the dock sensor: the fixed starter's shapes stay
 // within STARTER_REACH of the ship origin, and no shape reaches farther than
@@ -146,7 +146,7 @@ export function collide(ship, onlyPart) {
 // dock's contact sphere, the one with the highest closing speed toward the dock
 // point. Returns { part, speed } or null when nothing touches. No pushout: the
 // dock is a contact sensor, not a solid, so a ship can sit in its berth.
-// shortcut: a sphere at the dock point, not the real pier shape.
+// shortcut: a sphere at the dock point; there is no pier.
 export function dockImpact(ship, dock) {
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
   const dockCenter = new Vector3(dock.x, dock.y, dock.z);
@@ -157,7 +157,7 @@ export function dockImpact(ship, dock) {
     if (ship.parts[shape.part].type === "empty") continue;
     center.copy(shape.local).applyQuaternion(rotation).add(ship.pos);
     const distance = center.distanceTo(dockCenter);
-    if (distance >= shape.r + DOCK_RADIUS) continue; // not touching the platform
+    if (distance >= shape.r + DOCK_RADIUS) continue; // not touching the dock sphere
     normal.subVectors(center, dockCenter);
     if (normal.lengthSq() > 0) normal.normalize();
     else normal.set(0, 1, 0);
