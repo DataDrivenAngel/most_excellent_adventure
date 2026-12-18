@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { lookout } from "../src/hull.js";
 import * as sim from "../src/sim.js";
-import { attach, createState, deckLocal, sanitizeCommand, step, toggleHelm } from "../src/sim.js";
+import {
+  attach,
+  climbLadder,
+  createState,
+  deckLocal,
+  install,
+  sanitizeCommand,
+  step,
+  toggleHelm,
+} from "../src/sim.js";
 import { islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
@@ -85,7 +95,7 @@ test("a jump out of a sprint keeps the sprint speed", () => {
   assert.ok(Math.hypot(s.player.run.x, s.player.run.z) > 6.9);
 });
 
-test("sprint changes nothing in the air, on a rope or at the helm", () => {
+test("sprint changes nothing in the air, on a rope, on a ladder or at the helm", () => {
   const cases = {
     air(s) {
       s.player.grounded = false;
@@ -98,6 +108,12 @@ test("sprint changes nothing in the air, on a rope or at the helm", () => {
     },
     helm(s) {
       toggleHelm(s);
+    },
+    ladder(s) {
+      install(s, lookout(), true);
+      s.player.pos.set(2, 0, 1);
+      climbLadder(s);
+      assert.ok(s.player.climb, "on the ladder");
     },
   };
   for (const [name, setup] of Object.entries(cases)) {

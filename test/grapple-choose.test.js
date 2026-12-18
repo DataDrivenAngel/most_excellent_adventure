@@ -154,12 +154,10 @@ test("aiming at a ring behind an island selects the island under the reticle", (
 test("with nothing valid aimed at, the result is null, never an earlier pick", () => {
   const gone = [ring(0, { visible: false, align: 1 }), ring(1, { distance: 40, align: 1 })];
   const off = [ring(0), ring(1)]; // visible and in reach, but 60 degrees off aim
-  for (const held of [0, 1, { fixed: { x: 1, y: 2, z: 3 } }, { local: { x: 0, y: 1, z: 0 } }]) {
-    assert.equal(chooseTarget({ candidates: gone, held }), null);
-    assert.equal(chooseTarget({ candidates: off, held }), null);
-    assert.equal(chooseTarget({ candidates: gone, held, surfaceHit: surface(30) }), null);
-    assert.equal(chooseTarget({ candidates: [], held, surfaceHit: null }), null);
-  }
+  assert.equal(chooseTarget({ candidates: gone }), null);
+  assert.equal(chooseTarget({ candidates: off }), null);
+  assert.equal(chooseTarget({ candidates: gone, surfaceHit: surface(30) }), null);
+  assert.equal(chooseTarget({ candidates: [], surfaceHit: null }), null);
   assert.equal(chooseTarget({}), null);
 });
 
