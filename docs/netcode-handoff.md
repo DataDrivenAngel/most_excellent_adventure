@@ -191,9 +191,9 @@ William can build on.
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
-  body, broken parts detach in sorted part-ID order, and `install` clears
-  `ship.debris` but keeps the counter, so in a state that starts from
-  `createState` ids do not repeat in practice. One rule repairs the counter,
+  body, broken parts detach in sorted part-ID order, and `install` and a
+  recovery clear `ship.debris` but keep the counter, so in a state that starts
+  from `createState` ids do not repeat in practice. One rule repairs the counter,
   both where an id is allocated and on refit (`repairDebrisId` in `debris.js`):
   if `debrisNextId` is not a safe non-negative integer (`Number.isSafeInteger`),
   it becomes one more than the largest safe id among the bodies in
@@ -202,12 +202,13 @@ William can build on.
   is used, but within two bodies the counter passes `Number.MAX_SAFE_INTEGER`,
   and later bodies take 2^53 while the body with id 2^53 - 1 is live. After it
   leaves, ids restart at one past the largest safe id still live, which can
-  reuse 2^53 - 1, or at 0. And a refit with a corrupt counter resumes at 0,
-  because `install` clears the bodies before the repair runs, so new bodies
-  reuse ids that earlier bodies had. At most 32 bodies live at once (the oldest
-  is evicted), each lives 1200 ticks, and a body below y = -40 m is removed.
-  Debris never feeds back into the ship or the player, so it could be replicated
-  as cosmetic (William's call), but it is in the authoritative aggregate today.
+  reuse 2^53 - 1, or at 0. And a refit or a recovery with a corrupt counter
+  resumes at 0, because each clears the bodies before the repair runs, so new
+  bodies reuse ids that earlier bodies had. At most 32 bodies live at once (the
+  oldest is evicted), each lives 1200 ticks, and a body below y = -40 m is
+  removed. Debris never feeds back into the ship or the player, so it could be
+  replicated as cosmetic (William's call), but it is in the authoritative
+  aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
   or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
   catalog type id and `health` its health just after the strike (0 when it
@@ -295,9 +296,10 @@ be read as having pre-committed their design.
   `setAltitudeTarget`, `repairPart` (H), `attach` (right click, F, the touch
   Grapple button and a touch or pen tap on a ring marker), `climbLadder` and
   `grabLedge` (C and the touch Climb button), and `trimSail` and `reefSail`
-  (the `[`/`]` and T keys, which change `sailTrim` and `reef`); the direct writes: the rope release (`player.rope = null`,
-  from right click, F, Space, the touch button, and in Hold mode the button's
-  release, a pause or the window losing focus), the ambient wind (`ship.wind`,
+  (the `[`/`]` and T keys, which change `sailTrim` and `reef`); the direct
+  writes: the rope release (`player.rope = null`, from right click, F, Space,
+  the touch button, and in Hold mode the button's release, a pause or the
+  window losing focus), the ambient wind (`ship.wind`,
   at spawn and on reset) and a reset that replaces the whole state with
   `createState()`; in `refit.js`, `install` on Apply, which takes the draft as
   it is, including the `health` of 100 that **Repair all** writes to every draft
