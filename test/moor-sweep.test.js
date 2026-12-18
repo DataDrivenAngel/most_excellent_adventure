@@ -8,9 +8,10 @@ import { docks, groundAt, islands, nearestDock } from "../src/terrain.js";
 // Pins moor() to the rule it had before mooringCheck existed, as changed by the
 // dock contact fix: a too-fast moor no longer deals damage (dock damage comes
 // from contact in step), so every refused moor changes nothing. oldMoor is that
-// function with the speed limit raised to 3 m/s (limits 3 m/s and 4 m) and the
-// berth naming its kind and the post top it ties to, so any change in what
-// moor() decides or writes at a dock shows up as a state difference.
+// function with the speed limit raised to 3 m/s (limits 3 m/s and 4 m), the
+// berth naming its kind and the post top it ties to, plus the founder's
+// lastDock record, so any change in what moor() decides or writes at a dock
+// shows up as a state difference.
 function oldMoor(state) {
   const { ship } = state;
   const dock = nearestDock(ship.pos.x, ship.pos.z);
@@ -27,6 +28,7 @@ function oldMoor(state) {
   ship.vel.setScalar(0);
   ship.turn = 0;
   ship.dockContact = { dock: docks.indexOf(dock), clear: 0, struck: 0, berthed: true };
+  ship.lastDock = docks.indexOf(dock);
   return true;
 }
 

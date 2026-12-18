@@ -1,5 +1,14 @@
 import { crateMass } from "./cargo.js";
-import { catalog, custom, engines, massOf, materialOf, moduleOf, pieces } from "./hull.js";
+import {
+  catalog,
+  custom,
+  engines,
+  healthOf,
+  massOf,
+  materialOf,
+  moduleOf,
+  pieces,
+} from "./hull.js";
 export { engines };
 
 // Mass a loaded cargo crate carries beyond its tare, in kg. The crate's catalog
@@ -45,17 +54,17 @@ export function stats(parts) {
     mass += kg;
     moment += kg * massHeight(p);
   }
-  const left = (engines[port.type].thrust * port.health) / 100;
-  const right = (engines[starboard.type].thrust * starboard.health) / 100;
+  const left = (engines[port.type].thrust * healthOf(port)) / 100;
+  const right = (engines[starboard.type].thrust * healthOf(starboard)) / 100;
   const agility = 1000 / mass;
   return {
     mass,
     height: moment / mass,
     acceleration: (left + right) / mass,
     bias: (right - left) * 0.0001 * agility,
-    turn: 1.25 * agility * (0.6 + 0.004 * mast.health),
+    turn: 1.25 * agility * (0.6 + 0.004 * healthOf(mast)),
     climb: 4 * agility,
-    drag: 0.72 + (100 - hull.health) * 0.004,
+    drag: 0.72 + (100 - healthOf(hull)) * 0.004,
   };
 }
 
@@ -68,7 +77,7 @@ export function damage(parts, { part, speed }) {
   const struck = parts[part];
   if (speed <= HARMLESS_SPEED || struck.type === "empty") return;
   const loss = Math.round(((speed - HARMLESS_SPEED) * 12) / materialOf(struck).durability);
-  struck.health = Math.max(0, struck.health - loss);
+  struck.health = Math.max(0, healthOf(struck) - loss);
 }
 
 // Restore one part to full health, leaving every other part untouched. Dock
@@ -94,7 +103,7 @@ function hullStats(parts) {
     x += p.x * kg;
     z += p.z * kg;
     // Wear tracks structural damage, not cargo, so a crate's contents never change drag.
-    if (!engines[p.type]) wear += structural * (1 - p.health / 100);
+    if (!engines[p.type]) wear += structural * (1 - healthOf(p) / 100);
   }
   x /= mass;
   z /= mass;
@@ -105,7 +114,7 @@ function hullStats(parts) {
     const dx = p.x - x,
       dz = p.z - z;
     inertia += massOf(p) * (dx * dx + dz * dz + 1 / 6);
-    const thrust = ((engines[p.type]?.thrust ?? 0) * p.health) / 100;
+    const thrust = ((engines[p.type]?.thrust ?? 0) * healthOf(p)) / 100;
     force += thrust;
     torque += thrust * dz;
   }
@@ -117,7 +126,7 @@ function hullStats(parts) {
     height: moment / mass,
     inertia,
     acceleration: Math.min(14, force / mass),
-    turn: 1.25 * agility * (0.6 + 0.004 * (sail?.health ?? 0)),
+    turn: 1.25 * agility * (0.6 + 0.004 * healthOf(sail)),
     bias: Math.max(-0.6, Math.min(0.6, (torque / (inertia + 1200)) * 0.24)),
     climb: Math.min(6, 4000 / mass),
     drag: 0.72 + (0.55 * wear) / mass,

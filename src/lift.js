@@ -5,6 +5,8 @@
 // hull.js lists the Lift and Light lift pods, sim.js applies the lift limit in
 // fly(), and lift-readout.js gives the builder's summary.
 
+import { healthOf } from "./hull.js";
+
 // Lift-module type -> maximum upward force in newtons at full health.
 // These are the Lift and Light lift pods in the hull.js catalog.
 export const LIFT = {
@@ -22,9 +24,9 @@ export const LIFT = {
 export function liftCapacity(modules) {
   let total = 0;
   for (const m of modules) {
-    if (!Object.hasOwn(LIFT, m.type) || !Number.isFinite(m.health)) continue;
+    if (!Object.hasOwn(LIFT, m.type)) continue;
     const rated = LIFT[m.type];
-    const health = Math.max(0, Math.min(100, m.health));
+    const health = Math.max(0, Math.min(100, healthOf(m)));
     total += (rated * health) / 100;
   }
   return total;

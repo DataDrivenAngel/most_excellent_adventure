@@ -56,14 +56,16 @@ model existed.
   most 3 m/s, `MOOR_MAX_SPEED`, which is `HARMLESS_SPEED` in `parts.js`, the
   speed below which a contact costs no health) in a dock's berth (within its
   radius and 4 m of its height) may moor; otherwise the check names the first
-  failed limit as its reason (`"moored"`, `"invalid"`, `"no-dock"`, `"far"`,
-  `"height"` or `"fast"`). `moor` decides through it, and the guide line and
-  the touch button read it. A refused attempt changes nothing. A moored ship
-  holds the berth until G casts off, or until the pilot at a working helm gives
-  thrust or lift past the 0.05 deadband: `step` then calls `unmoor` before that
-  tick's flight. Steering alone stays moored. Only a new command casts off: a
-  successful moor clears `ship.castOffArmed`, and a moored tick with a neutral
-  helm or nobody at it, or taking the helm, sets it again.
+  failed limit as its reason (`"moored"`, `"foundered"`, `"invalid"`,
+  `"no-dock"`, `"far"`, `"height"` or `"fast"`). `moor` decides through it, and
+  the guide line and the touch button read it. A refused attempt changes
+  nothing. A moored ship holds the berth until G casts off, or until the pilot
+  at a working helm gives thrust or lift past the 0.05 deadband: `step` then
+  calls `unmoor` before that tick's flight. Steering alone stays moored. A
+  founder also ends the mooring, and a ship whose root part is at 0 never casts
+  off from the helm. Only a new command casts off: a successful moor clears
+  `ship.castOffArmed`, and a moored tick with a neutral helm or nobody at it,
+  or taking the helm, sets it again.
 - **Shore mooring.** Outside every dock's berth, a ship can moor at the
   nearest island shore instead, but only beside an island: when the ship's
   origin is inside any island's rim polygon (over a top, by a crossing count
@@ -154,11 +156,82 @@ model existed.
   bounded, rules out chain reactions and keeps the authoritative state small.
   `test/debris.test.js` checks the fall against the closed-form result. A placed
   part counts as broken when its health is not above 0 (including NaN or
-  missing), and the root part `hull` never detaches, at any health.
+  missing), and the root part `hull` never detaches, at any health. A root at 0
+  founders the ship instead (see Founder).
+- **Bad health.** Every reading of a part's health that feeds a number (thrust,
+  drag, turn, lift, damage, the HUD and yard percentages) goes through
+  `healthOf` in `hull.js`. A health that is not a finite number (NaN, Infinity,
+  null, missing or a string such as `"50"`) counts as 0, so it breaks the part
+  and never turns ship state into NaN. `test/bad-health.test.js` checks this on
+  the starter and the wide example hull.
+- **Founder.** When the root part `hull` (the starter's hull or a custom hull's
+  root keel) is at 0 health, `step` founders the ship on that tick.
+  `ship.foundered` becomes `{ since, dock }`: the time it foundered and the dock
+  it will come back to. A foundered ship has lost all lift and control. Engines,
+  sail drive, steering, lift commands and the altitude hold do nothing. The sail
+  force uses trim 0 and full sail whatever trim and reef are set to, and the
+  trim and reef keys (`trimSail`, `reefSail`) change nothing, so the sail is set
+  as before once the ship is recovered. The
+  pilot is put off the helm, the helm cannot be taken, `moor` refuses and
+  `mooringCheck` reports `"foundered"`. A crosswind still pushes the ship
+  sideways. In the lift-limit step of `fly()` its altitude falls at
+  `FOUNDER_SINK` (5 m/s), faster than any shipped design climbs. The hover
+  spring follows it with no bob, so the hull loses height on every tick. From
+  dock height it reaches the altitude floor (-12 m) in about 3 s. A ship that
+  lands on an island top stays there, foundered. A landing above 3 m/s damages
+  the struck part like any strike. Players on the deck ride the fall and can
+  jump or grapple off.
+- **Recovery (a stopgap).** Recovery is a stopgap so that a run can go on. It is
+  all in `recover()` in `sim.js`, so a later design can replace it. The ship is
+  recovered `FOUNDER_DELAY` (6 s) after the founder, or on the tick after the
+  hull reaches the altitude floor, whichever comes first. It is put in the berth
+  of the dock it last moored at (`ship.lastDock`, set by `moor`, 0 at the start;
+  a value that is not a dock index means dock 0), moored through `moor`, at
+  rest, heading 0. It is a fresh berth: the cast-off is not armed, so keys held
+  through the founder do not cast it off. Every part still fitted goes back to
+  100 health, as Repair all does. Parts that broke away stay lost. Power and
+  fuel are refilled. Debris and the impact are cleared, the hold is off and the
+  trial clock is reset. `ship.recoveredAt` records the time. A player on the
+  deck or a ladder is put at the helm station, or on the nearest deck square of
+  a hull without a helm. A player ashore stays where they are. A player in the
+  air keeps falling, and the deep-fall rule sets them down. A climb ends. A
+  player on the deck, at the helm or on a ladder loses any rope, even one fixed
+  to an island. A rope to the ship always ends. A player ashore, or hanging in
+  the air from a rope fixed to an island, keeps that rope and stays where they
+  are. The guide line shows "Hull lost · sinking" while foundered and "Recovered
+  at the dock · ship repaired" for `RECOVERED_SHOW` (3 s) after
+  (`founderLabel`). The constants are in `src/founder.js`, and
+  `test/founder.test.js` checks the rule.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its
 own.
+
+## Part health and performance
+
+The direction set on 17 December 2026: different ship systems will affect the
+ship in different ways as they are damaged, and a part at 0 breaks. The
+hull will take damage and shed pieces, and at 0 the ship falls out of the sky.
+Builder and UI changes for this are pinned for now.
+
+Today these parts lose performance with health (`healthOf` in `src/parts.js`
+and `src/lift.js`):
+
+- **Engines.** Thrust is in proportion to health, so an engine at 0 gives none.
+  Uneven starter engines pull the ship to one side.
+- **Lift pods.** Lift capacity is in proportion to health.
+- **Mast (starter) and sail (custom hull).** The turn rate falls to 60% of full
+  at 0 health.
+- **Hull and structure.** The starter's drag rises from 0.72 to 1.12 as its hull
+  falls to 0. A custom hull's drag rises with the wear of its structural parts,
+  weighted by mass. Engines and cargo do not count.
+- **Root part.** At 0 the ship founders (see Founder above). Any other part at
+  0 breaks away as debris.
+
+Not built: fins, the helm, power stores, generators, fuel tanks and crates lose
+no performance with health. They only add wear (on a custom hull) and break at
+0. Hull pieces do not come off as the hull is damaged. Both are planned in the
+[backlog](../plans/backlog.md).
 
 ## Determinism rules
 

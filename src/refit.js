@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "../vendor/three.module.min.js";
 import { builder } from "./builder.js";
 import { collide } from "./contact.js";
-import { custom, incline, inSupport, launchError, pieces, supported } from "./hull.js";
+import { custom, healthOf, incline, inSupport, launchError, pieces, supported } from "./hull.js";
 import { liftStatus } from "./lift-readout.js";
 import { engines, mounts, stats } from "./parts.js";
 import { deckLocal, install } from "./sim.js";
@@ -55,13 +55,13 @@ export function refit() {
     byId("bays").hidden = custom(draft);
     byId("frame-health").textContent = custom(draft)
       ? `${pieces(draft).length} parts · Fit engine pods beside beams in Build deck.`
-      : `Hull ${draft.hull.health}%   ·   Mast ${draft.mast.health}%`;
+      : `Hull ${healthOf(draft.hull)}%   ·   Mast ${healthOf(draft.mast)}%`;
     for (const { id, title, select } of bays) {
       const part = draft[id];
       if (!part) continue;
       title.textContent =
         (id === "port" ? "Port" : "Starboard") +
-        (part.type === "empty" ? "" : ` · ${part.health}%`);
+        (part.type === "empty" ? "" : ` · ${healthOf(part)}%`);
       select.value = part.type;
     }
     const { mass, acceleration, climb, bias, center, height } = stats(draft);
