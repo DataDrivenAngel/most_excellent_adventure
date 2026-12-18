@@ -8,7 +8,7 @@
 export const CELL_SIZE = 96;
 // Cell indices are integers in [-MAX_CELL, MAX_CELL - 1]; positions outside
 // [-WORLD_LIMIT, WORLD_LIMIT) are rejected.
-export const MAX_CELL = 2 ** 20;
+export const MAX_CELL = 0x100000;
 export const WORLD_LIMIT = MAX_CELL * CELL_SIZE;
 // Largest outline factor of island() in terrain.js (1 + 0.17 + 0.09): the
 // footprint radius is FOOTPRINT * r.
@@ -104,7 +104,7 @@ export function cellOf(x, z) {
 export function cellIslands(seed, cx, cz) {
   if (!isSeed(seed) || !isCell(cx) || !isCell(cz)) return [];
   if (isHome(cx, cz)) return [];
-  const draw = (index) => hash32(seed, cx, cz, index) / 2 ** 32;
+  const draw = (index) => hash32(seed, cx, cz, index) / 0x100000000;
   if (draw(DRAW_PRESENT) >= FILL) return [];
   const size = draw(DRAW_RADIUS);
   const r = MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * size * size;

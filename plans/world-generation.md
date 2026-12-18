@@ -47,12 +47,13 @@ and that is the same for everyone who plays it.
   `Math.imul`, `Math.floor`, `Math.min` and `Math.max` exactly, and defines
   `+`, `-`, `*` and `/` as
   IEEE 754 double operations with round-to-nearest. The generator uses only
-  these, the constant `Math.PI`, and comparisons. It uses no `Math.sqrt`,
-  `Math.hypot` or `Math.pow`. Distance tests compare squared distances.
-- Correction: `worldgen.js` writes two constants with `**` (`2 ** 20` and
-  `2 ** 32`). The standard leaves `**` implementation-approximated, though
-  every engine we know returns exact powers of two. Job 2 should write them as
-  the literals 1048576 and 4294967296. `worldshape.js` already uses no `**`.
+  these, the constant `Math.PI`, numeric literals and comparisons. Powers of
+  two are written as literals (`0x100000` for 2^20, `0x100000000` for 2^32),
+  because the standard leaves `**` implementation-approximated. It uses no
+  `Math.sqrt`, `Math.hypot` or `Math.pow`. Distance tests compare squared
+  distances. A test in `test/worldgen.test.js` strips comments from
+  `worldgen.js` and `worldshape.js` and fails on `**`, the approximated `Math`
+  functions, `Date` or `performance`.
 - `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot`, `Math.exp` and `Math.pow`
   are "implementation-approximated" in the language standard. They can differ
   between engines. So the layout numbers (`x`, `y`, `z`, `r`, `phase`) never
@@ -224,7 +225,6 @@ Node 24 over 2,000 queries:
 - Tests: contact and grapple over generated islands (ground and ceiling over a
   shape are tested in `test/worldshape.test.js`); golden traces must not move,
   because the home region is unchanged.
-- `src/worldgen.js`: write `2 ** 20` and `2 ** 32` as literals (section 2).
 - Docs: `docs/netcode-handoff.md` (the `world.seed` field), `docs/architecture.md`
   and `docs/boundaries.md`.
 
@@ -286,7 +286,7 @@ for them. They keep `island()` in `terrain.js`.
 ### Bit-exact on every engine
 
 - The module uses only `+`, `-`, `*`, `/`, `Math.floor`, `Math.round`,
-  `>>>`, `&`, `hash32`, comparisons and literals. A test strips comments and
+  `>>>`, `&`, `hash32`, comparisons and literals. The test of section 2 strips comments and
   checks the source for `Math.sin`, `cos`, `tan`, `atan2`, `sqrt`, `hypot`,
   `pow`, `exp`, `log`, `random`, `**`, `Date` and `performance`.
 - Sines come from `SINE`, a frozen 32-entry table of `sin(n PI / 16)`. The
