@@ -1,8 +1,9 @@
 # World generation
 
-Status: design for roadmap section 12, "Expand the sky". Job 1 adds a pure,
-headless layout generator (`src/worldgen.js`) and its tests. Nothing in the
-running game uses it yet. Job 2 wires it into terrain queries and rendering.
+Status: design for roadmap section 12, "Expand the sky". The first step adds a
+pure, headless layout generator (`src/worldgen.js`), the generated island
+shape (`src/worldshape.js`) and their tests. Nothing in the running game uses
+them yet. The wiring step connects them to terrain queries and rendering.
 
 ## Why
 
@@ -65,28 +66,41 @@ and that is the same for everyone who plays it.
   two are written as literals (`0x100000` for 2^20, `0x100000000` for 2^32),
   because the standard leaves `**` implementation-approximated. It uses no
   `Math.sqrt`, `Math.hypot` or `Math.pow`. Distance tests compare squared
-  distances. A test in `test/worldgen.test.js` strips comments from
-  `worldgen.js` and `worldshape.js` and fails on `**`, the approximated `Math`
-  functions, `Date` or `performance`.
+  distances.
+- A test in `test/worldgen.test.js` scans `worldgen.js` and `worldshape.js`
+  with comments removed (a `//` inside a string is not a comment). It fails on:
+  - `**`;
+  - any `Math` not followed by `.` and one of `PI`, `SQRT1_2`, `floor`,
+    `round`, `min`, `max` or `imul`, so destructuring `Math`, `Math[...]`, an
+    alias and `Math . sin` across lines are all caught;
+  - `Date`, `performance`, `crypto`, `process`, `globalThis`, `Reflect`,
+    `eval`, `Function` and `require`.
+  It also pins the imports: none for `worldgen.js`, only `./worldgen.js` for
+  `worldshape.js`, and no dynamic `import()`, bare import or `export ... from`.
+  A second test runs the scan over each of these ways round it.
+- Known limit of the scan: code built from strings at run time and reached
+  without any banned name, for example through an object's `constructor`
+  property, is out of its reach. Review has to catch that.
 - `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot`, `Math.exp` and `Math.pow`
   are "implementation-approximated" in the language standard. They can differ
   between engines. So the layout numbers (`x`, `y`, `z`, `r`, `phase`) never
   depend on them.
-- Known risk for job 2: `island()` in `terrain.js` builds the outline, relief
-  and cliff base with `Math.sin` and `Math.cos`, and `groundAt` uses
+- Known risk for the wiring step: `island()` in `terrain.js` builds the outline,
+  relief and cliff base with `Math.sin` and `Math.cos`, and `groundAt` uses
   `Math.atan2` to pick a sector. A browser and a server may then build ground
   that differs in the last bits, and a contact test near an edge may flip.
-  Mitigation: the generated `phase` is already a whole multiple of `PI / 16`
-  (1 to 31 steps). With 32 sectors, every outline angle (`3a + phase`,
-  `7a - phase`, `a + phase`) is then a multiple of `PI / 16`, so job 2 can read
-  those sines and cosines from a fixed 32-entry table written as literals.
-  Job 2 must also replace the relief term `sin(0.32 dx) cos(0.27 dz)`, the base
-  term `sin(26 i + phase)` and the `atan2` sector pick for generated islands,
-  for example with hash-driven relief and a comparison-based sector test. The
-  four authored islands keep `island()` unchanged so the golden traces do not
-  move. Until then, netcode must treat ground built from sine and cosine as
-  "same within tolerance", as `docs/netcode-handoff.md` already says.
-- Job 1c built this mitigation for generated islands: see section 11.
+  Mitigation: the generated `phase` is already a whole multiple of `PI / 16` (1
+  to 31 steps). With 32 sectors, every outline angle (`3a + phase`, `7a -
+  phase`, `a + phase`) is then a multiple of `PI / 16`, so the wiring step can
+  read those sines and cosines from a fixed 32-entry table written as literals.
+  The wiring step must also replace the relief term `sin(0.32 dx) cos(0.27 dz)`,
+  the base term `sin(26 i + phase)` and the `atan2` sector pick for generated
+  islands, for example with hash-driven relief and a comparison-based sector
+  test. The four authored islands keep `island()` unchanged so the golden traces
+  do not move. Until then, netcode must treat ground built from sine and cosine
+  as "same within tolerance", as `docs/netcode-handoff.md` already says.
+- `src/worldshape.js` builds this mitigation for generated islands: see
+  section 11.
 
 ## 3. Islands never overlap
 
@@ -163,9 +177,10 @@ and that is the same for everyone who plays it.
 - A dock approach is the circle of 40 m around each dock. A starter ship at
   its top speed of 11 m/s coasts 18.8 m to a stop: more than `v / drag`
   (15 m at drag 0.72 /s), because the drive decays at 2.8 /s after thrust is
-  released. `test/world-reach.test.js` pins it. So 40 m leaves room to turn. Both approach circles lie inside
-  x from -39 to 70 m and z from -37 to 46 m. That is at least 26 m inside the
-  square, so no generated island comes within 34.5 m of an approach.
+  released. `test/world-reach.test.js` pins it. So 40 m leaves room to turn.
+  Both approach circles lie inside x from -39 to 70 m and z from -37 to 46 m.
+  That is at least 26 m inside the square, so no generated island comes within
+  34.5 m of an approach.
 - `dockLanding(dock)` in `terrain.js` sets a player down on ground with 1.5 m
   of island top all around. Both docks belong to authored islands, which
   generation never touches, so both keep their landing for every seed. A test
@@ -175,18 +190,18 @@ and that is the same for everyone who plays it.
 
 ## 6. What goes into state later
 
-- Job 2 adds `state.world = { seed }`. The seed is an integer in
+- The wiring step adds `state.world = { seed }`. The seed is an integer in
   `[0, 2^32 - 1]`. Nothing derived from it goes into state: islands are a pure
   function of the seed and the position.
 - Two machines with the same seed and the same `worldgen.js` build the same
   layout, bit for bit. The pinned golden test fails if the hash or the layout
   changes, because such a change moves every saved world.
-- What a server would need (job 2 design input for William, not built now):
-  pick the seed once when it creates a world, outside `step`; save it with the
-  world; send it to each client on join, with a build version so client and
-  server run the same generator; validate any seed it loads (integer, range);
-  run collision from the same descriptors; never accept island geometry or
-  island positions from a client.
+- What a server would need (design input for the wiring step, for William, not
+  built now): pick the seed once when it creates a world, outside `step`; save
+  it with the world; send it to each client on join, with a build version so
+  client and server run the same generator; validate any seed it loads (integer,
+  range); run collision from the same descriptors; never accept island geometry
+  or island positions from a client.
 
 ## 7. Variety that matters for play
 
@@ -239,16 +254,16 @@ measured side by side in Node 24.
 
 - Today `groundAt` and `ceilingAt` scan every island. That is fine for four
   but grows with the world.
-- In job 2 a point query needs only its own cell, because a footprint (and the
-  `1.3 r` bounding test in `groundAt`, at most 0.9 m wider) lies inside its
-  cell. So a query costs one cell (6 hash draws), or the cells of the zone
-  when the point is in a reserved zone, and the triangle tests of one sector.
+- Once wired, a point query needs only its own cell, because a footprint (and
+  the `1.3 r` bounding test in `groundAt`, at most 0.9 m wider) lies inside its
+  cell. So a query costs one cell (6 hash draws), or the cells of the zone when
+  the point is in a reserved zone, and the triangle tests of one sector.
 - Ship contact needs at most 4 cells (a hull is at most about 16 m across).
-- Building island geometry is the real cost. Job 2 should build it once when
-  an island comes into range and cache it behind the same functions. Section 11
-  gives the measured cost and the cache to use.
+- Building island geometry is the real cost. The wiring step should build it
+  once when an island comes into range and cache it behind the same functions.
+  Section 11 gives the measured cost and the cache to use.
 
-## 9. What job 2 has to change
+## 9. What the wiring step has to change
 
 - `src/sim.js`: add `world: { seed }` to `createState`; pass the world to
   ground, ceiling and dock queries. `moor()` and `mooringCheck` share one
@@ -258,16 +273,16 @@ measured side by side in Node 24.
   near the ship.
 - `src/terrain.js`: route `groundAt` and `ceilingAt` by cell: the authored
   islands as now, generated ones through `shapeGroundAt` and `shapeCeilingAt`
-  from a shape cache. Built in job 1c: the generated geometry and both queries
-  (`src/worldshape.js`). Still to do: the cache and the routing.
+  from a shape cache. Built in `src/worldshape.js`: the generated geometry and
+  both queries. Still to do: the cache and the routing.
 - One table, one source: `terrain.js` builds its `islands` from `AUTHORED` (or
   from the zones of `RESERVED`) instead of its own literal list, so the
-  authored numbers exist once. Not done on the job 1 branch on purpose; job 2
-  does it with the golden traces as the check.
+  authored numbers exist once. Not done in the first step on purpose; the wiring
+  step does it with the golden traces as the check.
 - `src/contact.js`: replace the fixed `solids` list with solids of the islands
-  near the ship. Built in job 1c: `shapeTriangles` gives the closed, outward
-  body that a solid needs. Still to do: the bounds and the per-tick choice of
-  nearby solids.
+  near the ship. Built in `src/worldshape.js`: `shapeTriangles` gives the
+  closed, outward body that a solid needs. Still to do: the bounds and the
+  per-tick choice of nearby solids.
 - `src/terrain.js` docks: `dockLanding(dock)` looks for ground on
   `islands[dock.island]` by index. A dock on a generated island needs the
   island by id and the shape ground query instead.
@@ -290,10 +305,10 @@ measured side by side in Node 24.
 - Tests: contact and grapple over generated islands (ground and ceiling over a
   shape are tested in `test/worldshape.test.js`); golden traces must not move,
   because the home region is unchanged.
-- Docs: `docs/netcode-handoff.md` (the `world.seed` field), `docs/architecture.md`
-  and `docs/boundaries.md`.
+- Docs: `docs/netcode-handoff.md` (the `world.seed` field),
+  `docs/architecture.md` and `docs/boundaries.md`.
 
-## 10. The job 1 module
+## 10. The layout module
 
 `src/worldgen.js` has no imports and no module state, and builds no geometry.
 
@@ -317,11 +332,13 @@ measured side by side in Node 24.
 - `cellMargin(r)` returns the margin of section 3. An `r` outside the radius
   band, from 5 to 22 m, or not a number, gets the margin of the largest
   island, 36.22 m. A margin is therefore always from 14.8 to 36.22 m.
-- Every exported function is total: no argument makes it throw or return NaN.
+- Every exported function is total: no argument makes it throw, run the
+  caller's code, or return NaN or another non-finite number. Both test files
+  feed every exported function the same junk list and walk each result.
 - Every call returns fresh objects, so a caller that changes a result cannot
   change a later one.
 
-## 11. The generated island shape (job 1c)
+## 11. The generated island shape
 
 `src/worldshape.js` builds the body of a generated island and answers ground
 and ceiling queries on it. It imports only `worldgen.js`. Nothing in the game
@@ -343,9 +360,11 @@ plain data, or `null` for a malformed descriptor:
 - `tip`: the lowest point, under the centre.
 - `shapeTriangles(shape)` returns the 512 faces of the closed body. Per sector
   there are 11 top faces, 2 rim-to-lip wall faces, then 3 underside faces. The
-  faces share the shape's point arrays, so treat them as read-only.
-- A shape is about 15 KB as JSON (median 14.9 KB, largest 15.3 KB over 302
-  islands). It survives a JSON round trip unchanged, and the faces of a
+  points are fresh copies of the shape's, shared by the faces of one call, so
+  changing a face never changes the shape. A malformed shape gives `[]`.
+- A shape is about 15 KB as JSON. Over 54,114 islands (5 seeds, 120 by 120
+  cells round the origin), the median is 15,218 bytes and the largest 16,060
+  bytes. It survives a JSON round trip unchanged, and the faces of a
   round-tripped shape give the same volume to the last bit.
 
 A descriptor is malformed unless it is an object with these fields:
@@ -362,9 +381,8 @@ for them. They keep `island()` in `terrain.js`.
 ### Bit-exact on every engine
 
 - The module uses only `+`, `-`, `*`, `/`, `Math.floor`, `Math.round`,
-  `>>>`, `&`, `hash32`, comparisons and literals. The test of section 2 strips comments and
-  checks the source for `Math.sin`, `cos`, `tan`, `atan2`, `sqrt`, `hypot`,
-  `pow`, `exp`, `log`, `random`, `**`, `Date` and `performance`.
+  `Math.SQRT1_2`, `>>>`, `&`, `hash32`, comparisons and literals. The scan of
+  section 2 checks it.
 - Sines come from `SINE`, a frozen 32-entry table of `sin(n PI / 16)`. The
   quarter wave (n = 0 to 8) is written as literals. They are the exact closed
   forms (nested square roots of 2), evaluated to 60 digits with Python's
@@ -396,13 +414,13 @@ for them. They keep `island()` in `terrain.js`.
   the four corner blocks of the world (4 by 4 cells each, coordinates about
   1e8 m) and four extreme descriptors (r 5 and 22 at both ends of the height
   band, phase steps 1, 28 and 31):
-  - every vertex lies within `1.26 r + 1e-6 m` of the centre in x-z. The
-    outline reaches 1.26 r exactly at phase step 28, sector 4. Rounding adds
-    to it, and grows with the distance from the origin. Measured over 6,003
-    islands near the origin, the excess is at most 1.6e-13 m. Over 1,454
-    islands in the corner blocks (8 by 8 cells), it is at most 1.0e-8 m, about
-    one unit in the last place of a 1e8 m coordinate. The cell margin's 0.5 m
-    covers this.
+  - every vertex lies within `1.26 r + 1e-6 m` of the centre in x-z. The outline
+    reaches 1.26 r exactly at phase step 28, sector 4. Rounding adds to it, and
+    grows with the distance from the origin. Measured over 6,003 islands near
+    the origin, the excess is at most 1.6e-13 m. Over 1,454 islands far out, it
+    is at most 1.0e-8 m, about one unit in the last place of a 1e8 m coordinate.
+    That sample is 8-by-8 blocks at the four corners and the middle of two
+    edges. The cell margin's 0.5 m covers this.
   - every top vertex lies within `[y - 0.32 r, y + 0.22 r]`. The measured
     range over 6,011 islands is -0.315 r to +0.115 r.
 
@@ -425,7 +443,8 @@ for them. They keep `island()` in `terrain.js`.
 
 - `shapeGroundAt(shape, x, z)` gives the top height, and
   `shapeCeilingAt(shape, x, z)` the underside height. Both return `null` off
-  the body and for bad arguments. They never return NaN.
+  the body and for bad arguments. They never throw and never return NaN or
+  another non-finite number.
 - A query skips points beyond 1.3 r, as `groundAt` does. Then it picks the
   sector by comparing cross products with the table's ray directions (no
   `atan2`). It searches that sector and its two neighbours, in that order,
@@ -443,17 +462,29 @@ for them. They keep `island()` in `terrain.js`.
   tests cannot show that it is needed. With a naive edge test, 4.1 million
   points on shared edges showed no gap. A mutant without the rule passes the
   tests.
-- The shape queries do not check a whole shape. They reject a non-object or a
-  shape whose `rings`, `lip`, `base` or `r` are the wrong type. A shape must
-  come from `islandShape`: a hand-made shape with the right outer types but
-  broken inner arrays can throw.
+- Every shape function accepts any argument, including a shape that comes
+  from a save or a snapshot. `shapeTriangles`, `shapeGroundAt` and
+  `shapeCeilingAt` first copy the shape, reading each field once:
+  - `x`, `y`, `z` and `r` must be numbers and finite;
+  - `rings` must hold 6 rings, and each ring, `lip` and `base` 32 points;
+  - every point, `tip` included, must be an array of three finite numbers.
+  Anything else gives `null`, or `[]` for the faces. Values are checked by
+  type before any arithmetic, so a query never coerces a caller's object or
+  runs its `valueOf`. A getter or a Proxy that throws counts as malformed.
+- `islandShape` reads each descriptor field once in the same way, so a
+  getter cannot pass the check with one value and build with another.
+- A triangle weight or height that overflows (huge but finite coordinates)
+  counts as outside, so a result is always `null` or a finite number.
+- A valid shape gives the same bits as before these checks: the pinned
+  digests (`73f2da70...` for the first island of seed 20261217) did not move.
 
 ### Costs
 
 Measured in Node 24 on a loaded machine (CPU load about 48 % at the time),
-with the first hash. Each figure is the median of 9 runs over 298 islands.
-Only `islandShape` calls the hash, 36 times per island, so the current hash
-adds about 0.15 µs to it (36 calls at 4 ns more each):
+with the first hash and before the queries checked whole shapes. Each figure
+is the median of 9 runs over 298 islands. Only `islandShape` calls the hash,
+36 times per island, so the current hash adds about 0.15 µs to it (36 calls
+at 4 ns more each):
 
 | Operation | Time |
 | --- | --- |
@@ -462,9 +493,16 @@ adds about 0.15 µs to it (36 calls at 4 ns more each):
 | `shapeGroundAt` (400 points per island, on and off the top) | 1.13 µs |
 | `shapeCeilingAt` | 0.50 µs |
 
+- The checked copy makes each query and `shapeTriangles` dearer. Measured
+  against the unchecked code, interleaved, in three runs at 100 % CPU load (278
+  islands, median of 9): `shapeGroundAt` costs 3.4 to 3.6 times as much,
+  `shapeCeilingAt` 4.9 to 6.2 times, and `shapeTriangles` 1.5 to 4.5 times.
+  `islandShape` stays within the noise (0.5 to 1.2 times). The absolute times
+  need a run on an idle machine.
 - Cache: key `seed:id`, or `id` alone while a world has one seed (an id is
-  unique for a seed). A query circle of 300 m held at most 32 islands over
-  500 sample positions. A cache of 64 shapes, evicting the least recently
+  unique for a seed). A query circle of 300 m held at most 36 islands over
+  100,000 sample positions (5 seeds, 20,000 points each within 5 km of the
+  origin). A cache of 64 shapes, evicting the least recently
   used, keeps every island in view plus a margin, at about 1 MB as JSON.
 - A shape is a pure function of its descriptor, so a cache never needs to be
   in state or replicated.
