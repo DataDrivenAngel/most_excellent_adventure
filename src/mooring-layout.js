@@ -4,7 +4,12 @@
 //
 // Not in this module (as debris.js lists its own): the post has no collider and
 // neither the ship nor the player can hit it, there is no pier over open air,
-// and nothing here adds sim state, a command or work in step.
+// and nothing here adds sim state, a command or work in step. So the post is
+// guaranteed to stand outside the berth circle, not outside every moored hull:
+// a ship moored 1-4 m above dock height with its bow out over the island can
+// enclose it (about 1-2 % of berth and heading combinations). The rope is a
+// straight sagging line and can pass through the cliff when the ship moors
+// below dock height.
 import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 
 // How far (m) inside the island's rim a post stands, so its foot is on the top
@@ -12,12 +17,20 @@ import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 const POST_INSET = 1;
 // The nearest rim point is often a rim vertex, which sits on the seam between
 // two ground wedges where groundAt's ray can miss both. Keep the post at least
-// this fraction of a rim segment away from either end.
+// this fraction of a rim segment away from either end. This works around a
+// terrain seam defect (groundOn misses on wedge seams inside the rim, too),
+// which belongs to terrain.js.
 const SEAM_MARGIN = 0.25;
-// Post height (m) above the ground; the line ties off at the top.
+// Post height (m) from its foot; the line ties off at the top.
 export const POST_HEIGHT = 2.2;
-// Ship-local tie points on the starter hull, which has no placed parts: bow,
-// stern and three pairs along the deck edge, from the rib table in ship.js.
+// Radius (m) of the post's foot.
+export const POST_FOOT = 0.16;
+// How far (m) the foot is sunk below the ground at the post's centre. The
+// ground under a foot varies by up to 0.068 m (dock 1), so a foot set on the
+// centre's ground leaves a gap on the downhill side.
+const POST_SINK = 0.07;
+// Ship-local tie points on the starter hull: bow, stern and three pairs along
+// the deck edge, from the rib table in ship.js.
 export const STARTER_CLEATS = [
   { x: 5.2, y: 0.3, z: 0 },
   { x: 3, y: 0, z: 1.55 },
@@ -32,15 +45,15 @@ export const STARTER_CLEATS = [
 const finite = (...values) => values.every(Number.isFinite);
 
 // The point of the dock island's rim nearest the dock (kept SEAM_MARGIN off the
-// segment ends), pulled POST_INSET toward the island centre, on the ground
-// there. Works for any dock with an island.
+// segment ends), pulled POST_INSET toward the island centre, its foot sunk
+// POST_SINK into the ground there. Works for any dock with an island.
 export function dockPost(index) {
   if (!Number.isInteger(index) || index < 0 || index >= docks.length) return null;
   const dock = docks[index];
   const land = islands[dock.island];
   if (!land) return null;
   const point = inland(land, nearestRim(land, dock.x, dock.z));
-  return point && { ...point, height: POST_HEIGHT };
+  return point && { ...point, y: point.y - POST_SINK, height: POST_HEIGHT };
 }
 
 // The tie point at the shore nearest (x, z): the rim point of the island whose
@@ -118,20 +131,21 @@ function toWorld(ship, x, y, z) {
 }
 
 // Tie points in ship-local metres: every placed part with a finite position,
-// else the starter's cleats when the starter hull is fitted, else none.
+// and on the starter hull its cleats too, so a piece on the far rail or the
+// upper level never takes the rope from the near rail.
 function tiePoints(parts) {
   const placed = [];
   for (const p of Object.values(parts)) {
     if (p && finite(p.x, p.z, p.y ?? 0)) placed.push({ x: p.x, y: p.y ?? 0, z: p.z });
   }
-  if (placed.length > 0) return placed;
-  return parts.hull?.type === "hull" ? STARTER_CLEATS : [];
+  return parts.hull?.type === "hull" ? [...STARTER_CLEATS, ...placed] : placed;
 }
 
 // The line from the moored hull to its dock's post, or null when not moored or
 // when the state cannot give finite numbers. The dock is the one nearest the
 // berth. The line starts at the tie point nearest the post top; on a tie the
-// first point in tiePoints order wins (Object.values order for placed parts).
+// first point in tiePoints order wins (cleats first, then Object.values order
+// for placed parts).
 export function mooringLine(state) {
   const ship = state?.ship;
   if (!ship?.moored || !ship.parts || typeof ship.parts !== "object" || !ship.pos) return null;

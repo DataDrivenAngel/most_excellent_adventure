@@ -197,6 +197,12 @@ engines idle.
   the island's edge: you fall, then stand again on the landing of the dock
   nearest your ship.
 
+## Known limits
+
+- **Mooring rope through rock:** moored below dock height (the berth allows
+  down to 4 m below), the rope from the hull to the post can run through the
+  island's cliff. That is expected for now.
+
 ## When something feels wrong
 
 Note the step, the keys you pressed and what you expected. Sailing feel (leeway
