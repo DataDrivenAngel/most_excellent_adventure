@@ -123,7 +123,8 @@ function footEdgeGaps(post) {
   const gaps = [];
   for (let k = 0; k < 64; k++) {
     const a = (k * 2 * Math.PI) / 64;
-    const ground = groundAt(post.x + layout.POST_FOOT * Math.cos(a), post.z + layout.POST_FOOT * Math.sin(a));
+    const r = layout.POST_FOOT;
+    const ground = groundAt(post.x + r * Math.cos(a), post.z + r * Math.sin(a));
     if (ground !== null && ground < post.y) gaps.push(post.y - ground);
   }
   return gaps;
@@ -153,6 +154,7 @@ const plane =
   (slope, missing = () => false) =>
   (x, z) =>
     missing(x, z) ? null : -slope * x;
+const footOn = (slope, missing) => layout.postFoot(0, 0, plane(slope, missing));
 
 test("a post's foot sits below the lowest ground round its edge", () => {
   const flat = layout.postFoot(0, 0, plane(0));
@@ -167,19 +169,20 @@ test("a post's foot sits below the lowest ground round its edge", () => {
 
 test("missing ground round a foot is skipped, and with none the centre ground decides", () => {
   // Half the edge over open air: the foot follows the ground that is there.
-  const downhillGone = layout.postFoot(0, 0, plane(0.5, (x) => x > 0.01));
+  const downhillGone = footOn(0.5, (x) => x > 0.01);
   assert.ok(Number.isFinite(downhillGone));
   assert.ok(downhillGone < 0, "never above the centre ground");
-  const uphillGone = layout.postFoot(0, 0, plane(0.5, (x) => x < -0.01));
+  const uphillGone = footOn(0.5, (x) => x < -0.01);
   assert.ok(uphillGone < -0.5 * layout.POST_FOOT, `downhill edge kept: foot ${uphillGone}`);
   // The edge entirely over open air: as on flat ground at the centre's height.
-  const ringGone = layout.postFoot(0, 0, plane(0.5, (x, z) => Math.hypot(x, z) > 0.01));
+  const ringGone = footOn(0.5, (x, z) => Math.hypot(x, z) > 0.01);
   assert.equal(ringGone, layout.postFoot(0, 0, plane(0)));
   // Non-numbers are missing ground, not NaN feet.
   const nan = layout.postFoot(0, 0, (x, z) => (Math.hypot(x, z) > 0.01 ? Number.NaN : 0));
   assert.equal(nan, layout.postFoot(0, 0, plane(0)));
   // No ground at the centre: no post.
-  assert.equal(layout.postFoot(1, 0, plane(0.5, (x) => x > 0.5)), null);
+  const centreGone = plane(0.5, (x) => x > 0.5);
+  assert.equal(layout.postFoot(1, 0, centreGone), null);
 });
 
 test("each post stands clear of the island's triangle seams", () => {
@@ -306,7 +309,10 @@ test("a starter with one placed piece still ties off from its near rail", () => 
         s.ship.yaw = (k * Math.PI) / 8;
         const line = layout.mooringLine(s);
         const label = `dock ${index} ${p.type}@${p.x},${p.y},${p.z} r${p.rotation} yaw step ${k}`;
-        assert.ok(line.length <= lengths[k] + 1e-9, `${label}: ${line.length} m, bare ${lengths[k]} m`);
+        assert.ok(
+          line.length <= lengths[k] + 1e-9,
+          `${label}: ${line.length} m, bare ${lengths[k]} m`,
+        );
         // Cleats and the placed piece together: the nearest of all of them.
         near(line.from, nearestCandidate(s.ship, line.to), label);
       }
