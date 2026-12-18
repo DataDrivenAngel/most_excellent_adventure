@@ -202,23 +202,67 @@ function outcomes(s) {
   };
 }
 
+// Every line the grid below must reach, so no assertion on a line goes quiet.
+const PROMPT_LINES = [
+  "G · Moor",
+  "Moor",
+  "G · Moor at the shore",
+  "Moor at the shore",
+  "G · Cast off",
+  "G · Cast off (or throttle up)",
+  "Throttle up to cast off",
+  "Let go, then throttle up to cast off",
+  "Too fast to moor · S brakes",
+  "Too fast to moor · pull back to brake",
+  "Too high to moor",
+  "Too low to moor",
+  "Closer to moor",
+];
+
+// A pose off dock d with the helm taken or not, free, moored with the keys let
+// go ("armed") or moored with lift held ("held"); null where it cannot moor.
+function promptPose(d, dx, dy, speed, pilot, berth) {
+  const s = createState();
+  s.ship.pos.set(d.x + dx, d.y + dy, d.z);
+  s.ship.vel.set(0, 0, speed);
+  if (pilot) toggleHelm(s);
+  if (berth === "free") return s;
+  if (!moor(s)) return null;
+  step(s, berth === "armed" ? {} : { lift: 1 });
+  return s.ship.moored ? s : null;
+}
+
+// The moor and cast-off lines against the check and what G or throttle would do.
+function assertMoorLine(s, check, o, text, at) {
+  if (/^(G · )?Moor$/.test(text)) assert.equal(check.kind, "dock", at);
+  if (/^(G · )?Moor at the shore$/.test(text)) assert.equal(check.kind, "shore", at);
+  if (/^(G · )?Moor( at the shore)?$/.test(text)) assert.ok(o.gMoors && !s.ship.moored, at);
+  if (text === "G · Cast off") assert.ok(s.ship.moored && !o.gMoors && !o.throttleNow, at);
+  if (/^(G · Cast off \(or throttle up\)|Throttle up to cast off)$/.test(text))
+    assert.ok(!o.gMoors && o.throttleNow, at);
+  if (text === "Let go, then throttle up to cast off")
+    assert.ok(!o.throttleNow && o.throttleLater, at);
+}
+
+// The lines that explain a refused moor, against the check's reason.
+function assertRefusalLine(check, o, text, at) {
+  if (/^Too (fast|high|low) to moor\b|^Closer to moor$/.test(text)) assert.ok(!o.gMoors, at);
+  if (text === "Too high to moor") assert.ok(check.reason === "height" && check.rise > 0, at);
+  if (text === "Too low to moor") assert.ok(check.reason === "height" && check.rise < 0, at);
+  if (/^Too fast to moor\b/.test(text)) assert.equal(check.reason, "fast", at);
+  if (text === "Closer to moor") assert.equal(check.reason, "far", at);
+}
+
 test("every prompt line and button label is true of what G or throttle would do that tick", () => {
   const lines = new Set();
   for (const d of docks)
     for (let dx = -4 * d.r; dx <= 4 * d.r; dx += d.r / 2)
       for (const dy of [-6, 0, 6])
-        for (const speed of [0, 3])
+        for (const speed of [0, MAX_SPEED + 1])
           for (const pilot of [true, false])
             for (const berth of ["free", "armed", "held"]) {
-              const s = createState();
-              s.ship.pos.set(d.x + dx, d.y + dy, d.z);
-              s.ship.vel.set(0, 0, speed);
-              if (pilot) toggleHelm(s);
-              if (berth !== "free") {
-                if (!moor(s)) continue;
-                step(s, berth === "armed" ? {} : { lift: 1 });
-                if (!s.ship.moored) continue;
-              }
+              const s = promptPose(d, dx, dy, speed, pilot, berth);
+              if (!s) continue;
               const check = mooringCheck(s);
               const o = outcomes(s);
               for (const touch of [false, true]) {
@@ -227,25 +271,11 @@ test("every prompt line and button label is true of what G or throttle would do 
                 lines.add(line);
                 const at = `${dx},${dy} @${speed} ${pilot ? "pilot" : "nobody"} ${berth} ${touch ? "touch" : "keys"}: "${line}"`;
                 if (!pilot) assert.deepEqual([line, button], [null, null], at);
-                if (line === "G · Moor" || line === "Moor")
-                  assert.ok(o.gMoors && !s.ship.moored, at);
-                if (line === "G · Cast off")
-                  assert.ok(s.ship.moored && !o.gMoors && !o.throttleNow, at);
-                if (/^(G · Cast off \(or throttle up\)|Throttle up to cast off)$/.test(line ?? ""))
-                  assert.ok(!o.gMoors && o.throttleNow, at);
-                if (line === "Let go, then throttle up to cast off")
-                  assert.ok(!o.throttleNow && o.throttleLater, at);
-                if (/^Too (fast|high|low) to moor$|^Closer to moor$/.test(line ?? ""))
-                  assert.ok(!o.gMoors, at);
-                if (line === "Too high to moor")
-                  assert.ok(check.reason === "height" && check.rise > 0, at);
-                if (line === "Too low to moor")
-                  assert.ok(check.reason === "height" && check.rise < 0, at);
-                if (line === "Too fast to moor") assert.equal(check.reason, "fast", at);
-                if (line === "Closer to moor") assert.equal(check.reason, "far", at);
+                assertMoorLine(s, check, o, line ?? "", at);
+                assertRefusalLine(check, o, line ?? "", at);
                 if (button === "Moor") assert.ok(o.gMoors, at);
                 if (button === "Cast off") assert.ok(s.ship.moored && !o.gMoors, at);
               }
             }
-  assert.ok(lines.size >= 10, `fixture: ${lines.size} distinct lines`);
+  for (const line of PROMPT_LINES) assert.ok(lines.has(line), `fixture: reaches "${line}"`);
 });
