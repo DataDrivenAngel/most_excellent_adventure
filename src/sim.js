@@ -66,7 +66,8 @@ const MOOR_MAX_RISE = 4;
 const SHORE_REACH = 6;
 // Margin (m) on the island skip in nearestShore, far above rounding error.
 const SKIP_SLACK = 0.01;
-// The dock posts are fixed by the terrain, so they are found once.
+// The dock lamp spots (each a dock's old post) are fixed by the terrain, so
+// they are found once.
 const posts = docks.map((_, i) => dockPost(i));
 // Closing speed (m/s) above which a contact counts as an impact and shows on
 // the HUD; parts.damage only removes health above HARMLESS_SPEED.
@@ -101,15 +102,15 @@ const CHARGE_PER_FUEL = 1;
 // returns plain data. A ship inside a dock's berth (horizontally) is checked
 // against that dock, kind "dock": dock is its index in docks, radius its berth
 // radius, distance the horizontal distance to its centre, rise the ship height
-// minus the dock height, anchor the top of its mooring post. Otherwise, for a
-// ship whose origin is over no island's top (see shoreAnchors), a shore in
-// reach (see SHORE_REACH) is checked, kind "shore": dock null, radius
-// SHORE_REACH, distance the hull's gap to the rim, rise the ship height minus
-// the ground at the shore anchor, anchor that point. With neither, reason is
-// "far" with the nearest dock's numbers and kind and anchor null. speed is the
-// ship speed. reason is the first failed limit ("moored", "foundered",
-// "invalid", "no-dock", "far", "height", "fast"), else "ok". Every limit is
-// inclusive.
+// minus the dock height, anchor a fixed legacy point, the old post's top, which
+// nothing draws or ties to. Otherwise, for a ship whose origin is over no
+// island's top (see shoreAnchors), a shore in reach (see SHORE_REACH) is
+// checked, kind "shore": dock null, radius SHORE_REACH, distance the hull's gap
+// to the rim, rise the ship height minus the ground at the shore anchor, anchor
+// that point. With neither, reason is "far" with the nearest dock's numbers and
+// kind and anchor null. speed is the ship speed. reason is the first failed
+// limit ("moored", "foundered", "invalid", "no-dock", "far", "height", "fast"),
+// else "ok". Every limit is inclusive.
 export function mooringCheck(state) {
   const { ship } = state;
   const check = berthCheck(ship);
