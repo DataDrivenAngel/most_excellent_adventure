@@ -14,8 +14,10 @@ import test from "node:test";
 // width the footer keeps its two centred rows.
 //
 // The test resolves the cascade for each footer in index.html and its hint
-// spans at a list of widths, as a browser would: every top-level rule and
-// every media block in source order, `!important`, specificity, then order.
+// spans at a fixed list of widths and at every width the sheet's own width
+// conditions name, one below and one above, as a browser would: every
+// top-level rule and every media block in source order, `!important`,
+// specificity, then order.
 // A media feature other than the width (height, pointer, orientation) is a
 // switch: the test lists every such feature by evaluating every part of every
 // media query, skipping none, then resolves the cascade with each combination
@@ -814,7 +816,7 @@ const inMedia = (query, declaration) =>
   `${css}\n@media ${query} {\n  footer { ${declaration}; }\n}\n`;
 
 const MUTANTS = [
-  // The four the old test let through.
+  // A later or extra rule that undoes the clip.
   [
     "a later nowrap at 820px",
     () => replace(css, AT_820, AT_820.replace(" }", " flex-wrap: nowrap; }")),
@@ -835,7 +837,7 @@ const MUTANTS = [
     () => replace(css, SPAN_RULE, `${SPAN_RULE}\n  footer > span { height: auto; }`),
     "hint height auto",
   ],
-  // Five the old test rejected; same layout.
+  // Other ways to write the same layout.
   ["overflow: clip", () => replace(css, CLIP_RULE, CLIP_RULE.replace("hidden", "clip")), null],
   ["range syntax", () => withClipQuery("(width > 740px)"), null],
   [
@@ -853,7 +855,7 @@ const MUTANTS = [
     () => replace(css, CLIP_RULE, CLIP_RULE.replace("footer {", "#foot, #flight {")),
     null,
   ],
-  // The reviewer's #foot forms leave the flight footer out.
+  // Clipping or wrapping only #foot leaves #flight out.
   [
     "#foot alone for the clip rule",
     () => replace(css, CLIP_RULE, CLIP_RULE.replace("footer {", "#foot {")),
