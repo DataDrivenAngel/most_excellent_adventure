@@ -49,10 +49,17 @@ export const LANDING = {
 // m: the sim puts the pilot on the landing point itself; this only absorbs rounding.
 export const LANDING_TOLERANCE = 0.01;
 
-// Index of the island whose top spans the point horizontally, or -1. A top's
-// rim reaches at most 1.26 radii from its centre (see terrain.js island()).
+// True when (x, z) lies in the triangle seen from above, edges included.
+function over([a, b, c], x, z) {
+  const side = (p, q) => (q.x - p.x) * (z - p.z) - (q.z - p.z) * (x - p.x);
+  const s = [side(a, b), side(b, c), side(c, a)];
+  return !(s.some((v) => v < 0) && s.some((v) => v > 0));
+}
+
+// Index of the island whose top is under the point, or -1. The top is the
+// island's own wedge faces, which terrain.js exports and groundAt reads.
 export const islandAt = ({ x, z }) =>
-  islands.findIndex((land) => Math.hypot(x - land.x, z - land.z) <= land.r * 1.26);
+  islands.findIndex((land) => land.wedges.some((faces) => faces.some((t) => over(t, x, z))));
 
 // Fails unless the point is on the island of the dock at `place` and within
 // LANDING_TOLERANCE of that dock's landing.
