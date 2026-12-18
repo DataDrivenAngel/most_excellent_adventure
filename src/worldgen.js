@@ -76,15 +76,20 @@ function fmix32(h) {
   return h >>> 0;
 }
 
+// A non-number counts as 0, so no argument can throw or run caller code; a
+// number counts as its 32-bit integer, as ^ reads it.
+const word = (value) => (typeof value === "number" ? value : 0);
 const fold = (h, value) => fmix32(((h ^ value) + GOLDEN) >>> 0);
-const mixIn = (h, value, key) => fold(h, fmix32((value ^ key) >>> 0));
+const mixIn = (h, value, key) => fold(h, fmix32((word(value) ^ key) >>> 0));
 
-// Unsigned 32-bit hash of (seed, cx, cz, index). Integer ops only. Each
-// coordinate is mixed on its own before it meets the state, and the seed is
-// folded in last, so no change of seed can undo a fixed change of one
-// coordinate: a sibling seed is not a rearranged world (see the design note).
+// Unsigned 32-bit hash of (seed, cx, cz, index), for any arguments. Integer
+// ops only. Each coordinate is mixed on its own before it meets the state, and
+// the seed is folded in last, so no change of seed can undo a fixed change of
+// one coordinate: a sibling seed is not a rearranged world (see the design
+// note).
 export function hash32(seed, cx, cz, index) {
-  return fold(mixIn(mixIn(mixIn(0, cx, KEY_CX), cz, KEY_CZ), index, KEY_INDEX), seed);
+  const inner = mixIn(mixIn(mixIn(0, cx, KEY_CX), cz, KEY_CZ), index, KEY_INDEX);
+  return fold(inner, word(seed));
 }
 
 const isSeed = (seed) => Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
@@ -96,9 +101,11 @@ const isHome = (cx, cz) => cx >= HOME_MIN && cx <= HOME_MAX && cz >= HOME_MIN &&
 // survives a JSON round trip.
 const cellIndex = (v) => Math.floor(v / CELL_SIZE) + 0;
 
-// Distance an island keeps from every edge of its own cell.
+// Distance an island keeps from every edge of its own cell. A non-number or
+// non-finite radius gets the margin of the largest island.
 export function cellMargin(r) {
-  return FOOTPRINT * r + SHIP_GAP / 2 + EDGE_SLACK;
+  const radius = Number.isFinite(r) ? r : MAX_RADIUS;
+  return FOOTPRINT * radius + SHIP_GAP / 2 + EDGE_SLACK;
 }
 
 // The cell holding a world position, or null for a non-number, non-finite or

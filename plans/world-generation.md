@@ -260,6 +260,12 @@ measured side by side in Node 24.
   `home:3`, table order), then generated islands by cell, `cz` ascending, then
   `cx` ascending. Invalid arguments return `[]`. `radius` must be a finite
   number from 0 to 1000 m, which caps one call at 484 cells.
+- `hash32(seed, cx, cz, index)` is the one hash (section 2); `worldshape.js`
+  imports it. Any arguments are accepted: a non-number counts as 0 and a
+  number as its 32-bit integer, so nothing throws or runs caller code.
+- `cellMargin(r)` returns the margin of section 3; a non-number or non-finite
+  `r` gets the margin of the largest island, 36.22 m.
+- Every exported function is total: no argument makes it throw or return NaN.
 - Every call returns fresh objects, so a caller that changes a result cannot
   change a later one.
 
