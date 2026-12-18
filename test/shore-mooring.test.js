@@ -116,6 +116,7 @@ test("every island, eight bearings: a slow pilot moors at the shore and is held"
       assert.equal(check.reason, "ok", label);
       assert.equal(check.kind, "shore", label);
       assert.equal(check.anchor && shoreIsland(check.anchor), index, label);
+      assert.equal(groundAt(s.ship.pos.x, s.ship.pos.z), null, `${label}: moored over the top`);
       const health = total(s);
       const episode = json(s.ship.dockContact);
       assert.equal(moor(s), true, label);
