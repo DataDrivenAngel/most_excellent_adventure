@@ -629,7 +629,7 @@ function fly(ship, time, { thrust = 0, steer = 0, lift = 0 }) {
   }
   // Rudder authority scales with apparent airflow over the control surface: a
   // ship moving fast (or in a strong breeze) answers the helm fully, a near-
-  // stationary one only weakly. At the flight trials' airspeeds airflow exceeds
+  // stationary one keeps RUDDER_FLOOR (78%) of it. At the flight trials' airspeeds airflow exceeds
   // RUDDER_FULL, so authority is 1 and their steering is unchanged.
   const airflow = apparentSpeed(apparentWind(ship.wind, { x: ship.vel.x, z: ship.vel.z }));
   const authority = Math.max(RUDDER_FLOOR, Math.min(1, airflow / RUDDER_FULL));
