@@ -13,9 +13,10 @@ import {
   toggleHelm,
   unmoor,
 } from "../src/sim.js";
+import { dockLanding, docks } from "../src/terrain.js";
 
 // A RECORD of what `step` does today when the ship's pose turns non-finite with
-// a player aboard, not a rule it should keep. Nothing in the sim refuses such a
+// a player aboard or ashore nearby, not a rule it should keep. Nothing in the sim refuses such a
 // pose (docs/netcode-handoff.md); when something does, edit this table.
 //
 // Each row sets one ship field to +Infinity, -Infinity and NaN in turn, then
@@ -25,8 +26,9 @@ import {
 // tick N and step keeps going to tick 120). One outcome stands for all three
 // values; an array gives them in the order +Infinity, -Infinity, NaN.
 //
-// The ship is moored, cast off, or foundered (cast off, then its root part
-// lost). A wreck takes no pilot, so no row puts one at its helm.
+// The pose is the ship's position, velocity, yaw, bank, turn rate and bank
+// rate (rollRate). The ship is moored, cast off, or foundered (cast off, then
+// its root part lost). A wreck takes no pilot, so no row puts one at its helm.
 
 const TICKS = 120;
 const VALUES = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN];
@@ -40,6 +42,7 @@ const FIELDS = [
   ["yaw"],
   ["bank"],
   ["turn"],
+  ["rollRate"],
 ];
 
 function stand(s, x, y, z) {
@@ -101,9 +104,20 @@ const STATES = {
       return Boolean(s.player.climb?.ledge);
     },
   },
+  "standing ashore": {
+    enter: (s) => {
+      const landing = dockLanding(docks[0]);
+      s.player.pos.set(landing.x, landing.y, landing.z);
+      s.player.vel.set(0, 0, 0);
+      s.player.grounded = true;
+      s.player.onIsland = true;
+      settle(s, 3);
+      return s.player.grounded && s.player.onIsland;
+    },
+  },
 };
 
-function aboard(name, ship, hull) {
+function setUp(name, ship, hull) {
   const { enter } = STATES[name];
   const s = createState();
   if (hull) install(s, hull(), true);
@@ -128,7 +142,7 @@ function aboard(name, ship, hull) {
 const finite = (v) => [v.x, v.y, v.z].every(Number.isFinite);
 
 function outcome(name, ship, hull, field, value) {
-  const s = aboard(name, ship, hull);
+  const s = setUp(name, ship, hull);
   if (field.length === 2) s.ship[field[0]][field[1]] = value;
   else s.ship[field[0]] = value;
   const input = STATES[name].input ?? {};
@@ -147,124 +161,63 @@ function outcome(name, ship, hull, field, value) {
 const castOffAtHelm = {
   pos: [["non-finite from 1", "non-finite from 1", "throws 2"], "throws 3"],
   vel: [["non-finite from 1", "non-finite from 1", "throws 2"], "throws 2", "throws 2"],
+  yaw: "throws 2",
+  turn: "throws 2",
+  roll: "throws 2",
 };
 const climbCastOff = (tick) => ({
   pos: [[`throws ${tick}`, `throws ${tick}`, "throws 2"], "throws 3"],
   vel: [[`throws ${tick}`, `throws ${tick}`, "throws 2"], "throws 2", "throws 2"],
+  yaw: "throws 2",
+  turn: "throws 2",
+  roll: "throws 2",
 });
-// A wreck at -Infinity height is below the altitude floor, so the recovery
-// puts it back at its dock on the first tick, player and all.
-const wreckHeight = (other) => [other, "finite", other];
-const onWreck = {
-  pos: ["throws 1", wreckHeight("throws 1")],
+const allThrow = {
+  pos: "throws 1",
   vel: "throws 1",
   yaw: "throws 1",
   turn: "throws 1",
+  roll: "throws 1",
 };
+const mooredFoot = (roll) => ({
+  pos: "throws 1",
+  vel: "finite",
+  yaw: "throws 1",
+  turn: "finite",
+  roll,
+});
+const mooredHeld = (yaw, roll) => ({ pos: "finite", vel: "finite", yaw, turn: "finite", roll });
+// A wreck at -Infinity height is below the altitude floor, so the recovery
+// puts it back at its dock on the first tick, player and all.
+const wreckHeight = (other) => [other, "finite", other];
+const onWreck = { ...allThrow, pos: ["throws 1", wreckHeight("throws 1")] };
 const climbWreck = (tick) => {
-  const { pos, vel } = climbCastOff(tick);
-  return { pos: [pos[0], wreckHeight("throws 3")], vel, yaw: "throws 2", turn: "throws 2" };
+  const record = climbCastOff(tick);
+  return { ...record, pos: [record.pos[0], wreckHeight("throws 3")] };
 };
 
-// pos and vel list x, y, z; a two-item pos list means z repeats x.
+// pos and vel list x, y, z; a two-item pos list means z repeats x. roll is
+// rollRate; bank behaves as yaw in every row.
 const ROWS = [
-  [
-    "at the helm",
-    "moored",
-    null,
-    { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
-  ],
-  ["at the helm", "cast off", null, { ...castOffAtHelm, yaw: "throws 2", turn: "throws 2" }],
-  [
-    "walking the deck",
-    "moored",
-    null,
-    { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "walking the deck",
-    "cast off",
-    null,
-    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
-  ],
-  [
-    "airborne over the deck",
-    "moored",
-    null,
-    { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "airborne over the deck",
-    "cast off",
-    null,
-    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
-  ],
-  [
-    "pulled in by a new rope",
-    "moored",
-    null,
-    { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "pulled in by a new rope",
-    "cast off",
-    null,
-    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
-  ],
-  [
-    "on a locked rope",
-    "moored",
-    null,
-    { pos: "finite", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "on a locked rope",
-    "moored",
-    lookout,
-    { pos: "throws 1", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "on a locked rope",
-    "cast off",
-    null,
-    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
-  ],
-  [
-    "reeling out a rope",
-    "moored",
-    null,
-    { pos: "finite", vel: "finite", yaw: "throws 1", turn: "finite" },
-  ],
-  [
-    "reeling out a rope",
-    "cast off",
-    null,
-    { pos: "throws 1", vel: "throws 1", yaw: "throws 1", turn: "throws 1" },
-  ],
-  [
-    "climbing a ladder",
-    "moored",
-    lookout,
-    { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
-  ],
-  [
-    "climbing a ladder",
-    "cast off",
-    lookout,
-    { ...climbCastOff(60), yaw: "throws 2", turn: "throws 2" },
-  ],
-  [
-    "pulling up a ledge",
-    "moored",
-    null,
-    { pos: "finite", vel: "finite", yaw: "throws 2", turn: "finite" },
-  ],
-  [
-    "pulling up a ledge",
-    "cast off",
-    null,
-    { ...climbCastOff(38), yaw: "throws 2", turn: "throws 2" },
-  ],
+  ["at the helm", "moored", null, mooredHeld("throws 2", "non-finite from 1")],
+  ["at the helm", "cast off", null, castOffAtHelm],
+  ["walking the deck", "moored", null, mooredFoot("non-finite from 1")],
+  ["walking the deck", "cast off", null, allThrow],
+  ["airborne over the deck", "moored", null, mooredFoot("throws 55")],
+  ["airborne over the deck", "cast off", null, allThrow],
+  ["pulled in by a new rope", "moored", null, mooredFoot("throws 1")],
+  ["pulled in by a new rope", "cast off", null, allThrow],
+  ["on a locked rope", "moored", null, mooredHeld("throws 1", "throws 1")],
+  ["on a locked rope", "moored", lookout, mooredFoot("throws 1")],
+  ["on a locked rope", "cast off", null, allThrow],
+  ["reeling out a rope", "moored", null, mooredHeld("throws 1", "throws 1")],
+  ["reeling out a rope", "cast off", null, allThrow],
+  ["climbing a ladder", "moored", lookout, mooredHeld("throws 2", "non-finite from 1")],
+  ["climbing a ladder", "cast off", lookout, climbCastOff(60)],
+  ["pulling up a ledge", "moored", null, mooredHeld("throws 2", "non-finite from 1")],
+  ["pulling up a ledge", "cast off", null, climbCastOff(38)],
+  ["standing ashore", "moored", null, mooredHeld("throws 1", "finite")],
+  ["standing ashore", "cast off", null, allThrow],
   ["walking the deck", "foundered", null, onWreck],
   ["airborne over the deck", "foundered", null, onWreck],
   ["pulled in by a new rope", "foundered", null, onWreck],
@@ -272,15 +225,15 @@ const ROWS = [
   ["reeling out a rope", "foundered", null, onWreck],
   ["climbing a ladder", "foundered", lookout, climbWreck(60)],
   ["pulling up a ledge", "foundered", null, climbWreck(38)],
+  ["standing ashore", "foundered", null, onWreck],
 ];
 
-function expected({ pos, vel, yaw, turn }) {
+function expected({ pos, vel, yaw, turn, roll }) {
   const axes = (list) => {
     if (!Array.isArray(list)) return [list, list, list];
     return list.length === 2 ? [list[0], list[1], list[0]] : list;
   };
-  // Bank behaves as yaw in every row.
-  return [...axes(pos), ...axes(vel), yaw, yaw, turn];
+  return [...axes(pos), ...axes(vel), yaw, yaw, turn, roll];
 }
 
 for (const [name, ship, hull, record] of ROWS) {
