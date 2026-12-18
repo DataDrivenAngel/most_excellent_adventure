@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WIND } from "../src/aero.js";
 import { lookout } from "../src/hull.js";
 import {
   attach,
@@ -13,11 +14,12 @@ import {
   toggleHelm,
   unmoor,
 } from "../src/sim.js";
-import { dockLanding, docks } from "../src/terrain.js";
+import { dockLanding, docks, groundAt, islands } from "../src/terrain.js";
 
 // A RECORD of what `step` does today when the ship's pose turns non-finite with
-// a player aboard or ashore nearby, not a rule it should keep. Nothing in the sim refuses such a
-// pose (docs/netcode-handoff.md); when something does, edit this table.
+// a player aboard or ashore, not a rule it should keep. Nothing in the sim
+// refuses such a pose (docs/netcode-handoff.md); when something does, edit
+// this table.
 //
 // Each row sets one ship field to +Infinity, -Infinity and NaN in turn, then
 // steps 120 ticks. An outcome is "finite" (the player's position and velocity
@@ -27,8 +29,9 @@ import { dockLanding, docks } from "../src/terrain.js";
 // values; an array gives them in the order +Infinity, -Infinity, NaN.
 //
 // The pose is the ship's position, velocity, yaw, bank, turn rate and bank
-// rate (rollRate). The ship is moored, cast off, or foundered (cast off, then
-// its root part lost). A wreck takes no pilot, so no row puts one at its helm.
+// rate (rollRate). The ship is moored at a dock, moored at a shore, cast off,
+// or foundered (cast off, then its root part lost). A wreck takes no pilot, so
+// no row puts one at its helm.
 
 const TICKS = 120;
 const VALUES = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN];
@@ -51,6 +54,28 @@ function stand(s, x, y, z) {
   const bow = local.clone().set(0, 0, 1);
   const up = local.clone().set(0, 1, 0);
   player.pos.copy(local.applyAxisAngle(bow, ship.bank).applyAxisAngle(up, ship.yaw).add(ship.pos));
+}
+
+function rimAlong(land, a) {
+  let r = 0;
+  while (groundAt(land.x + (r + 0.05) * Math.cos(a), land.z + (r + 0.05) * Math.sin(a)) !== null)
+    r += 0.05;
+  return r;
+}
+
+// Brings the ship alongside the rim of island 1, bow to the rock, with the
+// player on the same spot of the deck.
+function alongside(s) {
+  const land = islands[1];
+  const a = Math.PI / 32;
+  const rim = rimAlong(land, a);
+  const local = deckLocal(s.ship, s.player.pos);
+  s.ship.wind.set(WIND.x, 0, WIND.z);
+  const top = groundAt(land.x + (rim - 1) * Math.cos(a), land.z + (rim - 1) * Math.sin(a));
+  s.ship.pos.set(land.x + (rim + 4.5) * Math.cos(a), top + 1, land.z + (rim + 4.5) * Math.sin(a));
+  s.ship.altitude = top + 1;
+  s.ship.yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+  stand(s, local.x, local.y, local.z);
 }
 
 function settle(s, ticks, input = {}) {
@@ -121,9 +146,12 @@ function setUp(name, ship, hull) {
   const { enter } = STATES[name];
   const s = createState();
   if (hull) install(s, hull(), true);
+  const moored = ship.startsWith("moored");
+  if (ship === "moored at a shore") alongside(s);
   assert.ok(moor(s), "the ship moors at the start");
+  assert.equal(s.ship.moored.kind, ship === "moored at a shore" ? "shore" : "dock");
   settle(s, 5);
-  if (ship !== "moored") {
+  if (!moored) {
     unmoor(s);
     settle(s, 30);
   }
@@ -133,7 +161,7 @@ function setUp(name, ship, hull) {
     assert.ok(s.ship.foundered, "the ship founders");
   }
   assert.ok(enter(s), `the player is ${name}`);
-  assert.equal(Boolean(s.ship.moored), ship === "moored");
+  assert.equal(Boolean(s.ship.moored), moored);
   assert.equal(Boolean(s.ship.foundered), ship === "foundered");
   assert.ok(Number.isFinite(deckLocal(s.ship, s.player.pos).y), "the setup is finite");
   return s;
@@ -199,24 +227,24 @@ const climbWreck = (tick) => {
 // pos and vel list x, y, z; a two-item pos list means z repeats x. roll is
 // rollRate; bank behaves as yaw in every row.
 const ROWS = [
-  ["at the helm", "moored", null, mooredHeld("throws 2", "non-finite from 1")],
+  ["at the helm", "moored at a dock", null, mooredHeld("throws 2", "non-finite from 1")],
   ["at the helm", "cast off", null, castOffAtHelm],
-  ["walking the deck", "moored", null, mooredFoot("non-finite from 1")],
+  ["walking the deck", "moored at a dock", null, mooredFoot("non-finite from 1")],
   ["walking the deck", "cast off", null, allThrow],
-  ["airborne over the deck", "moored", null, mooredFoot("throws 55")],
+  ["airborne over the deck", "moored at a dock", null, mooredFoot("throws 55")],
   ["airborne over the deck", "cast off", null, allThrow],
-  ["pulled in by a new rope", "moored", null, mooredFoot("throws 1")],
+  ["pulled in by a new rope", "moored at a dock", null, mooredFoot("throws 1")],
   ["pulled in by a new rope", "cast off", null, allThrow],
-  ["on a locked rope", "moored", null, mooredHeld("throws 1", "throws 1")],
-  ["on a locked rope", "moored", lookout, mooredFoot("throws 1")],
+  ["on a locked rope", "moored at a dock", null, mooredHeld("throws 1", "throws 1")],
+  ["on a locked rope", "moored at a dock", lookout, mooredFoot("throws 1")],
   ["on a locked rope", "cast off", null, allThrow],
-  ["reeling out a rope", "moored", null, mooredHeld("throws 1", "throws 1")],
+  ["reeling out a rope", "moored at a dock", null, mooredHeld("throws 1", "throws 1")],
   ["reeling out a rope", "cast off", null, allThrow],
-  ["climbing a ladder", "moored", lookout, mooredHeld("throws 2", "non-finite from 1")],
+  ["climbing a ladder", "moored at a dock", lookout, mooredHeld("throws 2", "non-finite from 1")],
   ["climbing a ladder", "cast off", lookout, climbCastOff(60)],
-  ["pulling up a ledge", "moored", null, mooredHeld("throws 2", "non-finite from 1")],
+  ["pulling up a ledge", "moored at a dock", null, mooredHeld("throws 2", "non-finite from 1")],
   ["pulling up a ledge", "cast off", null, climbCastOff(38)],
-  ["standing ashore", "moored", null, mooredHeld("throws 1", "finite")],
+  ["standing ashore", "moored at a dock", null, mooredHeld("throws 1", "finite")],
   ["standing ashore", "cast off", null, allThrow],
   ["walking the deck", "foundered", null, onWreck],
   ["airborne over the deck", "foundered", null, onWreck],
@@ -227,6 +255,10 @@ const ROWS = [
   ["pulling up a ledge", "foundered", null, climbWreck(38)],
   ["standing ashore", "foundered", null, onWreck],
 ];
+// A shore berth holds the ship as a dock berth does.
+for (const [name, ship, hull, record] of [...ROWS]) {
+  if (ship === "moored at a dock") ROWS.push([name, "moored at a shore", hull, record]);
+}
 
 function expected({ pos, vel, yaw, turn, roll }) {
   const axes = (list) => {
