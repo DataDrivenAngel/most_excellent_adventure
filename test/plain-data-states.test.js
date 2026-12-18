@@ -22,9 +22,9 @@ import { assertPlainState } from "./.helpers/plain-data.js";
 
 // States that seeded play does not reach, put under the JSON-clean walker on
 // every tick: a ladder climb up and back down the lookout's ladder, a ledge
-// pull-up, a moor and cast-off, and a founder from the first tick of the fall
-// to the tick after its recovery. Bodies at rest are walked in
-// debris-eviction.test.js. Fixed inputs only.
+// pull-up, a moor and cast-off at a dock and at a shore, and a founder from
+// the first tick of the fall to the tick after its recovery. Bodies at rest are
+// walked in debris-eviction.test.js. Fixed inputs only.
 
 const LADDER = cell(2, 1, 2);
 const LIMIT = 120; // ticks: well past the 1.05 s ladder and 0.7 s ledge climbs
@@ -93,26 +93,31 @@ test("a ledge pull-up is plain data on every tick", () => {
   assert.ok(s.player.grounded, "on the deck at the end");
 });
 
-test("a moor and a cast-off in a breeze are plain data on every tick", () => {
-  const s = createState();
-  const dock = docks[0];
-  s.ship.pos.set(dock.x, dock.y, dock.z);
-  install(s, example(false), true);
-  s.ship.wind.set(3, 0, -2);
-  assert.equal(moor(s), true, "fixture: at rest in the berth");
-  assertPlainState(s, "on moor");
-  for (let tick = 1; tick <= 30; tick++) {
-    step(s);
-    assertPlainState(s, `moored, tick ${tick}`);
+// m: where each kind of berth is tried, the shore one off island 2's north rim.
+const BERTHS = { dock: docks[0], shore: { x: 43, y: -2, z: -3 } };
+
+test("a moor and a cast-off in a breeze, at a dock and at a shore, are plain data on every tick", () => {
+  for (const [kind, at] of Object.entries(BERTHS)) {
+    const s = createState();
+    s.ship.pos.set(at.x, at.y, at.z);
+    install(s, example(false), true);
+    s.ship.wind.set(3, 0, -2);
+    assert.equal(moor(s), true, `fixture: at rest in reach of the ${kind}`);
+    assert.equal(s.ship.moored.kind, kind, `fixture: moored at the ${kind}`);
+    assertPlainState(s, `${kind}, on moor`);
+    for (let tick = 1; tick <= 30; tick++) {
+      step(s);
+      assertPlainState(s, `${kind}, moored, tick ${tick}`);
+    }
+    assert.ok(s.ship.moored, `fixture: still moored at the ${kind}`);
+    toggleHelm(s);
+    assert.equal(s.piloting, true, "fixture: at the helm");
+    for (let tick = 1; tick <= 60; tick++) {
+      step(s, { thrust: 1 });
+      assertPlainState(s, `${kind}, cast off, tick ${tick}`);
+    }
+    assert.equal(s.ship.moored, null, `fixture: the thrust cast off from the ${kind}`);
   }
-  assert.ok(s.ship.moored, "fixture: still moored");
-  toggleHelm(s);
-  assert.equal(s.piloting, true, "fixture: at the helm");
-  for (let tick = 1; tick <= 60; tick++) {
-    step(s, { thrust: 1 });
-    assertPlainState(s, `cast off, tick ${tick}`);
-  }
-  assert.equal(s.ship.moored, null, "fixture: the thrust cast off");
 });
 
 // The trim and reef keys with steps a key handler or a bad save could send: a
