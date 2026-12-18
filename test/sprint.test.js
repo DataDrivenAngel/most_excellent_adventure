@@ -142,3 +142,24 @@ test("sprint is deterministic, and false matches leaving it out", () => {
   assert.equal(pose(b), pose(a));
   assert.equal(pose(d), pose(c));
 });
+
+test("sprint held at the helm of a moored ship never casts off", () => {
+  for (const command of [
+    { sprint: true },
+    { sprint: true, steer: 1 },
+    { sprint: true, x: 1, z: -1 },
+  ]) {
+    const s = createState();
+    assert.equal(sim.moor(s), true);
+    toggleHelm(s);
+    assert.equal(s.piloting, true);
+    const berth = s.ship.pos.clone();
+    for (let i = 0; i < 300; i++) step(s, command);
+    assert.notEqual(s.ship.moored, null, `${JSON.stringify(command)} cast off`);
+    assert.ok(s.ship.pos.distanceTo(berth) < 1e-9);
+    assert.equal(s.ship.castOffArmed, true);
+    // Still armed, so the first thrust casts off as usual.
+    step(s, { ...command, thrust: 1 });
+    assert.equal(s.ship.moored, null);
+  }
+});
