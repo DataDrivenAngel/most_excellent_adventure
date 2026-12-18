@@ -362,6 +362,7 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
 #figures span + span { border-left: 1px solid #899093; box-shadow: -1px 0 white; }
 #figures strong { display: block; font-size: 15px; color: #054f50; }
 #figures #cg.high { color: #942700; }
+#liftReadout.over { color: #942700; font-weight: bold; }
 #balance { margin: 8px 0; text-align: center; }
 #yard:has(#apply:disabled) #balance { color: #912605; font-weight: bold; }
 #repair { width: 100%; margin-bottom: 8px; }
@@ -394,8 +395,11 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #tools, .yard-buttons { gap: 4px; }
   #levels button { padding: 0 3px; }
 }
+@media (max-width: 1180px) {
+  #trimKeys, #reefKeys { display: none; }
+}
 @media (max-width: 960px) {
-  footer { font-size: 12px; gap: 10px; }
+  footer { font-size: 12px; gap: 7px; }
   footer span { gap: 4px; }
   #parts { font-size: 14px; padding: 0 8px; }
   #parts img { width: 24px; height: 24px; }
@@ -403,7 +407,7 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #guide { top: 116px; }
 }
 @media (max-width: 820px) {
-  footer { font-size: 11px; gap: 7px; }
+  footer { font-size: 11px; gap: 5px; }
   kbd { padding: 3px 4px; font-size: 10px; min-width: 16px; }
 }
 @media (max-width: 740px) {

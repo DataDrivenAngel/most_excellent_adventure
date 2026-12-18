@@ -70,13 +70,13 @@ If the trigger is approved, use these constraints:
 4. `flight.js` or the physics adapter applies no more than the available upward force.
 5. The builder displays remaining capacity from the same functions.
 
-Do not duplicate `LIFT` values in Rapier metadata. Add finite-value validation because non-finite health currently propagates `NaN`.
+Do not duplicate `LIFT` values in Rapier metadata. Keep the finite-value validation in `src/lift.js`, which counts non-finite health as zero lift.
 
 ## Migration plan
 
 ### Prerequisite: simulation foundation
 
-Stream A proceeds now because it benefits the analytic milestones and future networking independently of Rapier. It adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction names powered-thrust, sail and lift-control terms while preserving their existing pre-drag, post-drag and altitude-control phases exactly. A single physical force/torque sum is a later behavior change, not part of extraction. The existing movement trace, flight characterization and complete live-tip suite guard the refactor; QA's later action-trace extension does not block it. Existing test results and browser behavior must not change except for explicit new validation tests.
+Status: Stream A is parked. Its input-clamping step merged as `sanitizeCommand`; the snapshot and command work is William Angel's netcode. The original plan follows. Stream A proceeds now because it benefits the analytic milestones and future networking independently of Rapier. It adds the integer tick and snapshot codec, converts out-of-band actions to tick-stamped commands, clamps authoritative inputs, splits ship stepping from player stepping, and extracts `fly` into `src/flight.js`. The extraction names powered-thrust, sail and lift-control terms while preserving their existing pre-drag, post-drag and altitude-control phases exactly. A single physical force/torque sum is a later behavior change, not part of extraction. The existing movement trace, flight characterization and complete live-tip suite guard the refactor; QA's later action-trace extension does not block it. Existing test results and browser behavior must not change except for explicit new validation tests.
 
 A Rapier feature branch starts only after the rigid-body trigger and Hector's packaging and handling decisions. It branches from the then-current remote development tip, not from the historical lift-capacity branch because `src/lift.js` is already integrated.
 

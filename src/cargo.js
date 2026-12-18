@@ -3,8 +3,8 @@
 // plain crate records and it returns masses in kilograms. Excess cargo mass is what
 // later makes a loaded hull descend.
 //
-// shortcut: cargo crate not yet a hull.js catalog part nor an inventory UI;
-// sim/builder wiring is a follow-up once src/sim.js and src/game.js unlock.
+// hull.js lists the cargo crate, the builder's crate editor sets its contents
+// and parts.js adds their mass to the ship.
 
 // Item type -> unit mass in kg. A later slice sources these from the part catalog.
 export const ITEMS = {

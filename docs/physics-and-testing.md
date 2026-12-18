@@ -38,7 +38,7 @@ model existed.
   `parts.js` adds to the ship's mass. Heavier cargo climbs less.
 - **Fin and rudder.** A fin bleeds off sideways drift. Rudder authority scales
   with the apparent airflow over the control surface, so a fast or windward ship
-  answers the helm fully and a near-stationary one only weakly.
+  answers the helm fully and a near-stationary one keeps 78% authority.
 - **Energy.** With a power store fitted, engines draw charge and go dead when it
   empties; a generator burns fuel to recharge the store. With no store, engines
   are unlimited, exactly as before.
@@ -47,13 +47,22 @@ model existed.
   lift command with magnitude larger than 0.05 always flies the ship by hand,
   exactly as with the hold off. While the pilot does that, the hold target
   follows the ship, so on release the hold re-captures where the ship is.
-  Altitude never changes by more than the climb rate in one tick. `setAltitudeTarget` clamps a target to
-  the band and switches the hold off for a non-finite value; `fly` re-checks the
-  stored target each tick. `ship.altitudeManual` is true while a lift command
-  overrides the hold, and false while moored.
-- **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
-  height) can moor and hold the berth until cast off. A refused attempt changes
-  nothing.
+  Altitude never changes by more than the climb rate in one tick.
+  `setAltitudeTarget` clamps a target to the band and switches the hold off for
+  a non-finite value; `fly` re-checks the stored target each tick.
+  `ship.altitudeManual` is true while a lift command overrides the hold, and
+  false while moored.
+- **Mooring.** `mooringCheck(state)` is the one mooring rule. A ship in a dock's
+  berth (within its radius and 4 m of its height) at 2 m/s or less may moor;
+  otherwise the check names the first failed limit as its reason (`"moored"`,
+  `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`). `moor` decides
+  through it, and the guide line and the touch button read it. A refused attempt
+  changes nothing. A moored ship holds the berth until G casts off, or until the
+  pilot at a working helm gives thrust or lift past the 0.05 deadband: `step`
+  then calls `unmoor` before that tick's flight. Steering alone stays moored.
+  Only a new command casts off: a successful moor clears `ship.castOffArmed`,
+  and a moored tick with a neutral helm or nobody at it, or taking the helm,
+  sets it again.
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can
@@ -93,8 +102,8 @@ model existed.
   nearest their ship, which need not be the island they fell from. Grounded is
   never set over empty air. The practice island is small: a player who walks
   off its edge is put back once per fall and stands again.
-- **Breakaway.** A part driven to zero health detaches as a free body that
-  inherits the hull's velocity at its location. A rope anchored to it is
+- **Breakaway.** A placed part driven to zero health detaches as a free body
+  that inherits the hull's velocity at its location. A rope anchored to it is
   released, and a ladder climb on it ends that tick.
 - **Debris.** `debris.js` moves each free body once per tick with semi-implicit
   Euler: a constant gravity of 22 m/s² (the player's fast-fall gravity; the
@@ -122,9 +131,9 @@ own.
 
 - **Fixed time step.** One tick is `DT = 1 / 60` seconds. The simulation never
   reads the wall clock; `state.time` is a running sum of `DT`.
-- **Inputs are plain data.** `step(state, input)` takes a plain object
-  (`x`, `z`, `jump`, `thrust`, `steer`, `lift`, `reel`). No browser event or DOM
-  reaches the simulation.
+- **Inputs are plain data.** `step(state, input)` takes a plain object (`x`,
+  `z`, `jump`, `sprint`, `thrust`, `steer`, `lift`, `reel`). No browser event or
+  DOM reaches the simulation.
 - **No randomness.** The world is built from fixed numbers. Island shapes are
   procedural but seeded by constants, so they are identical every run.
 - **No renderer.** The simulation imports only `vendor/three.core.min.js`, the
@@ -175,15 +184,12 @@ npm ci --registry https://registry.npmjs.org/
 npm run check
 ```
 
-The `--registry` flag is required. The machine's default npm points at an internal
-registry that returns 401 for these packages; the public registry installs them
-cleanly.
+`.npmrc` already pins the public npm registry for this project, so the
+`--registry` flag only repeats it.
 
 `npm run check` runs Biome (`biome check src test bench`) and then the tests
-(`node --test`). Both must pass. The suite stands at 165 tests at head
-`f9410f4`, up from 101 at `91203a2` as rounds 2 to 9 added the material, lift,
-sail, cargo, fin, energy, altitude-trim, mooring and breakaway models and their
-tests. The count grows with each feature; treat the live `node --test` summary
-as the current figure. Continuous integration runs the same `npm run check` on
-every push and pull request (`.github/workflows/check.yml`) and also confirms the
-vendored Three.js files match the installed package.
+(`node --test`). Both must pass. The suite grows with each feature, so this page
+gives no count: run `node --test` and read the `tests` line of its summary.
+Continuous integration runs the same `npm run check` on every push and pull
+request (`.github/workflows/check.yml`) and also confirms the vendored Three.js
+files match the installed package.
