@@ -126,6 +126,11 @@ export function assertPlainState(state, where = "") {
     "ship.parts": ship.parts,
     "ship.debrisNextId": ship.debrisNextId,
     "ship.castOffArmed": ship.castOffArmed,
+    "ship.foundered": ship.foundered,
+    "ship.lastDock": ship.lastDock,
+    "ship.recoveredAt": ship.recoveredAt,
+    "ship.sailTrim": ship.sailTrim,
+    "ship.reef": ship.reef,
     "player.rope": player.rope,
   };
   for (const [name, part] of Object.entries(parts)) {

@@ -1,22 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FOUNDER_DELAY } from "../src/founder.js";
 import { cell, example, lookout } from "../src/hull.js";
+import { damage } from "../src/parts.js";
 import {
   climbLadder,
   createState,
+  DT,
   deckLocal,
   grabLedge,
   install,
   moor,
+  reefSail,
   step,
   toggleHelm,
+  trimSail,
+  unmoor,
 } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { assertPlainState } from "./.helpers/plain-data.js";
 
 // States that seeded play does not reach, put under the JSON-clean walker on
 // every tick: a ladder climb up and back down the lookout's ladder, a ledge
-// pull-up, and a moor and cast-off. Bodies at rest are walked in
+// pull-up, a moor and cast-off, and a founder from the first tick of the fall
+// to the tick after its recovery. Bodies at rest are walked in
 // debris-eviction.test.js. Fixed inputs only.
 
 const LADDER = cell(2, 1, 2);
@@ -106,4 +113,85 @@ test("a moor and a cast-off in a breeze are plain data on every tick", () => {
     assertPlainState(s, `cast off, tick ${tick}`);
   }
   assert.equal(s.ship.moored, null, "fixture: the thrust cast off");
+});
+
+// The trim and reef keys with steps a key handler or a bad save could send: a
+// foundered ship ignores them, a sound one ignores the non-finite steps.
+const TRIM_STEPS = [0.05, -0.3, Number.NaN, Number.POSITIVE_INFINITY, -2, 0.7];
+// Fall tick the ladder is grabbed on: the lookout founders where it starts and
+// is recovered on fall tick 178, so the 1.05 s climb is still on then.
+const GRAB_TICK = 150;
+
+// Every part hit hard at once: the root at 0 founders the ship on the next tick,
+// with the other parts' debris in flight.
+function wreck(s) {
+  for (const part of Object.keys(s.ship.parts)) damage(s.ship.parts, { part, speed: 1000 });
+}
+
+// Steps a wreck until the tick after its recovery, walking the state and
+// round-tripping the founder record through JSON on every tick, the trim and
+// reef keys pressed throughout; `before` runs ahead of each step. Returns the
+// ticks the ship stayed foundered.
+function fallAndRecover(s, label, before = () => {}) {
+  const limit = Math.round(FOUNDER_DELAY / DT) + 2;
+  let fell = 0;
+  for (let tick = 1; tick <= limit; tick++) {
+    trimSail(s, TRIM_STEPS[tick % TRIM_STEPS.length]);
+    if (tick % 7 === 0) reefSail(s);
+    before(tick);
+    const was = s.ship.foundered;
+    step(s, { thrust: 1, lift: 1, steer: 1 });
+    assertPlainState(s, `${label}, tick ${tick}`);
+    const { foundered } = s.ship;
+    if (foundered) {
+      fell++;
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(foundered)),
+        foundered,
+        `${label}, tick ${tick}`,
+      );
+    } else if (was) {
+      assert.equal(s.ship.recoveredAt, s.time, `${label}: recovered on tick ${tick}`);
+      step(s);
+      assertPlainState(s, `${label}, the tick after recovery`);
+      return fell;
+    }
+  }
+  assert.fail(`${label}: not recovered after ${limit} ticks`);
+}
+
+test("a founder mid-fall and its recovery are plain data on every tick", () => {
+  // Underway on the skiff with debris in flight, the pilot put off the helm.
+  const a = createState();
+  install(a, example(false), true);
+  assert.equal(moor(a), true, "fixture: moored at the home dock");
+  unmoor(a);
+  toggleHelm(a);
+  for (let tick = 0; tick < 150; tick++) step(a, { thrust: 1, lift: 1 });
+  wreck(a);
+  step(a);
+  assert.ok(a.ship.foundered, "fixture: the skiff founders underway");
+  assert.ok(a.ship.debris.length > 0, "fixture: debris in flight as it falls");
+  assertPlainState(a, "underway, the founder tick");
+  const fellA = fallAndRecover(a, "underway");
+  assert.ok(fellA > 1, `fixture: fell for ${fellA} ticks`);
+  assert.ok(a.ship.moored, "fixture: recovered moored");
+
+  // On the lookout's ladder late in the fall: the climb holds a part record up
+  // to the recovery tick, which ends it.
+  const b = createState();
+  install(b, lookout(), true);
+  b.player.pos.set(2, 0, 1); // at the foot of the lookout's ladder
+  damage(b.ship.parts, { part: "hull", speed: 1000 }); // only the root, so the ladder stays fitted
+  step(b);
+  assert.ok(b.ship.foundered, "fixture: the lookout founders");
+  assertPlainState(b, "ladder, the founder tick");
+  let climbing = false;
+  const fellB = fallAndRecover(b, "ladder", (tick) => {
+    if (tick === GRAB_TICK) climbLadder(b);
+    climbing = b.player.climb !== null;
+  });
+  assert.ok(fellB > GRAB_TICK, `fixture: fell for ${fellB} ticks`);
+  assert.ok(climbing, "fixture: on the ladder when the ship was recovered");
+  assert.equal(b.player.climb, null, "the recovery ended the climb");
 });
