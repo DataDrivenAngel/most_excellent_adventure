@@ -29,6 +29,14 @@ const bow = new Vector3(1, 0, 0);
 const up = new Vector3(0, 1, 0);
 export const hooks = [new Vector3(1.65, 4.55, 2.85), new Vector3(1, 3.4, -2.7)];
 export const chest = 0.85;
+// Steering acceleration (m/s^2) on a rope, across the line. Like free air it
+// fades to nothing once the player moves 10 m/s the way they steer, relative to
+// the anchor, so pumping builds a swing without building speed without bound.
+export const TETHER_STEER = 6;
+// Ground run speeds (m/s) relative to the deck or island underfoot. Sprint has
+// no stamina cost.
+export const RUN_SPEED = 4.5;
+export const SPRINT_SPEED = 7;
 const HEAD = 1.95;
 // Effective sail area in m^2 for the aero force model.
 const SAIL_AREA = 12;
@@ -325,6 +333,12 @@ export function grappleTarget(ship, target) {
   return { local, part: target.part };
 }
 
+// The velocity of a rope's anchor point: a { fixed } point never moves; a ring
+// or a { local } point moves with the ship.
+function anchorVelocity(ship, index, point) {
+  return index.fixed ? new Vector3() : velocityAt(ship, point);
+}
+
 function velocityAt(ship, point) {
   const radius = point.clone().sub(ship.pos);
   const angular = bow
@@ -452,6 +466,8 @@ export function attach(state, index = 0) {
   const length = offset.length();
   if (!(length <= MAX_RANGE)) return;
   player.rope = { index: target, length, pull: player.grounded ? 0.78 : player.rope ? 0.48 : 0 };
+  // Each grapple, including a switch to a new anchor, earns one air jump.
+  player.airJump = true;
   if (player.grounded) {
     if (player.onIsland) player.vel.setScalar(0);
     else player.vel.copy(velocityAt(ship, player.pos));
@@ -975,6 +991,7 @@ export function sanitizeCommand(input) {
     x: finite(c.x),
     z: finite(c.z),
     jump: c.jump === true,
+    sprint: c.sprint === true,
     thrust: unit(c.thrust),
     steer: unit(c.steer),
     lift: unit(c.lift),
@@ -985,7 +1002,7 @@ export function sanitizeCommand(input) {
 export function step(state, input = {}) {
   const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
-  const { x, z, jump, reel } = command;
+  const { x, z, jump, reel, sprint } = command;
   // Helm cast-off: a new thrust or lift command at the helm leaves the berth
   // through the same unmoor path as the G key, before this tick's trial clock
   // and flight, so the result matches pressing G and then flying. Steering
@@ -1043,7 +1060,7 @@ export function step(state, input = {}) {
   const move = new Vector3(x, 0, z).clampLength(0, 1);
   if (p.grounded) {
     // Accelerate relative to the surface. A directional jump gets an immediate push.
-    const target = move.multiplyScalar(4.5);
+    const target = move.multiplyScalar(sprint ? SPRINT_SPEED : RUN_SPEED);
     if (jump && target.lengthSq() > 0) p.run.copy(target);
     else p.run.add(target.sub(p.run).clampLength(0, DT * 38));
     if (p.onIsland) p.vel.copy(p.run);
@@ -1059,9 +1076,12 @@ export function step(state, input = {}) {
   } else {
     if (p.rope) {
       // Pump across the tether, without pushing outward against a taut line.
-      const radial = p.pos.clone().addScaledVector(up, chest).sub(anchor(ship, p.rope.index));
+      const point = anchor(ship, p.rope.index);
+      const radial = p.pos.clone().addScaledVector(up, chest).sub(point);
       if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
-      p.vel.addScaledVector(move, DT * 14);
+      const relative = p.vel.clone().sub(anchorVelocity(ship, p.rope.index, point));
+      const along = relative.dot(move);
+      p.vel.addScaledVector(move, DT * Math.min(TETHER_STEER, Math.max(0, 10 - along) * 3));
     } else {
       // Limit steering acceleration without removing inherited swing or ship speed.
       const along = p.vel.dot(move);
@@ -1085,7 +1105,7 @@ export function step(state, input = {}) {
     line.pull -= DT;
     line.length = Math.max(1.2, Math.min(MAX_RANGE, line.length + rate * DT * 5));
     const point = anchor(ship, line.index);
-    constrain(p, point, line.index.fixed ? new Vector3() : velocityAt(ship, point));
+    constrain(p, point, anchorVelocity(ship, line.index, point));
   }
   const local = deckLocal(ship, p.pos);
   const onDeck = p.grounded && !p.onIsland;
