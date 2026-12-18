@@ -202,8 +202,8 @@ engines idle.
   strike. Staying in contact or brushing the dock again before you leave its
   berth adds no more damage unless it is harder than the first. Casting off from
   a berth and leaving under full power takes none, also when you moored with
-  **W** held, let go and then throttled out. (The dock has no model yet; the
-  strike point is the dock point itself.)
+  **W** held, let go and then throttled out. (The strike point is the dock point
+  itself, a 1 m sensor; the mooring post beside it has no collider.)
 
 ## 8. Damage, repair and breakaway
 
