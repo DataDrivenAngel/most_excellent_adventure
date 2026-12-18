@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { dockContact } from "../src/contact.js";
+import { example, materials } from "../src/hull.js";
+import { createState, install, moor, step } from "../src/sim.js";
+import { docks } from "../src/terrain.js";
+import { Vector3 } from "../vendor/three.core.min.js";
+
+// Dock contact episodes under adversarial touch patterns. The ship is driven
+// kinematically: each tick the test sets its pose and velocity, then steps. A touch is a tick with
+// the hull inside the dock sensor, moving straight at the dock point. Contact
+// speeds are read back with dockContact after the step, which is what the sim
+// saw that tick. Fixed inputs and a seeded PRNG only.
+
+const REARM = 30; // ticks clear of the dock and its berth that end an episode
+
+function prng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
+
+// Health one strike at `speed` takes from a fresh part of `material`.
+function lossFor(material, speed) {
+  return speed > 3 ? Math.round(((speed - 3) * 12) / materials[material].durability) : 0;
+}
+
+// An approach line to dock `index`: a unit direction from the dock out to the
+// ship, and the largest distance along it at which the hull still touches.
+function approach(index, parts) {
+  const dock = docks[index];
+  const dir = index === 0 ? new Vector3(-1, 0, -3).normalize() : new Vector3(0, 0, -1);
+  const s = createState();
+  if (parts) install(s, parts(), false);
+  let lo = 0;
+  let hi = 20;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    s.ship.pos.set(dock.x + dir.x * mid, dock.y, dock.z + dir.z * mid);
+    if (dockContact(s.ship)) lo = mid;
+    else hi = mid;
+  }
+  return { dock, dir, touch: lo - 0.05 };
+}
+
+function rig(parts) {
+  const s = createState();
+  if (parts) install(s, parts(), false);
+  return s;
+}
+
+// One tick at distance r along the line, closing at `speed` (0 = holding still).
+function tick(s, line, r, speed) {
+  const { dock, dir } = line;
+  s.ship.pos.set(dock.x + dir.x * r, dock.y, dock.z + dir.z * r);
+  s.ship.vel.set(-dir.x * speed, 0, -dir.z * speed);
+  s.ship.altitude = dock.y;
+  step(s, {});
+  return dockContact(s.ship);
+}
+
+const metal = () => {
+  const parts = example(false);
+  for (const p of Object.values(parts)) p.material = "metal";
+  return parts;
+};
+
+for (const [label, parts, material] of [
+  ["wooden starter", null, "wood"],
+  ["all-metal skiff", metal, "metal"],
+]) {
+  test(`${label}: any order of touches in one episode costs exactly its peak`, () => {
+    const line = approach(0, parts);
+    const rand = prng(7);
+    for (let run = 0; run < 20; run++) {
+      const s = rig(parts);
+      const before = total(s);
+      let peak = 0;
+      const touches = 2 + Math.floor(rand() * 6);
+      for (let i = 0; i < touches; i++) {
+        const hit = tick(s, line, line.touch, 1.5 + rand() * 9);
+        assert.ok(hit, "fixture: the touch reaches the dock");
+        peak = Math.max(peak, hit.speed);
+        const gap = Math.floor(rand() * (REARM - 1));
+        for (let k = 0; k < gap; k++) tick(s, line, 6, 0);
+      }
+      assert.equal(before - total(s), lossFor(material, peak), `run ${run}, peak ${peak}`);
+    }
+  });
+}
+
+test("ram then graze costs the same as graze then ram", () => {
+  const line = approach(0);
+  const cost = (speeds) => {
+    const s = rig();
+    const before = total(s);
+    for (const v of speeds) {
+      tick(s, line, line.touch, v);
+      for (let k = 0; k < 5; k++) tick(s, line, 6, 0);
+    }
+    return before - total(s);
+  };
+  assert.equal(cost([2, 8]), cost([8, 2]));
+  assert.equal(cost([8, 2]), cost([8]));
+});
+
+// Touch once every `period` ticks from outside the berth (6 m out), 310 ticks.
+// Returns the health lost, the peak closing speed and the sum of what each
+// touch would cost on its own.
+function jitter(period) {
+  const line = approach(0);
+  const s = rig();
+  const before = total(s);
+  let peak = 0;
+  let each = 0;
+  for (let t = 0; t < 310; t++) {
+    const touching = t % period === 0;
+    const hit = tick(s, line, touching ? line.touch : 6, touching ? 4 : 0);
+    if (!touching) continue;
+    peak = Math.max(peak, hit.speed);
+    each += lossFor("wood", hit.speed);
+  }
+  return { lost: before - total(s), peak, each };
+}
+
+test("jitter that comes back within the rearm window costs one strike at its peak", () => {
+  for (const period of [1, 2, 5, 29, REARM]) {
+    const { lost, peak } = jitter(period);
+    assert.equal(lost, lossFor("wood", peak), `period ${period}`);
+  }
+});
+
+test("a touch after a full rearm window clear of the berth is a new strike", () => {
+  for (const period of [REARM + 1, 60]) {
+    const { lost, each, peak } = jitter(period);
+    assert.ok(each > lossFor("wood", peak), "fixture: more than one touch");
+    assert.equal(lost, each, `period ${period}`);
+  }
+});
+
+test("a touch at a second dock is its own strike, even straight after the first", () => {
+  const first = approach(0);
+  const second = approach(1);
+  const s = rig();
+  const before = total(s);
+  const a = tick(s, first, first.touch, 6);
+  const b = tick(s, second, second.touch, 6);
+  assert.equal(s.ship.dockContact.dock, 1);
+  assert.equal(before - total(s), lossFor("wood", a.speed) + lossFor("wood", b.speed));
+});
+
+test("mooring in the middle of an episode adds nothing and refunds nothing", () => {
+  const line = approach(0);
+  const s = rig();
+  tick(s, line, line.touch, 6);
+  const struck = total(s);
+  assert.ok(struck < 400, "fixture: the touch struck");
+  tick(s, line, line.touch, 0);
+  assert.equal(moor(s), true, "fixture: slow and in the berth");
+  for (let i = 0; i < 120; i++) {
+    s.ship.vel.set(-line.dir.x * 8, 0, -line.dir.z * 8);
+    step(s, {});
+  }
+  assert.equal(total(s), struck);
+  assert.equal(s.ship.dockContact.berthed, true);
+});
+
+// Rebuild a state from its JSON: the vector fields become Vector3 again.
+function revive(json) {
+  const s = JSON.parse(json);
+  const vec = (o) => new Vector3(o.x, o.y, o.z);
+  for (const k of ["pos", "vel", "wind"]) s.ship[k] = vec(s.ship[k]);
+  for (const k of ["pos", "vel", "run"]) s.player[k] = vec(s.player[k]);
+  return s;
+}
+
+test("saving and restoring mid-episode as JSON changes nothing that follows", () => {
+  const line = approach(0);
+  const play = (save) => {
+    let s = rig();
+    tick(s, line, line.touch, 4);
+    for (let k = 0; k < 10; k++) tick(s, line, 6, 0);
+    if (save) s = revive(JSON.stringify(s));
+    tick(s, line, line.touch, 7);
+    for (let k = 0; k < 60; k++) tick(s, line, 6, 0);
+    return JSON.stringify(s);
+  };
+  const plain = play(false);
+  assert.equal(play(true), plain);
+  assert.ok(JSON.parse(plain).ship.parts, "fixture: the state is JSON");
+});
+
+test("pressing moor every tick through one fast pass costs the same as no presses", () => {
+  const dock = docks[0];
+  const pass = (press) => {
+    const s = createState();
+    s.ship.pos.set(dock.x, dock.y, dock.z);
+    s.ship.vel.set(8, 0, 0);
+    const before = total(s);
+    for (let i = 0; i < 30; i++) {
+      if (press) assert.equal(moor(s), false, "too fast to berth");
+      s.ship.vel.set(8, 0, 0);
+      step(s, {});
+    }
+    return before - total(s);
+  };
+  const quiet = pass(false);
+  assert.ok(quiet > 0, "fixture: the pass strikes the dock");
+  assert.equal(pass(true), quiet);
+});
