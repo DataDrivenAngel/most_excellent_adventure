@@ -45,7 +45,7 @@ const fieldsFiniteOrNull = (check, label) => {
 };
 
 test("damaged parts: the check and moor never throw, and away from a berth they refuse", () => {
-  const places = { "out of reach": [25, -1, -50], "open sky": [200, 0, 200] };
+  const places = { "far from any island": [60, 0, 60], "open sky": [200, 0, 200] };
   for (const [where, pos] of Object.entries(places))
     for (const [what, damage] of Object.entries(DAMAGE)) {
       const label = `${where}, ${what}`;
@@ -62,19 +62,28 @@ test("damaged parts: the check and moor never throw, and away from a berth they 
     }
 });
 
+// A ship with no collider left has no hull beside the shore, so no shore.
 test("damaged parts beside a shore: the check is plain data and moor agrees with it", () => {
-  for (const [what, damage] of Object.entries(DAMAGE)) {
-    const s = createState();
-    s.ship.pos.set(...besideIsland1());
-    damage(s.ship);
-    const check = mooringCheck(s);
-    assert.equal(typeof check.ok, "boolean", what);
-    fieldsFiniteOrNull(check, what);
-    assert.deepEqual(JSON.parse(JSON.stringify(check)), check, what);
-    assert.equal(moor(s), check.ok, what);
+  const places = {
+    "off island 1's east rim": besideIsland1(),
+    "the review's place": [25, -1, -50],
+  };
+  for (const [where, pos] of Object.entries(places)) {
+    const intact = createState();
+    intact.ship.pos.set(...pos);
+    assert.equal(mooringCheck(intact).kind, "shore", where);
+    assert.equal(mooringCheck(intact).ok, true, where);
+    for (const [what, damage] of Object.entries(DAMAGE)) {
+      const label = `${where}, ${what}`;
+      const s = createState();
+      s.ship.pos.set(...pos);
+      damage(s.ship);
+      const check = mooringCheck(s);
+      assert.equal(typeof check.ok, "boolean", label);
+      fieldsFiniteOrNull(check, label);
+      assert.deepEqual(JSON.parse(JSON.stringify(check)), check, label);
+      if (what === "no parts left" || what === "parts null") assert.equal(check.ok, false, label);
+      assert.equal(moor(s), check.ok, label);
+    }
   }
-  const intact = createState();
-  intact.ship.pos.set(...besideIsland1());
-  assert.equal(mooringCheck(intact).kind, "shore");
-  assert.equal(mooringCheck(intact).ok, true);
 });
