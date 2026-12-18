@@ -21,6 +21,7 @@ import {
   MAX_RADIUS,
   MIN_RADIUS,
   PHASE_STEP,
+  RESERVED,
   RISE_HIGH,
   RISE_LOW,
   SHIP_GAP,
@@ -31,6 +32,8 @@ import {
 // pure: the same seed and cell always give the same plain descriptors, and no
 // generated island overlaps another, the authored home islands or a dock
 // approach. See plans/world-generation.md.
+
+const KEYS = ["id", "x", "y", "z", "r", "phase", "authored"];
 
 const SEEDS = [0, 1, 7, 20261217, 0xffffffff];
 // Clear radius (m) around each dock that the design note reserves for approach.
@@ -45,6 +48,10 @@ function block(seed, x0, z0, size) {
       cells.push({ cx, cz, islands: cellIslands(seed, cx, cz) });
   return cells;
 }
+
+// The same block with the authored islands of the reserved zones left out.
+const generatedBlock = (seed, x0, z0, size) =>
+  block(seed, x0, z0, size).map((c) => ({ ...c, islands: c.islands.filter((i) => !i.authored) }));
 
 // Jitter fraction in [0, 1) of a coordinate inside its cell's margin.
 function offset(value, cell, r) {
@@ -64,8 +71,7 @@ test("a cell gives the same plain descriptors on every call and after JSON", () 
     for (const { cx, cz, islands: first } of block(seed, -6, -6, 12)) {
       assert.deepEqual(cellIslands(seed, cx, cz), first);
       assert.deepEqual(roundTrip(first), first);
-      for (const island of first)
-        assert.deepEqual(Object.keys(island), ["id", "x", "y", "z", "r", "phase"]);
+      for (const island of first) assert.deepEqual(Object.keys(island), KEYS);
     }
 });
 
@@ -83,6 +89,7 @@ test("pinned layout for seed 20261217", () => {
       z: 72.03766116461595,
       r: 10.758782044133604,
       phase: 0.7853981633974483,
+      authored: false,
     },
   ]);
   assert.deepEqual(cellIslands(20261217, -40, -41), [
@@ -93,6 +100,7 @@ test("pinned layout for seed 20261217", () => {
       z: -3873.6399042328508,
       r: 5.109533998068425,
       phase: 4.123340357836604,
+      authored: false,
     },
   ]);
   assert.deepEqual(cellIslands(20261217, 123457, -654321), [
@@ -103,9 +111,12 @@ test("pinned layout for seed 20261217", () => {
       z: -62814784.926504955,
       r: 12.86775277360489,
       phase: 4.516039439535327,
+      authored: false,
     },
   ]);
   assert.deepEqual(cellIslands(20261217, 0, 2), []); // an empty cell
+  // A home cell gives the authored islands whose centre lies in it.
+  assert.deepEqual(cellIslands(20261217, 0, 0), [{ ...AUTHORED[0] }, { ...AUTHORED[3] }]);
 });
 
 test("different seeds give different layouts and neighbouring cells differ", () => {
@@ -200,7 +211,7 @@ test("every island is finite, in band and inside its own cell's margin", () => {
   for (const seed of SEEDS) {
     const ids = new Set(AUTHORED.map((a) => a.id));
     const cells = [
-      ...block(seed, -25, -25, 50),
+      ...generatedBlock(seed, -25, -25, 50),
       ...block(seed, MAX_CELL - 3, -MAX_CELL, 3),
       ...block(seed, -MAX_CELL, MAX_CELL - 3, 3),
     ];
@@ -233,7 +244,7 @@ test("every island is finite, in band and inside its own cell's margin", () => {
 
 test("no island overlaps an island in any of its eight neighbouring cells", () => {
   for (const seed of SEEDS) {
-    const cells = block(seed, -25, -25, 50);
+    const cells = generatedBlock(seed, -25, -25, 50);
     const at = new Map(cells.map((c) => [`${c.cx},${c.cz}`, c.islands[0]]));
     let pairs = 0;
     for (const {
@@ -318,14 +329,15 @@ test("the starter ship can hold its deck level with every height in the deck ban
   }
 });
 
-test("the home cells stay empty and nothing intrudes on the home islands or docks", () => {
+test("the home cells hold only the authored islands and nothing intrudes on them", () => {
   const edge = (HOME_MAX + 1) * CELL_SIZE; // the home square is [-edge, edge)
   assert.equal(HOME_MIN * CELL_SIZE, -edge);
   for (const seed of SEEDS) {
     for (const { cx, cz, islands: found } of block(seed, -4, -4, 8)) {
       const home = cx >= HOME_MIN && cx <= HOME_MAX && cz >= HOME_MIN && cz <= HOME_MAX;
-      if (home) assert.deepEqual(found, []);
-      for (const island of found) {
+      if (home) assert.ok(found.every((i) => i.authored));
+      else assert.ok(found.every((i) => !i.authored));
+      for (const island of found.filter((i) => !i.authored)) {
         const dx = Math.max(-edge - island.x, 0, island.x - edge);
         const dz = Math.max(-edge - island.z, 0, island.z - edge);
         assert.ok(Math.sqrt(dx * dx + dz * dz) >= FOOTPRINT * island.r + SHIP_GAP / 2);
@@ -336,11 +348,12 @@ test("the home cells stay empty and nothing intrudes on the home islands or dock
         }
       }
     }
-    // A query over the home square finds the authored four and nothing else.
+    // A query over the home square finds the authored four and nothing else,
+    // in cell order: (-1, -1), (0, -1), then (0, 0).
     const home = islandsNear(seed, 0, 0, 40);
     assert.deepEqual(
       home.map((i) => i.id),
-      ["home:0", "home:1", "home:2", "home:3"],
+      ["home:1", "home:2", "home:0", "home:3"],
     );
   }
   for (const dock of docks) {
@@ -349,18 +362,94 @@ test("the home cells stay empty and nothing intrudes on the home islands or dock
   }
 });
 
-// Brute force: every authored island and every cell in a generous box, kept
-// when the footprint reaches the circle, sorted into the documented order.
+test("the reserved zones are a frozen table whose islands come back from their cells", () => {
+  assert.ok(Object.isFrozen(RESERVED) && RESERVED.every(Object.isFrozen));
+  assert.deepEqual(
+    RESERVED.map((zone) => Object.keys(zone)),
+    [["id", "minCx", "maxCx", "minCz", "maxCz", "islands"]],
+  );
+  const [home] = RESERVED;
+  assert.deepEqual(
+    [home.id, home.minCx, home.maxCx, home.minCz, home.maxCz, home.islands],
+    ["home", HOME_MIN, HOME_MAX, HOME_MIN, HOME_MAX, AUTHORED],
+  );
+  for (const zone of RESERVED)
+    for (const island of zone.islands) {
+      assert.equal(island.authored, true);
+      assert.deepEqual(Object.keys(island), KEYS);
+      // The whole footprint lies in the zone, so a query that touches the
+      // footprint touches the zone.
+      const reach = FOOTPRINT * island.r;
+      assert.ok(island.x - reach >= zone.minCx * CELL_SIZE, island.id);
+      assert.ok(island.x + reach < (zone.maxCx + 1) * CELL_SIZE, island.id);
+      assert.ok(island.z - reach >= zone.minCz * CELL_SIZE, island.id);
+      assert.ok(island.z + reach < (zone.maxCz + 1) * CELL_SIZE, island.id);
+    }
+  for (const seed of SEEDS) {
+    const fromCells = block(seed, HOME_MIN, HOME_MIN, HOME_MAX - HOME_MIN + 1).flatMap(
+      (c) => c.islands,
+    );
+    assert.deepEqual(
+      fromCells.map((i) => i.id),
+      ["home:1", "home:2", "home:0", "home:3"],
+    );
+    for (const island of fromCells) {
+      const original = AUTHORED.find((a) => a.id === island.id);
+      assert.deepEqual(island, { ...original });
+      assert.notEqual(island, original); // a fresh copy
+      assert.deepEqual(cellOf(island.x, island.z), cellOf(original.x, original.z));
+    }
+  }
+});
+
+test("a second reserved zone removes generated islands there and nowhere else", async () => {
+  const source = readFileSync(new URL("../src/worldgen.js", import.meta.url), "utf8");
+  const table = "export const RESERVED = Object.freeze([";
+  assert.equal(source.split(table).length, 2);
+  // A scratch copy of the module with one more zone in its table: cells 5 to 7
+  // by -3 to -2 hold one authored landmark, centred in cell (6, -3).
+  const landmark = { id: "test:0", x: 600, y: 0, z: -250, r: 10, phase: 1, authored: true };
+  const zone = `Object.freeze({ id: "test", minCx: 5, maxCx: 7, minCz: -3, maxCz: -2,
+    islands: Object.freeze([Object.freeze(${JSON.stringify(landmark)})]) }),`;
+  const copy = source.replace(table, `${table}\n${zone}`);
+  const scratch = await import(`data:text/javascript,${encodeURIComponent(copy)}`);
+  assert.equal(scratch.RESERVED.length, RESERVED.length + 1);
+  const inZone = (cx, cz) => cx >= 5 && cx <= 7 && cz >= -3 && cz <= -2;
+  for (const seed of SEEDS) {
+    let moved = 0;
+    for (let cz = -8; cz < 4; cz++)
+      for (let cx = 0; cx < 12; cx++) {
+        const before = cellIslands(seed, cx, cz);
+        const after = scratch.cellIslands(seed, cx, cz);
+        if (!inZone(cx, cz)) assert.deepEqual(after, before, `cell ${cx}, ${cz}`);
+        else {
+          moved += before.length;
+          assert.deepEqual(after, cx === 6 && cz === -3 ? [landmark] : []);
+        }
+      }
+    assert.ok(moved > 0, `seed ${seed} had no generated island in the zone`);
+    // One query path: islandsNear finds the landmark like any other island.
+    const near = scratch.islandsNear(seed, 600, -250, 150);
+    assert.ok(near.some((i) => i.id === "test:0"));
+    for (const island of near) {
+      const { cx, cz } = cellOf(island.x, island.z);
+      assert.ok(island.authored || !inZone(cx, cz), `${island.id} in the new zone`);
+    }
+  }
+});
+
+// Brute force: every cell in a generous box, kept when the footprint reaches
+// the circle, sorted into the documented order.
 function bruteNear(seed, x, z, radius) {
   const reach = (i) => Math.hypot(i.x - x, i.z - z) <= radius + FOOTPRINT * i.r;
   const span = Math.ceil(radius / CELL_SIZE) + 2;
   const home = cellOf(x, z);
-  const generated = [];
+  const found = [];
   for (let cx = home.cx + span; cx >= home.cx - span; cx--)
     for (let cz = home.cz + span; cz >= home.cz - span; cz--)
-      for (const i of cellIslands(seed, cx, cz)) if (reach(i)) generated.push({ i, cx, cz });
-  generated.sort((a, b) => a.cz - b.cz || a.cx - b.cx);
-  return [...AUTHORED.filter(reach), ...generated.map((g) => g.i)];
+      for (const i of cellIslands(seed, cx, cz)) if (reach(i)) found.push({ i, cx, cz });
+  found.sort((a, b) => a.cz - b.cz || a.cx - b.cx);
+  return found.map((f) => f.i);
 }
 
 const QUERIES = [
@@ -373,6 +462,8 @@ const QUERIES = [
   [4321, -8765, 300],
   [96 * 7, 96 * -3, 96],
   [0, 0, MAX_QUERY_RADIUS],
+  [15, -53, 0], // cell (0, -1), on home:1, whose centre is in cell (-1, -1)
+  [-90, 50, 10], // cell (-1, 0), which holds no authored centre
   [WORLD_LIMIT - 1, -WORLD_LIMIT, 200],
 ];
 

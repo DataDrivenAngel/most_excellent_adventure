@@ -66,6 +66,7 @@ function generated(perSeed) {
     for (let cz = -20; cz < 20 && taken < perSeed; cz++)
       for (let cx = -20; cx < 20 && taken < perSeed; cx++)
         for (const island of cellIslands(seed, cx, cz)) {
+          if (island.authored) continue;
           found.push(island);
           taken++;
         }
