@@ -53,7 +53,7 @@ test("a null, missing or non-object command reads as neutral, never throws", () 
 
 // Field-by-field contract of the authoritative sanitizer. These pin each
 // field's clamp independently so a change to one cannot silently loosen another.
-const NEUTRAL = { x: 0, z: 0, jump: false, thrust: 0, steer: 0, lift: 0, reel: 0 };
+const NEUTRAL = { x: 0, z: 0, jump: false, sprint: false, thrust: 0, steer: 0, lift: 0, reel: 0 };
 
 test("sanitizeCommand maps null and non-object input to a neutral command", () => {
   for (const bad of [null, undefined, 5, "go", true, []]) {
@@ -89,7 +89,16 @@ test("sanitizeCommand accepts only literal true for jump", () => {
 });
 
 test("sanitizeCommand passes honest in-range values through unchanged", () => {
-  const honest = { x: 0.5, z: -0.5, jump: true, thrust: 0.8, steer: -0.3, lift: 1, reel: -1 };
+  const honest = {
+    x: 0.5,
+    z: -0.5,
+    jump: true,
+    sprint: true,
+    thrust: 0.8,
+    steer: -0.3,
+    lift: 1,
+    reel: -1,
+  };
   assert.deepEqual(sanitizeCommand(honest), honest);
 });
 

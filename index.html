@@ -91,8 +91,8 @@
     </div>
   </dialog>
   <div id="reticle"></div>
-  <button class="hook" id="marker" aria-label="Starboard grapple"></button>
-  <button class="hook" id="port" aria-label="Port grapple"></button>
+  <button class="hook" id="marker" aria-label="Starboard grapple" tabindex="-1"></button>
+  <button class="hook" id="port" aria-label="Port grapple" tabindex="-1"></button>
   <div id="guide" hidden></div>
   <div id="alert" class="window" hidden>
     <div class="title"><img src="./src/sunleaf.svg" alt="">Skylark</div>
@@ -105,10 +105,11 @@
     </button>
     <footer id="foot">
       <span><kbd>WASD</kbd> Move</span>
+      <span id="sprint"><kbd>Shift</kbd> Sprint</span>
       <span><kbd>V</kbd> View</span>
-      <span id="reel" hidden><kbd>Q / E</kbd> Reel in / out</span>
-      <span id="jump"><kbd>Space</kbd> Double jump</span>
-      <span><kbd id="actionKey">F</kbd> <b id="action">Grapple</b></span>
+      <span id="jump"><kbd>Space</kbd> <b id="jumpAction">Jump / air jump</b></span>
+      <span><kbd>Right click / F</kbd> <b id="action">Grapple</b></span>
+      <span id="reel" hidden><kbd id="reelKey">Q</kbd> Reel in <kbd>E</kbd> Out</span>
       <span id="helm"><kbd>E</kbd> Helm</span>
       <span><kbd>Drag</kbd> Look</span>
     </footer>

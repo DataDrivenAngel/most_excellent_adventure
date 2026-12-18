@@ -47,7 +47,8 @@ William can build on.
   runtime behaviour is proven.
 - **Object movement/helm input is sanitized at the boundary; out-of-band actions
   are not.** `step` runs the command object through `sanitizeCommand`: `x`/`z`
-  coerced to finite, `jump` to a strict boolean, `thrust`/`steer`/`lift`/`reel`
+  coerced to finite, `jump` and `sprint` to strict booleans (only literal
+  `true` counts), `thrust`/`steer`/`lift`/`reel`
   clamped to `[-1, 1]`, and a `null`/non-object command normalized to a neutral
   command (does not throw). This is **hardening**, not a closed cross-player
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
@@ -71,19 +72,25 @@ William can build on.
   `climbLadder(state)` and `grabLedge(state)` take no caller arguments: each
   starts a climb only when the state has a ladder or a ledge in reach. Grapple
   release has no sim function: browser code sets `player.rope` to `null`
-  (`toggleRope` in `game.js`). `install` does more than swap the parts: it
-  clears `impact`, the debris bodies, `altitudeManual`, the rope and any climb,
-  and refills `power` and `fuel` to the new design's maxima, so a refit is also
-  an energy reset. Known gaps a server must close: `unmoor` on a ship that was
-  never moored still starts a trial run (`trialRunning` turns true);
-  `repairPart` takes an inherited key as a part id, so `"__proto__"` sets
-  `health` on `Object.prototype`; `install` keeps the caller's parts object by
-  reference, so the caller's later edits reach live state; and `install` accepts
-  any part type, so an unknown type, or an inherited name such as
-  `"constructor"`, makes the next `step` throw. **Never call any out-of-band
-  function with client-supplied data** — the server validates and resolves
-  (anchors, reach, seat) before touching sim state. A netcode command layer must
-  validate all of these, not only the movement/helm fields.
+  (`toggleRope` in `game.js`). Grapple attach, release and switch (an `attach`
+  while already tethered re-anchors the rope) are still client-called actions,
+  not command fields: the client decides which one a button press means
+  (`grappleAction` in `src/grapple-controls.js`) and the sim validates only the
+  target `attach` is given. The Toggle/Hold grapple setting is a client
+  preference in `localStorage` and never enters sim state. `install` does more
+  than swap the parts: it clears `impact`, the debris bodies, `altitudeManual`,
+  the rope and any climb, and refills `power` and `fuel` to the new design's
+  maxima, so a refit is also an energy reset. Known gaps a server must close:
+  `unmoor` on a ship that was never moored still starts a trial run
+  (`trialRunning` turns true); `repairPart` takes an inherited key as a part id,
+  so `"__proto__"` sets `health` on `Object.prototype`; `install` keeps the
+  caller's parts object by reference, so the caller's later edits reach live
+  state; and `install` accepts any part type, so an unknown type, or an
+  inherited name such as `"constructor"`, makes the next `step` throw. **Never
+  call any out-of-band function with client-supplied data** — the server
+  validates and resolves (anchors, reach, seat) before touching sim state. A
+  netcode command layer must validate all of these, not only the movement/helm
+  fields.
 - **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget` (a
   number in metres, or `null` for hold off) and the sanitized `lift` command. A
   command with magnitude larger than 0.05 overrides the hold, and the target

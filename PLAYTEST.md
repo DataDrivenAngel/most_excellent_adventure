@@ -22,10 +22,12 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | Key | On foot | At the helm |
 |---|---|---|
 | W A S D | Move | Thrust forward/reverse, steer |
-| Space | Jump (press again in the air for one more) | Climb |
+| Shift | Sprint on a deck or an island (hold) | — |
+| Space | Jump, air jump, or let go of the rope | Climb |
+| Right click / F | Grapple, switch to a new target, or let go | — |
+| Left click | With free mouse look on: reel in while on a rope (hold) | — |
 | Q / E | Reel in / pay out the rope | Descend (Q) |
 | E | Take the helm (on deck, untethered) | Leave the helm |
-| F | Grapple, or release the rope | — |
 | C | Climb a ladder or pull up a deck ledge | — |
 | G | — | Moor / cast off at a dock (thrust or lift also casts off) |
 | H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
@@ -39,15 +41,27 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | M | Mute / restore wind noise | Mute / restore wind noise |
 | Escape | Pause / release the cursor | Pause |
 
-Mouse: drag to orbit. Click the scene for free mouse look, then click again to
-toggle the grapple. On a touchscreen, use the left stick to move and the buttons
-on the right.
+Mouse: drag to orbit. Left click the scene for free mouse look. Right click
+grapples with or without free mouse look. With free mouse look on, left click
+reels in while on a rope; without it, a left click turns free mouse look on.
+Clicking a ring marker with the mouse acts like clicking the scene behind it;
+only a touch or pen tap grapples the marker's ring, and a key press on a
+marker does nothing.
+On a touchscreen, use the left stick to move and the buttons on the right.
+
+The grapple works as a toggle: a press grapples and the next press lets go. A
+Hold mode (the rope lasts while the button is held) is built but has no setting
+on screen yet.
 
 ## 1. Move and traverse
 
 - **W A S D** to walk the deck, **Space** to jump. Press **Space** again at the
   top of a jump for a second jump. Look for: the double jump only fires once in
   the air and resets when you land on the deck or an island.
+- Hold **Shift** while you walk. Look for: a faster run on the deck and on an
+  island, the same speed relative to a moving deck, and a jump out of a sprint
+  that carries the speed. Shift does nothing in the air or on a rope. There is
+  no stamina.
 - Walk to the right rail and jump across to the small green-topped island. Look
   for: landing restores the air jump.
 - **V** switches between third and first person. Look for: the camera pulls in
@@ -55,12 +69,27 @@ on the right.
 
 ## 2. Grapple and swing
 
-- Aim at a ship spar or a green-topped island within 24 m. Press **F** when the
-  reticle turns ready. Look for: a cord springs taut and you swing from it.
-- **Q** reels in, **E** pays out. Steer across the rope with **W A S D** to pump
-  speed. Look for: the rope length changes and the swing builds.
-- Release with **Space** or **F**. Look for: you keep your momentum, and a
-  Space release leaves an air jump for the next press.
+- Aim at a ship spar or a green-topped island within 24 m. **Right click** (or
+  press **F**) when the reticle turns ready. Look for: a cord springs taut and
+  you swing from it.
+- A grapple ring is picked only while the reticle is on it (within 8 degrees).
+  Look for: aiming beside a ring grapples the surface you aim at, not the ring.
+- With free mouse look on, **hold left click** (or **Q**) to reel in; **E**
+  pays out. Look for: the footer shows **Left click / Q** only while free mouse
+  look is on.
+- Steer across the rope with **W A S D**, on an island anchor and on a ring of
+  a coasting ship. Look for: steering adds a gentle swing, not a launch; a long
+  pump settles instead of growing without end; forward and aft feel the same
+  on a moving ship.
+- Touch: on a rope, aim at a new target. Look for: the grapple button reads
+  **Switch**, and **Release** when aimed at nothing.
+- While on a rope, aim at a different target and right click. Look for: the
+  rope moves straight to the new target with no release in between. The footer
+  says **Switch**. Right click while aiming at nothing (or the same anchor) lets
+  go; the footer says **Release**.
+- Let go with **Space**, **F** or right click. Look for: you keep your momentum.
+- Jump, air jump, grapple, then let go. Look for: one more air jump is
+  available after each grapple, and only one.
 
 ## 3. Climb ladders and ledges
 
