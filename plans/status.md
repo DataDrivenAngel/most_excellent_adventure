@@ -1,6 +1,6 @@
 # Project status
 
-Authoritative integration record for the autonomous team. Built from the live
+Integration record for the autonomous team. Built from the live
 `origin` repo, not from any individual clone.
 
 **Read the tip yourself; do not trust a cached number.** Dev
@@ -11,10 +11,8 @@ GitHub, so any tip hash or test count written here is stale within minutes:
 git ls-remote origin hector/autonomous-development main
 ```
 
-A clone whose `dev` ref is frozen (several team clones resolve `origin`'s dev
-ref to a mirror stuck at `91203a2`) cannot verify merge state. When a clone's
-`git fetch` / `git ls-remote` disagrees with this file, this file wins; it is
-built from the clone that reaches the live GitHub repo. Confirm a commit is
+When `git ls-remote` disagrees with this file, trust `git ls-remote`: any hash
+written here may be stale. Confirm a commit is
 merged with `git merge-base --is-ancestor <sha> origin/hector/autonomous-development`
 against a clone that reads the live tip — not by branch-SHA identity (a rebase
 or a yahoo-identity re-author lands the same content under a new SHA).
@@ -37,17 +35,12 @@ Durable states (merged / superseded / parked / in-flight), not tip hashes.
 
 | Branch | Content state | Note |
 | --- | --- | --- |
-| `sim-input-clamp` (`e1598bb`) | **Merged** | Exploit closed. Refined on dev by `9845b0a` (null/non-object guard) and `4414e61` (field tests + exported `sanitizeCommand`). |
-| `fix-lift-nan` (`7d91a30`) | **Superseded** | LIFT `Object.hasOwn` + finite-health guard already on live `src/lift.js` with inherited-key tests. Delete the branch. |
-| `physics-inertia-test` (`4bea42d`) | **Superseded** | Connected equal-mass metal-ballast inertia test merged as `e92a022`, yahoo identity. Delete the branch. |
-| `devops-ci-bench` (`56dd884`) | **Merged** | Integration commit `5199d1a`. `.npmrc` registry pin, lockfile guard, SHA-pinned actions, bench harness, loopback fixes all on live. |
-| `security-multiplayer` (`c19b0b3`) | **Merged** | `plans/multiplayer-security.md` on live; 0 delta. |
-| `architecture-boundaries` (`f3dafb6`) | **Merged (content)** | `boundaries.md`, `architecture.md`, ADR on live. Its `ec731f5` non-project-address commit is part of the owner-identity issue below, not a separate re-author task. |
-| `blueprint-material-persist` | **Merged** | v2 material persistence on live. |
-| `cargo-mass`, `part-materials`, `builder-ui`, `round4-physics` | **Merged** | — |
-| `qa-wind-trace` (`a3b629c`) | **In-flight** | Golden pure-wind motion trace. Needs rebase onto live + golden-value regeneration against current sim (both `trace.js` and `sim.js` moved; recorded values are stale). Determinism guard for sail-force. |
-| `sail-force` (`efe1fff`) | **In review** | M2 sail force/torque. Authorized to push. Merge blockers: rebase onto live; Architect to rule whether it stays `src/sail.js` or folds into `src/aero.js` (boundaries.md says extend `aero.js`). |
+| `sim-input-clamp`, `devops-ci-bench`, `security-multiplayer`, `architecture-boundaries`, `blueprint-material-persist`, `cargo-mass`, `part-materials`, `builder-ui`, `round4-physics` | **Merged, deleted** | Content is on dev. The branches no longer exist on `origin`. `sim-input-clamp` was refined on dev by `9845b0a` (null and non-object guard) and `4414e61` (field tests, exported `sanitizeCommand`). `devops-ci-bench` landed through integration commit `5199d1a`. `architecture-boundaries` includes `ec731f5`, one of the non-project-address commits in the identity cleanup below. |
+| `fix-lift-nan`, `physics-inertia-test` | **Superseded, deleted** | The same fixes landed on dev under other commits; the connected equal-mass ballast inertia test landed as `e92a022`. |
+| `qa-wind-trace` | **Superseded, deleted** | `test/trace.test.js` on dev replays a fixed-wind sail trace at 30, 60 and 120 fps. |
+| `sail-force` | **Superseded, deleted** | Sail force landed in `fly()` in `src/sim.js`, using the maths in `src/aero.js`. There is no `src/sail.js`. Sail-centre torque is still open. |
 | `sim-foundation` | **Parked** | Stream A commits 1-2 add `src/snapshot.js` + `src/commands.js` = the netcode seam = William's. Commit 3 (clamping) already merged. Not merged regardless of identity/review. Prior art for William's handoff. |
+| `netcode-snapshot` | **Parked** | A snapshot-codec prototype. Prior art for William's netcode. Not merged. |
 
 ## Git identity cleanup
 
@@ -71,8 +64,9 @@ follows for the commit-address check.
 - **M1** — solo powered dock-to-dock round trip (docks, mooring, lift-limit,
   refit). Owner has landed core pieces directly (`657dbc0` dock repair +
   lift-vs-weight refit, trial-timing HUD; `86167b7` island dock + mooring).
-- **M2** — sailing (sail trim/reef + ambient wind on live; `sail-force` adds
-  force/torque application) plus ledge climb (`7696e53` on live).
+- **M2** — sailing (sail force with trim/reef + ambient wind on live; apparent
+  wind, sail-centre torque and broad-reach drive remain) plus ledge climb
+  (`7696e53` on live).
 - Physics stays on the analytic integrator through M1/M2. Rapier is deferred and
   Hector-gated (ADR 0001).
 

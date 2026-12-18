@@ -240,8 +240,7 @@ $("resume").onclick = () => pause(false);
 
 // Power and fuel charge gauges, overlaid on the HUD. Native <meter> elements are
 // accessible and render a bar without extra CSS. Each row hides when its store is
-// absent; values are read defensively in render() so this works before and after
-// the energy sim slice lands.
+// absent (no power store or fuel tank fitted); values are read defensively in render().
 function makeGauge(label) {
   const row = document.createElement("div");
   row.style.cssText = "display:flex;align-items:center;gap:6px";
@@ -277,7 +276,7 @@ altKbd.textContent = "- / = / 0";
 altHint.append(altKbd, " Altitude hold");
 $("flight").append(altHint);
 // Trial-run readout (elapsed trial time, docking speed). Read defensively each
-// frame; it stays hidden until the sailing-trial sim slice sets those fields.
+// frame; createState sets both fields, so it reads 0 until the first trip.
 const trialEl = document.createElement("div");
 trialEl.id = "trial";
 trialEl.setAttribute("role", "status");
@@ -672,7 +671,7 @@ function render() {
   setGauge(powerGauge, ship.power ?? 0, maxPower);
   setGauge(fuelGauge, ship.fuel ?? 0, maxFuel);
   gaugeBox.hidden = !(maxPower > 0) && !(maxFuel > 0);
-  // Trial-timing readout, read defensively (blank until the trial slice sets it).
+  // Trial-timing readout, read defensively (formatTrial leaves out a non-finite field).
   const trial = formatTrial(ship.trialTime, ship.dockingSpeed);
   trialEl.textContent = trial;
   trialEl.hidden = !trial;

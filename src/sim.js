@@ -678,7 +678,7 @@ function fly(ship, time, input) {
   }
   // Rudder authority scales with apparent airflow over the control surface: a
   // ship moving fast (or in a strong breeze) answers the helm fully, a near-
-  // stationary one only weakly. At the flight trials' airspeeds airflow exceeds
+  // stationary one keeps RUDDER_FLOOR (78%) of it. At the flight trials' airspeeds airflow exceeds
   // RUDDER_FULL, so authority is 1 and their steering is unchanged.
   const airflow = apparentSpeed(apparentWind(ship.wind, { x: ship.vel.x, z: ship.vel.z }));
   const authority = Math.max(RUDDER_FLOOR, Math.min(1, airflow / RUDDER_FULL));
@@ -959,9 +959,9 @@ export function install(state, parts, replace) {
   const { player, ship } = state;
   ship.parts = parts;
   ship.impact = null;
-  // A refit clears the bodies but keeps the id counter, so an id never names
-  // two bodies within one state's lifetime; a corrupt counter is repaired by
-  // the same rule as at allocation.
+  // A refit clears the bodies but keeps the id counter, so ids do not repeat in
+  // practice; a corrupt counter is repaired by the same rule as at allocation,
+  // which restarts it at 0 here because the bodies are already cleared.
   ship.debris = [];
   repairDebrisId(ship);
   ship.altitudeManual = false;
