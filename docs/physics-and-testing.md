@@ -103,17 +103,73 @@ model existed.
   bounded, rules out chain reactions and keeps the authoritative state small.
   `test/debris.test.js` checks the fall against the closed-form result. A placed
   part counts as broken when its health is not above 0 (including NaN or
-  missing), and the root part `hull` never detaches, at any health.
+  missing), and the root part `hull` never detaches, at any health. A root at 0
+  founders the ship instead (see Founder).
 - **Bad health.** Every reading of a part's health that feeds a number (thrust,
   drag, turn, lift, damage, the HUD and yard percentages) goes through
   `healthOf` in `hull.js`. A health that is not a finite number (NaN, Infinity,
   null, missing or a string such as `"50"`) counts as 0, so it breaks the part
   and never turns ship state into NaN. `test/bad-health.test.js` checks this on
   the starter and the wide example hull.
+- **Founder.** When the root part `hull` (the starter's hull or a custom hull's
+  root keel) is at 0 health, `step` founders the ship on that tick.
+  `ship.foundered` becomes `{ since, dock }`: the time it foundered and the dock
+  it will come back to. A foundered ship has lost all lift and control. Engines,
+  sail drive, steering, lift commands and the altitude hold do nothing. The pilot
+  is put off the helm, the helm cannot be taken and `moor` refuses. A crosswind
+  still pushes the ship sideways. In the lift-limit step of `fly()` its altitude
+  falls at `FOUNDER_SINK` (5 m/s), faster than any shipped design climbs. The
+  hover spring follows it with no bob, so the hull loses height on every tick.
+  From dock height it reaches the altitude floor (-12 m) in about 3 s. A ship
+  that lands on an island top stays there, foundered. A landing above 3 m/s
+  damages the struck part like any strike. Players on the deck ride the fall
+  and can jump or grapple off.
+- **Recovery (a stopgap).** The lead added recovery so that a run can go on
+  after a founder. It is a stopgap, all in `recover()` in `sim.js`, so a later
+  design can replace it. The ship is recovered `FOUNDER_DELAY` (6 s) after the
+  founder, or on the tick after the hull reaches the altitude floor, whichever
+  comes first. It is put in the berth of the dock it last moored at
+  (`ship.lastDock`, set by `moor`, 0 at the start), moored, at rest, heading 0.
+  Every part still fitted goes back to 100 health, as Repair all does. Parts
+  that broke away stay lost. Power and fuel are refilled. Debris and the impact
+  are cleared, the hold is off and the trial clock is reset. `ship.recoveredAt`
+  records the time. A player on the deck or a ladder is put at the helm station,
+  or on the nearest deck square of a hull without a helm. A player ashore stays
+  where they are. A player in the air keeps falling, and the deep-fall rule sets
+  them down. Any rope or climb ends. The guide line shows "Hull lost · sinking"
+  while foundered and "Recovered at the dock · ship repaired" for
+  `RECOVERED_SHOW` (3 s) after (`founderLabel`). The constants are in
+  `src/founder.js`, and `test/founder.test.js` checks the rule.
 
 The pure maths for these models live in the helper modules listed in
 [Architecture](architecture.md), which is what lets each one be tested on its
 own.
+
+## Part health and performance (owner direction)
+
+On 17 December 2026 the owner said that different ship systems will affect the
+ship in different ways as they are damaged, and that a part at 0 breaks. The
+hull will take damage and shed pieces, and at 0 the ship falls out of the sky.
+Builder and UI changes for this are pinned for now.
+
+Today these parts lose performance with health (`healthOf` in `src/parts.js`
+and `src/lift.js`):
+
+- **Engines.** Thrust is in proportion to health, so an engine at 0 gives none.
+  Uneven starter engines pull the ship to one side.
+- **Lift pods.** Lift capacity is in proportion to health.
+- **Mast (starter) and sail (custom hull).** The turn rate falls to 60% of full
+  at 0 health.
+- **Hull and structure.** The starter's drag rises from 0.72 to 1.12 as its hull
+  falls to 0. A custom hull's drag rises with the wear of its structural parts,
+  weighted by mass. Engines and cargo do not count.
+- **Root part.** At 0 the ship founders (see Founder above). Any other part at
+  0 breaks away as debris.
+
+Not built: fins, the helm, power stores, generators, fuel tanks and crates lose
+no performance with health. They only add wear (on a custom hull) and break at
+0. Hull pieces do not come off as the hull is damaged. Both are planned in the
+[backlog](../plans/backlog.md).
 
 ## Determinism rules
 

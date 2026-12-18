@@ -114,6 +114,15 @@ William can build on.
   broke). `dock` is the struck dock's index in `terrain.js` `docks`, or `null`
   for an island strike. `part` stays the id and may name a part that has
   already broken away.
+- **A founder and its recovery are plain data, decided in `step`.**
+  `ship.foundered` is `null` or `{ since, dock }`: `since` is the `state.time`
+  of the founder and `dock` the index in `terrain.js` `docks` the ship will be
+  recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
+  at (0 at the start). `ship.recoveredAt` is `null` or the `state.time` of the
+  last recovery. `step` founders the ship when its root part is at 0 health and
+  recovers it after `FOUNDER_DELAY` or at the altitude floor. No command or
+  out-of-band call sets these fields. A JSON round trip mid-founder continues
+  identically (`test/founder.test.js`).
 - **Blueprints are versioned, runtime state is not persisted.** `blueprint.js`
   v2 persists an optional validated `material`; v1 loads and defaults to wood.
   Health, pose, velocity and crew state are runtime-only.
@@ -143,6 +152,7 @@ be read as having pre-committed their design.
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
   `dockingSpeed`, `trialRunning`), the debris id counter `debrisNextId`,
   without which a restored state would reuse ids, and the dock contact episode
+  the founder fields `foundered`, `lastDock` and `recoveredAt`, and
   `ship.dockContact` (`null` or `{ dock, clear, struck, berthed }`: `dock` is an
   index into `terrain.js` `docks`, `clear` counts whole ticks clear of that dock
   and its berth, `struck` is the closing speed in m/s struck so far in the

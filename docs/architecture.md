@@ -72,6 +72,9 @@ browser side reads the simulation state and draws it.
   `clampAltitude`, `formatAltitudeTarget`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
+- `src/founder.js` — the founder and recovery constants (`FOUNDER_SINK`,
+  `FOUNDER_DELAY`, `RECOVERED_SHOW`) and the guide-line text for a lost or
+  recovered ship (`founderLabel`). `sim.js` applies the rule.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
