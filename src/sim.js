@@ -883,10 +883,12 @@ function founder(state) {
 // Recover a foundered ship at the dock it foundered after (ship.foundered.dock),
 // moored in its berth with every part repaired and the stores full, as a yard
 // Repair all and a refit would leave it. Parts that broke away stay lost. A
-// player aboard stays aboard at the helm station (the nearest deck square on a
-// hull without a helm); one ashore stays put; one in the air keeps falling under
-// the deep-fall rule. A climb and a rope to the ship end; a rope fixed to the
-// world (an island) names nothing the recovery moves, so it is kept.
+// player aboard (standing on the deck, or on a ladder or climb) stays aboard at
+// the helm station (the nearest deck square on a hull without a helm) and loses
+// any rope, as the deck moves to the dock without the rope's anchor. One ashore
+// stays put; one in the air keeps falling under the deep-fall rule. A climb and
+// a rope to the ship end; a rope fixed to the world (an island) held by a player
+// who is not aboard names nothing the recovery moves, so it is kept.
 function recover(state) {
   const { player: p, ship } = state;
   const aboard = !p.onIsland && (p.grounded || p.climb !== null);
@@ -909,9 +911,9 @@ function recover(state) {
   ship.altitude = dock.y;
   moor(state);
   ship.trialTime = 0;
-  // A { fixed } anchor, told apart as anchor and anchorVelocity do. Anything
+  // A { fixed } anchor is told apart as anchor and anchorVelocity do. Anything
   // else, a broken rope included, ends here.
-  if (!p.rope?.index?.fixed) p.rope = null;
+  if (aboard || !p.rope?.index?.fixed) p.rope = null;
   p.climb = null;
   if (!aboard) return;
   p.airJump = true;
