@@ -929,3 +929,37 @@ test("a founder record from the future is recovered within a tick", () => {
     }
   }
 });
+
+// recoveryDue runs after the tick has added DT to state.time, so the edge of
+// "from the future" is state.time + DT. A since up to that edge is waited out
+// like a real founder (one tick later, as it starts one tick later); the next
+// number above it is due at once. The ship rests on the practice island's top,
+// where only the delay can bring it back.
+function nextUp(x) {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, x);
+  view.setBigUint64(0, view.getBigUint64(0) + 1n);
+  return view.getFloat64(0);
+}
+test("a founder record at most one tick ahead waits the delay", () => {
+  const EDGE = {
+    "time + DT / 2": { since: (t) => t + DT / 2, ticks: DELAY_TICKS },
+    "time + DT": { since: (t) => t + DT, ticks: DELAY_TICKS + 1 },
+    "just above time + DT": { since: (t) => nextUp(t + DT), ticks: 1 },
+  };
+  for (const [name, { since, ticks }] of Object.entries(EDGE)) {
+    const s = underway();
+    s.ship.parts.hull.health = 0;
+    s.ship.pos.set(1, 2.5, 12);
+    s.ship.vel.set(0, 0, 0);
+    s.ship.altitude = 2.5;
+    s.ship.yaw = 0;
+    s.ship.foundered = { since: since(s.time), dock: 0 };
+    let n = 0;
+    while (s.ship.foundered) {
+      step(s);
+      assert.ok(++n <= DELAY_TICKS + 1, `since ${name}: still foundered after ${n} ticks`);
+    }
+    assert.equal(n, ticks, `since ${name}`);
+  }
+});
