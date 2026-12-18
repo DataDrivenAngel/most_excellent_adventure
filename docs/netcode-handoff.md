@@ -180,13 +180,14 @@ William can build on.
   `ship.debris`, or 0 when there are none. Known gaps for a hand-built or
   restored state: a counter of exactly 2^53 - 1 or 2^53 - 2 is still safe, so it
   is used, but within two bodies the counter passes `Number.MAX_SAFE_INTEGER`,
-  the repair resumes at 2^53, and every later body repeats that id; and a refit
-  with a corrupt counter resumes at 0, because `install` clears the bodies
-  before the repair runs, so new bodies reuse ids that earlier bodies had. At
-  most 32 bodies live at once (the oldest is evicted), each lives 1200 ticks,
-  and a body below y = -40 m is removed. Debris never feeds back into the ship
-  or the player, so it could be replicated as cosmetic (William's call), but it
-  is in the authoritative aggregate today.
+  and later bodies take 2^53 while the body with id 2^53 - 1 is live. After it
+  leaves, ids restart at one past the largest safe id still live, which can
+  reuse 2^53 - 1, or at 0. And a refit with a corrupt counter resumes at 0,
+  because `install` clears the bodies before the repair runs, so new bodies
+  reuse ids that earlier bodies had. At most 32 bodies live at once (the oldest
+  is evicted), each lives 1200 ticks, and a body below y = -40 m is removed.
+  Debris never feeds back into the ship or the player, so it could be replicated
+  as cosmetic (William's call), but it is in the authoritative aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
   or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
   catalog type id and `health` its health just after the strike (0 when it
