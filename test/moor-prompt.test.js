@@ -113,8 +113,9 @@ function arrivalPrompt(state, check, touch) {
 }
 
 // Moored at a dock and armed, then cast off by throttle or by G, then held at
-// `thrust` for `ticks` ticks; calls visit(state) after every tick.
-function castOff(dock, how, thrust, ticks, visit) {
+// `thrust` for `ticks` ticks (or thrust(t) when it is a function); calls
+// visit(state, t) after every tick.
+function castOff(dock, how, thrust, ticks, visit, plan = () => thrust) {
   const s = createState();
   s.ship.pos.set(dock.x, dock.y, dock.z);
   assert.equal(moor(s), true);
@@ -122,7 +123,7 @@ function castOff(dock, how, thrust, ticks, visit) {
   step(s, {});
   if (how === "G") unmoor(s);
   for (let t = 0; t < ticks; t++) {
-    step(s, { thrust });
+    step(s, { thrust: plan(t) });
     visit(s, t);
   }
 }
@@ -179,4 +180,61 @@ test("while leaving a berth, a check that passes still offers to moor", () => {
     offered++;
   });
   assert.equal(offered, 20);
+});
+
+// Closing on the cast-off dock: the horizontal velocity has a component toward
+// the dock point. Only then do the held hints come back.
+const closing = (s, dock) =>
+  s.ship.vel.x * (dock.x - s.ship.pos.x) + s.ship.vel.z * (dock.z - s.ship.pos.z) > 0;
+
+test("coming back fast into the berth just left, the brake hint shows", () => {
+  let fastClosing = 0;
+  let heldLeaving = 0;
+  castOff(
+    home,
+    "throttle",
+    1,
+    400,
+    (s, t) => {
+      const check = mooringCheck(s);
+      const open = s.ship.dockContact?.berthed === true;
+      for (const touch of [false, true]) {
+        const shown = words.mooringPrompt(s, check, touch);
+        if (open && closing(s, home) && check.kind === "dock" && check.reason === "fast") {
+          const brake = touch
+            ? "Too fast to moor · pull back to brake"
+            : "Too fast to moor · S brakes";
+          assert.equal(shown, brake, `tick ${t}, ${check.speed} m/s`);
+          if (!touch) fastClosing++;
+        }
+        if (open && !closing(s, home) && refusal(arrivalPrompt(s, check, touch))) {
+          assert.equal(shown, null, `tick ${t}: a hint while leaving`);
+          heldLeaving++;
+        }
+      }
+    },
+    (t) => (t < 40 ? 1 : -1),
+  );
+  assert.ok(fastClosing > 10, `${fastClosing} fast closing ticks in the berth`);
+  assert.ok(heldLeaving > 0, "nothing was held while leaving");
+});
+
+test("at exactly zero speed toward the dock just left, the hints stay held", () => {
+  castOff(home, "G", 0, 1, (s) => {
+    assert.equal(s.ship.dockContact?.berthed, true);
+    s.ship.pos.y = home.y + 5;
+    for (const vel of [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, -2, 0],
+    ]) {
+      s.ship.vel.set(...vel);
+      const check = mooringCheck(s);
+      assert.equal(check.reason, "height");
+      assert.equal(words.mooringPrompt(s, check, false), null, `vel ${vel}`);
+    }
+    s.ship.pos.z = home.z - 1;
+    s.ship.vel.set(0, 0, 0.01);
+    assert.equal(words.mooringPrompt(s, mooringCheck(s), false), "Too high to moor");
+  });
 });
