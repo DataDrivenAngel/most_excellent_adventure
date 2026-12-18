@@ -118,8 +118,9 @@ engines idle.
 
 - **Windsock:** watch the yellow sock on the mast. It shows the apparent wind at
   the mast. Look for: moored, it points downwind and stretches with the wind
-  strength. Running downwind it hangs a little limper. Beating, it streams
-  further aft than when moored. It keeps pointing downwind as the ship turns.
+  strength. It keeps pointing downwind as the ship turns. Two small effects may
+  be hard to see at sailing speed: running downwind it hangs about 5% limper,
+  and beating it swings about 3 degrees further aft.
 - **Downwind run:** steer so the bow points the way the sock points, then ease
   the sheet with **]**. Look for: the ship accelerates most when running dead
   downwind.
