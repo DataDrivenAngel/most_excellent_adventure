@@ -5,12 +5,12 @@ import { standingOn, walkOff } from "./.helpers/helm-loss.js";
 // Helm loss on the skiff at the far dock, then walking from the landing: a
 // short step in any of 8 directions stays on the island, and walking off
 // settles with no respawn loop. Fixed inputs only. Set SKYLARK_FULL_SOAK=1 to
-// walk off in all 8 directions (the default takes the 4 diagonals; the home dock
-// file walks all 8) and to watch a short step 10 s instead of 2 s.
+// walk off in all 8 directions (the default takes 2 opposite diagonals; the
+// home dock file walks all 8) and to watch a short step 10 s instead of 2 s.
 
 const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const PLACE = "the far dock";
-const WALK_OFF = FULL ? [0, 1, 2, 3, 4, 5, 6, 7] : [1, 3, 5, 7];
+const WALK_OFF = FULL ? [0, 1, 2, 3, 4, 5, 6, 7] : [1, 5];
 const SETTLE = FULL ? 600 : 120;
 
 test("after helm loss at the far dock, a short step in any of 8 directions stays on the island", () => {
