@@ -225,6 +225,37 @@ test("a bad dock index has no post", () => {
   }
 });
 
+test("postFor and postFoot give null on bad input and never throw", () => {
+  const real = docks[0];
+  for (const [label, dock] of [
+    ["null", null],
+    ["undefined", undefined],
+    ["{}", {}],
+    ["island 'length'", { ...real, island: "length" }],
+    ["island '__proto__'", { ...real, island: "__proto__" }],
+    ["island '0'", { ...real, island: "0" }],
+    ["island 1.5", { ...real, island: 1.5 }],
+    ["island -1", { ...real, island: -1 }],
+    ["island 99", { ...real, island: 99 }],
+    ["x NaN", { ...real, x: Number.NaN }],
+    ["z Infinity", { ...real, z: Number.POSITIVE_INFINITY }],
+    ["x as a string", { ...real, x: String(real.x) }],
+    ["z missing", { x: real.x, island: real.island }],
+  ]) {
+    assert.equal(layout.postFor(dock), null, label);
+  }
+  assert.deepEqual(layout.postFor(real), layout.dockPost(0), "a real dock still gets its post");
+  for (const [x, z] of [
+    [Number.NaN, 0],
+    [0, Number.NaN],
+    [Number.POSITIVE_INFINITY, 0],
+    ["3", 0],
+    [undefined, 0],
+  ]) {
+    assert.equal(layout.postFoot(x, z), null, `postFoot(${String(x)}, ${String(z)})`);
+  }
+});
+
 test("no line while the ship is not moored", () => {
   assert.equal(layout.mooringLine(createState()), null);
 });
