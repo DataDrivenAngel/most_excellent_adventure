@@ -139,7 +139,7 @@ engines idle.
   **Q**). Look for: the status no longer reads **Moored** and the ship flies.
   Steering with **A** / **D** alone keeps the ship moored. On touch the stick
   has two axes: any drag with real up or down travel is thrust and casts off.
-- **Return to a dock:** sail slowly up to a dock (one sits south of the practice
+- **Return to a dock:** sail slowly up to a dock (one sits east of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
   moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
   moor** or **Closer to moor**. Pressing **G** while too fast does nothing; a
