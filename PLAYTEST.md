@@ -131,13 +131,13 @@ engines idle.
 
 ## 7. Dock and moor
 
-- Sail slowly up to a dock (one sits south of the practice island). Press **G**.
+- Sail slowly up to a dock (one sits east of the practice island). Press **G**.
   Look for: the status reads **Moored** and the ship holds its berth against the
   wind.
 - **Build while moored:** with the ship moored, press **B**. Look for: the
   Shipyard opens even though you are not standing on deck, because the mooring
   holds the ship.
-- Press **G** again to cast off, then sail to the **destination dock** south of
+- Press **G** again to cast off, then sail to the **destination dock** east of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
 - **Too fast:** come into a dock above 2 m/s and press **G** several times.

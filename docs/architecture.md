@@ -45,7 +45,8 @@ browser side reads the simulation state and draws it.
   deepest overlap and returns the struck part and impact speed.
 - `src/terrain.js` — island geometry and docks. It builds the four islands
   procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
-  (underside height). It also holds the `docks` list and `nearestDock(x, z)`.
+  (underside height). It also holds the `docks` list, `nearestDock(x, z)` and
+  `dockLanding(dock)`, solid ground near a dock for setting a player down.
 - `src/hull.js` — the part catalog, engine table, materials, grid coordinates and
   socket rules. It carries the wood and metal `materials` and the mass helpers
   (`massOf`, `materialOf`). Shared by the builder, physics and rendering.
