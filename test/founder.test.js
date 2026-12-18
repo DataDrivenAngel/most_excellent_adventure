@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FOUNDER_DELAY, FOUNDER_SINK, founderLabel, RECOVERED_SHOW } from "../src/founder.js";
-import { cell, example, lookout, piece } from "../src/hull.js";
+import { cell, example, lookout, piece, supported } from "../src/hull.js";
 import { mooringButton, mooringPrompt } from "../src/moor-prompt.js";
 import { damage, starter } from "../src/parts.js";
 import {
@@ -605,6 +605,59 @@ test("a player on a rope to an island keeps it through the recovery", () => {
   assert.ok(reach < player.rope.length + 1, `${reach} m from the anchor`);
   assert.ok(!player.grounded, "not put on the deck");
 });
+
+// A player standing on the deck is aboard whatever they hold: the recovery ends
+// a rope to an island and stands them on the deck at the dock, as it does for a
+// player without one. The ship founders resting on island 2, so it is back when
+// the delay ends, and the rope is slack throughout.
+const onDeck = (s) =>
+  Math.abs(stationOf(s).y) < 0.01 && supported(s.ship.parts, stationOf(s).x, stationOf(s).z);
+const ABOARD_HULLS = {
+  starter,
+  custom: () => example(true),
+  "custom without a helm": () => {
+    const parts = example(true);
+    delete parts[cell(-2, 0)];
+    return parts;
+  },
+};
+for (const [name, parts] of Object.entries(ABOARD_HULLS)) {
+  test(`a player aboard loses a rope to an island at the recovery (${name})`, () => {
+    const s = createState();
+    install(s, parts(), true);
+    assert.ok(moor(s));
+    unmoor(s);
+    const { player, ship } = s;
+    ship.pos.set(30, 5, -30);
+    ship.altitude = 5;
+    ship.vel.set(0, 0, 0);
+    player.pos.copy(ship.pos);
+    player.vel.set(0, 0, 0);
+    player.grounded = true;
+    player.onIsland = false;
+    for (let i = 0; i < 30; i++) step(s);
+    assert.ok(onDeck(s) && player.grounded && !player.onIsland, "standing on the deck");
+    assert.notEqual(groundAt(ship.pos.x, ship.pos.z), null, "the ship is over an island");
+    const fixed = { x: player.pos.x, y: player.pos.y + 5, z: player.pos.z };
+    player.rope = { index: { fixed }, length: 25, pull: 0 };
+    ship.parts.hull.health = 0;
+    step(s);
+    assert.ok(ship.foundered, "the ship founders");
+    let ticks = 1;
+    while (ship.foundered) {
+      assert.ok(player.grounded && !player.onIsland && player.rope, "aboard on the rope");
+      step(s);
+      assert.ok(++ticks <= DELAY_TICKS + 1, `still foundered after ${ticks} ticks`);
+    }
+    assert.ok(ship.moored, "moored at the dock");
+    assert.equal(player.rope, null, "the rope ends");
+    assert.ok(player.grounded && !player.onIsland, "aboard");
+    assert.ok(onDeck(s), `off the deck at ${stationOf(s).toArray()}`);
+    for (let i = 0; i < 120; i++) step(s);
+    assert.equal(player.rope, null, "no rope two seconds later");
+    assert.ok(player.grounded && onDeck(s), `off the deck at ${stationOf(s).toArray()}`);
+  });
+}
 
 // A rope that a restored state carries in a broken shape names no fixed anchor,
 // so the recovery ends it like a rope to the ship, without throwing.
