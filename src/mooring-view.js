@@ -1,13 +1,21 @@
-// Draws the dock posts, their lanterns, the berth rings and the mooring rope. A
-// read-only consumer of state, like debris-view.js: every mesh is built once and
-// update(state) only moves and shows or hides them. The rope's sag is cosmetic
-// and derived from its length, never stored.
+// Draws the dock posts, their lanterns, the berth circles, the shore stake and
+// the mooring rope. A read-only consumer of state, like debris-view.js: every
+// mesh is built once and update(state) only moves and shows or hides them. The
+// rope's points come from mooring-layout.js and are never stored.
 //
-// Not in this view: the post and ring have no collider (nothing hits them), and
-// there is no pier or planking over open air, which the player would fall
-// through. See mooring-layout.js.
+// Not in this view: the post, stake and berth circle have no collider (nothing
+// hits them), and there is no pier or planking over open air, which the player
+// would fall through. See mooring-layout.js.
 import * as T from "../vendor/three.module.min.js";
-import { dockPost, mooringLine, POST_FOOT, POST_HEIGHT } from "./mooring-layout.js";
+import {
+  dockPost,
+  mooringLine,
+  POST_FOOT,
+  POST_HEIGHT,
+  ROPE_SEGMENTS,
+  ropePoints,
+  STAKE_HEIGHT,
+} from "./mooring-layout.js";
 import { docks } from "./terrain.js";
 
 // Colours already in use: oak from blocks.js, brass from blocks.js, and the
@@ -15,22 +23,6 @@ import { docks } from "./terrain.js";
 const OAK = 0x814328;
 const BRASS = 0xffbd58;
 const CORD = 0xffc764;
-const ROPE_SEGMENTS = 10;
-// Midpoint drop of the rope as a fraction of its length.
-const SAG_PER_METRE = 0.06;
-
-export function ropeSag(length) {
-  return length * SAG_PER_METRE;
-}
-
-// Point t in [0, 1] along the rope, written into out so a frame allocates nothing.
-export function ropePoint(line, t, out) {
-  const { from, to } = line;
-  out.x = from.x + (to.x - from.x) * t;
-  out.y = from.y + (to.y - from.y) * t - 4 * t * (1 - t) * ropeSag(line.length);
-  out.z = from.z + (to.z - from.z) * t;
-  return out;
-}
 
 export function makeMooringView(scene) {
   const group = new T.Group();
@@ -66,6 +58,14 @@ export function makeMooringView(scene) {
     group.add(ring);
     rings.push(ring);
   }
+  // Its origin at the foot, so it stands where the layout puts the foot.
+  const stake = new T.Mesh(
+    new T.CylinderGeometry(0.1, POST_FOOT, STAKE_HEIGHT, 8).translate(0, STAKE_HEIGHT / 2, 0),
+    wood,
+  );
+  stake.castShadow = true;
+  stake.visible = false;
+  group.add(stake);
   const rope = new T.InstancedMesh(new T.CylinderGeometry(0.03, 0.03, 1, 6), cord, ROPE_SEGMENTS);
   rope.frustumCulled = false;
   rope.visible = false;
@@ -74,21 +74,25 @@ export function makeMooringView(scene) {
   const up = new T.Vector3(0, 1, 0);
   const start = new T.Vector3();
   const end = new T.Vector3();
-  const point = { x: 0, y: 0, z: 0 };
+  const points = [];
   return {
     group,
     posts,
     rings,
+    stake,
     rope,
     update(state) {
       const free = !state.ship.moored;
       for (const ring of rings) ring.visible = free;
       const line = free ? null : mooringLine(state);
       rope.visible = !!line;
+      stake.visible = !!line?.stake;
+      if (line?.stake) stake.position.set(line.stake.x, line.stake.y, line.stake.z);
       if (!line) return;
-      start.set(line.from.x, line.from.y, line.from.z);
+      ropePoints(line, points);
+      start.set(points[0].x, points[0].y, points[0].z);
       for (let i = 0; i < ROPE_SEGMENTS; i++) {
-        ropePoint(line, (i + 1) / ROPE_SEGMENTS, point);
+        const point = points[i + 1];
         end.set(point.x, point.y, point.z);
         segment.position.lerpVectors(start, end, 0.5);
         segment.scale.y = start.distanceTo(end) + 0.002;

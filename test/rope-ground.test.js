@@ -8,6 +8,7 @@ import { Group, Matrix4, Vector3 } from "../vendor/three.module.min.js";
 
 const layout = await import("../src/mooring-layout.js");
 const view = await import("../src/mooring-view.js");
+const { shoreAnchors } = layout;
 
 // The mooring rope never runs through the ground: at a shore it ties to a
 // short stake at the anchor, and every drawn point of any rope stays above the
@@ -56,7 +57,7 @@ function* shoreSweep() {
             if (!check.ok || check.kind !== "shore") continue;
             assert.equal(moor(s), true);
             const deg = ((a * 180) / Math.PI).toFixed(0);
-            yield { s, island, label: `island ${island} bearing ${deg} off ${off} rise ${rise}` };
+            yield { s, label: `island ${island} bearing ${deg} off ${off} rise ${rise}` };
           }
     }
 }
@@ -128,28 +129,52 @@ function plainRope(line, n) {
     const t = i / n;
     return {
       x: from.x + (to.x - from.x) * t,
-      y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * line.length * 0.06,
+      y: from.y + (to.y - from.y) * t - 4 * t * (1 - t) * (line.length * 0.06),
       z: from.z + (to.z - from.z) * t,
     };
   });
 }
 
 // Whether a polyline stays CLEAR above the ground, sampled 16 times along each
-// segment. CLEAR is a little over the layout's clearance, so a rope this test
+// segment, and where a segment comes in over a rim, at the rim itself (found by
+// halving). CLEAR is a little over the layout's clearance, so a rope this test
 // calls clear is one the ground rule must leave alone.
 const CLEAR = 0.06;
 function clears(points) {
-  for (let i = 1; i < points.length; i++)
+  const at = (a, b, t) => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+  });
+  const low = (p) => {
+    const ground = groundAt(p.x, p.z);
+    return ground !== null && p.y < ground + CLEAR;
+  };
+  const over = (p) => groundAt(p.x, p.z) !== null;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
     for (let k = 0; k <= 16; k++) {
-      const a = points[i - 1];
-      const b = points[i];
-      const t = k / 16;
-      const x = a.x + (b.x - a.x) * t;
-      const z = a.z + (b.z - a.z) * t;
-      const ground = groundAt(x, z);
-      if (ground !== null && a.y + (b.y - a.y) * t < ground + CLEAR) return false;
+      if (low(at(a, b, k / 16))) return false;
+      if (k === 0 || over(at(a, b, (k - 1) / 16)) || !over(at(a, b, k / 16))) continue;
+      let outside = (k - 1) / 16;
+      let inside = k / 16;
+      for (let h = 0; h < 40; h++) {
+        const mid = (outside + inside) / 2;
+        if (over(at(a, b, mid))) inside = mid;
+        else outside = mid;
+      }
+      if (low(at(a, b, inside))) return false;
     }
+  }
   return true;
+}
+
+// The island whose shore anchor the berth took.
+function anchorIsland(s) {
+  const { x, y, z } = s.ship.pos;
+  const { anchor } = s.ship.moored;
+  return shoreAnchors(x, z, y).findIndex((a) => a && a.x === anchor.x && a.z === anchor.z);
 }
 
 test("no drawn point of a shore or dock rope sits below the ground", () => {
@@ -183,13 +208,15 @@ test("a dock rope that already clears the ground is drawn exactly as before", ()
     assert.deepEqual(layout.ropePoints(line), plain, label);
     clear++;
   }
-  assert.ok(clear > 600, `only ${clear} dock ropes clear the ground`);
+  assert.equal(clear, 733, "dock ropes that clear the ground");
 });
 
 test("a shore berth ties to a knee-high stake on the anchor's island, no gap under it", () => {
   let stakes = 0;
-  for (const { s, island, label } of shoreSweep()) {
+  for (const { s, label } of shoreSweep()) {
     const { anchor } = s.ship.moored;
+    const island = anchorIsland(s);
+    assert.ok(island >= 0, `${label}: no island gave this anchor`);
     const line = layout.mooringLine(s);
     const { stake } = line;
     assert.ok(stake, `${label}: no stake`);

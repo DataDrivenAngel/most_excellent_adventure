@@ -1,17 +1,17 @@
 // Where each dock's mooring post stands, where a ship ties up at an island's
-// shore, and the line from a moored hull to its post or shore anchor. Pure and
-// headless: plain numbers in and out, no scene objects, so a replay or a
-// server could draw the same line.
+// shore, and the line from a moored hull to its post or shore stake, with the
+// points the rope is drawn through. Pure and headless: plain numbers in and
+// out, no scene objects, so a replay or a server could draw the same line.
 //
-// Not in this module (as debris.js lists its own): the post has no collider and
-// neither the ship nor the player can hit it, there is no pier over open air,
-// and nothing here adds sim state, a command or work in step. So the post is
-// guaranteed to stand outside the berth circle, not outside every moored hull:
-// a ship moored 1-4 m above dock height with its bow out over the island can
-// enclose it (about 1-2 % of berth and heading combinations). The rope is a
-// straight sagging line and can pass through the cliff when the ship moors
-// below dock height, and into the ground at a shore, where it ties at ground
-// level.
+// Not in this module (as debris.js lists its own): the post and the stake have
+// no collider and neither the ship nor the player can hit them, there is no
+// pier over open air, and nothing here adds sim state, a command or work in
+// step. So the post is guaranteed to stand outside the berth circle, not
+// outside every moored hull: a ship moored 1-4 m above dock height with its
+// bow out over the island can enclose it (about 1-2 % of berth and heading
+// combinations). The rope keeps its drawn points above the ground, but between
+// two points a straight segment can still dip a few centimetres into a ridge
+// of the island top (see ropePoints).
 import { docks, groundAt, islands, nearestDock } from "./terrain.js";
 
 // How far (m) inside the island's rim a post stands, so its foot is on the top
@@ -25,8 +25,18 @@ const POST_INSET = 1;
 const SEAM_MARGIN = 0.25;
 // Post height (m) from its foot; the line ties off at the top.
 export const POST_HEIGHT = 2.2;
-// Radius (m) of the post's foot.
+// Radius (m) of the post's foot, and of the shore stake's.
 export const POST_FOOT = 0.16;
+// Shore stake height (m) from its foot, knee to waist high; the line ties off
+// at the top.
+export const STAKE_HEIGHT = 0.8;
+// The rope is drawn as this many straight segments.
+export const ROPE_SEGMENTS = 10;
+// Height (m) the rope's centre line keeps above any ground under a drawn
+// point: the cord is 0.03 m thick, so a sliver of air shows under it.
+export const ROPE_CLEARANCE = 0.05;
+// Midpoint drop of a free-hanging rope as a fraction of its length.
+const SAG_PER_METRE = 0.06;
 // The foot sits on the lowest ground round its edge, so no gap shows on the
 // downhill side (at dock 1 the edge falls up to 0.068 m below the centre).
 // FOOT_SAMPLES points on the edge, plus the centre, are read; between samples
@@ -169,8 +179,10 @@ function tiePoints(parts) {
 }
 
 // The line from the moored hull to where it is tied, or null when not moored
-// or when the state cannot give finite numbers. At a shore it ends at the
-// berth's stored anchor and names no dock. At a dock (or a berth saved before
+// or when the state cannot give finite numbers. At a shore it ends at the top
+// of a stake standing on the berth's stored anchor (stake: its foot, as for a
+// post, and height), names no dock, and is null when the anchor has no ground.
+// A dock line has stake null. At a dock (or a berth saved before
 // shores, which has no kind) it ends at the top of the post of the dock nearest
 // the berth, recomputed so the rope always meets the drawn post. The line
 // starts at the tie point nearest that end; on a tie the first point in
@@ -190,14 +202,17 @@ export function mooringLine(state) {
     if (!best || length < best.length) best = { from, length };
   }
   if (!best || !Number.isFinite(best.length)) return null;
-  return { dock: end.dock, from: best.from, to, length: best.length };
+  return { dock: end.dock, stake: end.stake, from: best.from, to, length: best.length };
 }
 
 function berthEnd(moored) {
   if (moored.kind === "shore") {
     const a = moored.anchor;
     if (!a || typeof a !== "object" || !finite(a.x, a.y, a.z)) return null;
-    return { dock: null, to: { x: a.x, y: a.y, z: a.z } };
+    const foot = postFoot(a.x, a.z);
+    if (foot === null) return null;
+    const stake = { x: a.x, y: foot, z: a.z, height: STAKE_HEIGHT };
+    return { dock: null, stake, to: { x: a.x, y: foot + STAKE_HEIGHT, z: a.z } };
   }
   if (!finite(moored.x, moored.z)) return null;
   const dock = nearestDock(moored.x, moored.z);
@@ -205,5 +220,93 @@ function berthEnd(moored) {
   const index = docks.indexOf(dock);
   const post = dockPost(index);
   if (!post) return null;
-  return { dock: index, to: { x: post.x, y: post.y + post.height, z: post.z } };
+  return { dock: index, stake: null, to: { x: post.x, y: post.y + post.height, z: post.z } };
+}
+
+export function ropeSag(length) {
+  return length * SAG_PER_METRE;
+}
+
+// Point t in [0, 1] along a free-hanging rope from line.from to line.to (a
+// parabola below the straight line), written into out.
+export function ropePoint(line, t, out) {
+  const { from, to } = line;
+  out.x = from.x + (to.x - from.x) * t;
+  out.y = from.y + (to.y - from.y) * t - 4 * t * (1 - t) * ropeSag(line.length);
+  out.z = from.z + (to.z - from.z) * t;
+  return out;
+}
+
+// The ROPE_SEGMENTS + 1 points the rope is drawn through, from line.from to
+// line.to, written into out (made when not given). A function of the two ends
+// and the island geometry only. A rope that clears the ground hangs free
+// (ropePoint). Where the free rope would pass below the rim it last crosses
+// (plus ROPE_CLEARANCE), it bends over that rim instead: two free-hanging
+// spans, the bend a drawn point on the rim, ROPE_CLEARANCE above it. Then
+// every inner point with ground under it is lifted to at least ROPE_CLEARANCE
+// above that ground. The ends never move, and over open air the free sag
+// stays. Between two points a segment is straight, so over a ridge of the top
+// it can still dip below the ground by a few centimetres.
+export function ropePoints(line, out = []) {
+  const n = ROPE_SEGMENTS;
+  for (let i = 0; i <= n; i++) out[i] ??= { x: 0, y: 0, z: 0 };
+  hang(line, out, 0, n);
+  const rim = lastRimCrossing(line.from, line.to);
+  if (rim && dropAt(out, rim.t) < rim.y + ROPE_CLEARANCE) {
+    const bend = { x: rim.x, y: rim.y + ROPE_CLEARANCE, z: rim.z };
+    const first = span(line.from, bend);
+    const second = span(bend, line.to);
+    const split = Math.round((n * first.length) / (first.length + second.length));
+    const k = Math.min(n - 1, Math.max(1, split));
+    hang(first, out, 0, k);
+    hang(second, out, k, n - k);
+  }
+  for (let i = 1; i < n; i++) {
+    const p = out[i];
+    const ground = groundAt(p.x, p.z);
+    if (ground !== null && p.y < ground + ROPE_CLEARANCE) p.y = ground + ROPE_CLEARANCE;
+  }
+  return out;
+}
+
+function span(from, to) {
+  return { from, to, length: Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) };
+}
+
+// A free-hanging rope's points 0..count, written into out from index start.
+function hang(line, out, start, count) {
+  for (let i = 0; i <= count; i++) ropePoint(line, i / count, out[start + i]);
+}
+
+// The height of the polyline out (evenly spaced in t) at t.
+function dropAt(out, t) {
+  const n = out.length - 1;
+  const i = Math.min(n - 1, Math.floor(t * n));
+  const f = t * n - i;
+  return out[i].y + (out[i + 1].y - out[i].y) * f;
+}
+
+// Where the line from a to b, seen from above, last crosses an island's rim:
+// { t, x, y, z } with t along the line and y the rim's height there (the top's
+// outer edge runs straight between rim vertices), or null.
+function lastRimCrossing(a, b) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  let best = null;
+  for (const land of islands) {
+    const rim = land.cliffs.map((faces) => faces[0][0]);
+    for (let i = 0; i < rim.length; i++) {
+      const p = rim[i];
+      const q = rim[(i + 1) % rim.length];
+      const ex = q.x - p.x;
+      const ez = q.z - p.z;
+      const denom = dx * ez - dz * ex;
+      if (denom === 0) continue;
+      const t = ((p.x - a.x) * ez - (p.z - a.z) * ex) / denom;
+      const u = ((p.x - a.x) * dz - (p.z - a.z) * dx) / denom;
+      if (t <= 0 || t >= 1 || u < 0 || u > 1 || (best && t <= best.t)) continue;
+      best = { t, x: a.x + dx * t, y: p.y + (q.y - p.y) * u, z: a.z + dz * t };
+    }
+  }
+  return best;
 }

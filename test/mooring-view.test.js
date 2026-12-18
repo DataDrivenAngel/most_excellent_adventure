@@ -81,15 +81,15 @@ test("the view never writes to state", () => {
 test("the rope sags below the straight line by an amount set by its length", () => {
   const line = layout.mooringLine(berthed());
   const out = { x: 0, y: 0, z: 0 };
-  view.ropePoint(line, 0, out);
+  layout.ropePoint(line, 0, out);
   assert.deepEqual(out, line.from);
-  view.ropePoint(line, 1, out);
+  layout.ropePoint(line, 1, out);
   for (const k of ["x", "y", "z"]) assert.ok(Math.abs(out[k] - line.to[k]) < 1e-9);
-  view.ropePoint(line, 0.5, out);
+  layout.ropePoint(line, 0.5, out);
   const straight = (line.from.y + line.to.y) / 2;
-  assert.ok(Math.abs(straight - out.y - view.ropeSag(line.length)) < 1e-9);
-  assert.ok(view.ropeSag(line.length) > 0);
-  assert.ok(view.ropeSag(10) > view.ropeSag(5), "a longer rope sags more");
+  assert.ok(Math.abs(straight - out.y - layout.ropeSag(line.length)) < 1e-9);
+  assert.ok(layout.ropeSag(line.length) > 0);
+  assert.ok(layout.ropeSag(10) > layout.ropeSag(5), "a longer rope sags more");
 });
 
 // The drawn rope, segment by segment, from the instance matrices.
@@ -129,7 +129,7 @@ function* mooredSweep() {
           }
 }
 
-// Segment i spans ropePoint(i / N) to ropePoint((i + 1) / N) and is drawn
+// Segment i spans rope points i and i + 1 (ropePoints) and is drawn
 // ROPE_OVERLAP longer, half past each end. The instance matrices are float32:
 // with every coordinate under 64 m a translation entry rounds by at most
 // 2^-24 * 64 = 3.8e-6 m, so under 6.6e-6 m over three axes, and the rotation
@@ -141,7 +141,6 @@ const WORLD_BOUND = 64;
 
 test("each drawn rope segment spans its own two rope points", () => {
   const v = view.makeMooringView(new Group());
-  const point = { x: 0, y: 0, z: 0 };
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
   let states = 0;
   for (const s of mooredSweep()) {
@@ -152,7 +151,7 @@ test("each drawn rope segment spans its own two rope points", () => {
     const label = `dock ${line.dock} yaw ${s.ship.yaw.toFixed(2)} bank ${s.ship.bank}`;
     for (const [i, pair] of ends.entries()) {
       for (const [j, end] of pair.entries()) {
-        const at = view.ropePoint(line, (i + j) / ends.length, point);
+        const at = layout.ropePoints(line)[i + j];
         assert.ok(
           Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z)) < WORLD_BOUND,
           `${label}: the float32 slack assumes coordinates under ${WORLD_BOUND} m`,
