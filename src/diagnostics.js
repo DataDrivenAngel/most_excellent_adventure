@@ -3,6 +3,8 @@
 // (height, normal, contact point) without touching the owned collision code.
 
 import { Ray, Vector3 } from "../vendor/three.core.min.js";
+import { grappleCandidates } from "./grapple-candidates.js";
+import { chooseTarget, STICKY, scoreCandidate, scoreTerms } from "./targeting.js";
 import { islands } from "./terrain.js";
 
 const sectors = 32;
@@ -32,10 +34,42 @@ export function groundInfo(x, z) {
   return null;
 }
 
-// HOOK for the grapple-targeting builder. Returns scored grapple candidates so the
-// overlay can rank them (camera align, input direction, distance, visibility,
-// hysteresis). Empty until that builder lands; the overlay renders whatever it gets.
-// Expected shape: [{ anchor: Vector3, score: number, label: string }].
-export function grappleTargetScores(_state, _camera) {
-  return [];
+// Grapple ring scores for the playground overlay. They come from the same
+// candidates, scoring and hysteresis the game uses, so the readout shows exactly
+// what F would pick. `input` is the world-space movement input and `held` the
+// ring held last frame, which gets the STICKY bonus. A ring with no mount (a
+// custom hull without its sail) is left out. Each entry is the candidate record
+// from grapple-candidates.js plus:
+//   anchor   the ring's world position (Vector3)
+//   score    the sum of the terms plus the sticky bonus; pickTarget compares
+//            this for an eligible ring
+//   label    "ring <id>"
+//   terms    { align, input, distance }, each already weighted
+//   sticky   the hysteresis bonus applied (0 or STICKY)
+//   eligible visible and within rope reach, so pickTarget may choose it
+//   picked   the ring F fires at this frame (chooseTarget; the playground has no
+//            surface aim)
+// Eligible entries come first, each group by descending score. Ties keep ring
+// order, as pickTarget does, so the pick (when there is one) is always first.
+export function grappleTargetScores(state, camera, { input, held = null } = {}) {
+  const candidates = grappleCandidates(state, camera, input);
+  const pick = chooseTarget({ candidates, held });
+  const entries = candidates
+    .filter((c) => c.point)
+    .map((c) => {
+      const terms = scoreTerms(c);
+      const eligible = scoreCandidate(c) !== Number.NEGATIVE_INFINITY;
+      const sticky = eligible && c.id === held ? STICKY : 0;
+      return {
+        ...c,
+        anchor: new Vector3(c.point.x, c.point.y, c.point.z),
+        score: terms.align + terms.input + terms.distance + sticky,
+        label: `ring ${c.id}`,
+        terms,
+        sticky,
+        eligible,
+        picked: c.id === pick,
+      };
+    });
+  return entries.sort((a, b) => b.eligible - a.eligible || b.score - a.score);
 }

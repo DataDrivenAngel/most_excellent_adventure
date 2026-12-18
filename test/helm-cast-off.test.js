@@ -275,20 +275,46 @@ test("G casts off with input held, and the next ticks fly", () => {
   assert.ok(s.ship.pos.distanceTo(berth) > 1);
 });
 
-test("the cast-off arming survives a JSON round trip in each state", () => {
-  const armed = arriving();
-  moor(armed);
-  step(armed, {});
-  const disarmed = arriving();
-  moor(disarmed);
-  step(disarmed, { thrust: 1 });
-  assert.equal(armed.ship.castOffArmed, true);
-  assert.equal(disarmed.ship.castOffArmed, false);
-  assert.equal(createState().ship.castOffArmed, false);
-  for (const s of [armed, disarmed]) {
-    const copy = JSON.parse(json(s));
-    assert.equal(copy.ship.castOffArmed, s.ship.castOffArmed);
+// Writes a JSON snapshot back into a live state of the same shape: vectors take
+// their numbers, everything else is copied, so the state really went through
+// JSON and the sim can step it.
+function restoreInto(live, plain) {
+  for (const [key, value] of Object.entries(plain)) {
+    const target = live[key];
+    if (target?.isVector3) target.set(value.x, value.y, value.z);
+    else if (
+      target &&
+      typeof target === "object" &&
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    )
+      restoreInto(target, value);
+    else live[key] = value;
   }
+  for (const key of Object.keys(live)) if (!(key in plain)) delete live[key];
+  return live;
+}
+
+test("a state restored from JSON continues exactly as the original, armed or not", () => {
+  const start = (armed) => {
+    const s = arriving();
+    moor(s);
+    step(s, armed ? {} : { thrust: 1 });
+    assert.equal(s.ship.castOffArmed, armed);
+    return s;
+  };
+  for (const armed of [true, false]) {
+    const original = start(armed);
+    const copy = restoreInto(start(!armed), JSON.parse(json(original)));
+    assert.equal(json(copy), json(original), `armed ${armed}: restore`);
+    for (const command of [{ thrust: 1 }, {}, { thrust: 1 }]) {
+      step(original, command);
+      step(copy, command);
+      assert.equal(json(copy), json(original), `armed ${armed}: after ${JSON.stringify(command)}`);
+    }
+  }
+  assert.equal(createState().ship.castOffArmed, false);
 });
 
 test("a state with no or a non-boolean arming reads as not armed until a neutral tick", () => {
@@ -326,4 +352,100 @@ test("a throttle on the tick the helm tile is gone leaves nobody casting off", (
     for (let i = 0; i < 120; i++) step(s, command);
     assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, "the helmless ship left its berth");
   }
+});
+
+test("a helm with no positive health casts nobody off", () => {
+  // Health 0 stays in parts until detachBroken runs later in the tick, so the
+  // cast-off must read the helm as gone the same way, or the ship leaves with
+  // nobody aboard.
+  for (const health of [0, -1, Number.NaN, "5", undefined]) {
+    for (const command of [{ thrust: 1 }, { lift: 1 }]) {
+      const label = `health ${String(health)} ${JSON.stringify(command)}`;
+      const s = createState();
+      install(s, example(false), true);
+      s.ship.wind.set(WIND.x, 0, WIND.z);
+      assert.equal(moor(s), true);
+      toggleHelm(s);
+      step(s, {});
+      assert.equal(s.ship.castOffArmed, true);
+      const helm = Object.values(s.ship.parts).find((p) => p.type === "helm");
+      if (health === undefined) delete helm.health;
+      else helm.health = health;
+      const berth = s.ship.pos.clone();
+      step(s, command);
+      assert.notEqual(s.ship.moored, null, `${label} cast off`);
+      assert.equal(s.ship.trialRunning, false, label);
+      for (let i = 0; i < 120; i++) step(s, command);
+      assert.ok(s.ship.pos.toArray().every(Number.isFinite), `${label} position not finite`);
+      assert.ok(s.ship.pos.distanceTo(berth) < 1e-9, `${label} left its berth`);
+    }
+  }
+});
+
+test("a refused helm toggle while piloting leaves the arming as it was", () => {
+  const s = arriving();
+  moor(s);
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.castOffArmed, false);
+  // Not grounded: toggleHelm refuses and the pilot stays at the helm.
+  s.player.grounded = false;
+  toggleHelm(s);
+  assert.equal(s.piloting, true);
+  assert.equal(s.ship.castOffArmed, false);
+  s.player.grounded = true;
+  step(s, { thrust: 1 });
+  assert.notEqual(s.ship.moored, null, "the held key cast off after a refused toggle");
+});
+
+test("moor with a key held, let go, throttle away: no dock damage, then one strike back", () => {
+  const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
+  const berth = { dock: 0, clear: 0, struck: 0, berthed: true };
+  const s = arriving();
+  assert.equal(moor(s), true);
+  assert.equal(s.ship.castOffArmed, false);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Held from the approach: stays moored, not armed, inside the berth episode.
+  for (let i = 0; i < 30; i++) {
+    step(s, { thrust: 1 });
+    assert.notEqual(s.ship.moored, null, `held tick ${i}`);
+    assert.equal(s.ship.castOffArmed, false);
+    assert.deepEqual(s.ship.dockContact, berth);
+  }
+  // Let go: armed, still moored, same episode.
+  step(s, {});
+  assert.equal(s.ship.castOffArmed, true);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Throttle: casts off and leaves the berth episode alone.
+  step(s, { thrust: 1 });
+  assert.equal(s.ship.moored, null);
+  assert.deepEqual(s.ship.dockContact, berth);
+  // Out of the berth and away: the episode never strikes and ends by itself.
+  let ticks = 0;
+  while (s.ship.dockContact && ticks < 600) {
+    step(s, { thrust: 1 });
+    ticks++;
+    assert.equal(s.ship.dockContact?.berthed ?? true, true);
+    assert.equal(s.ship.dockContact?.struck ?? 0, 0);
+    assert.equal(s.ship.impact, null, `out tick ${ticks}`);
+    assert.equal(total(s), 400, `out tick ${ticks}`);
+  }
+  assert.equal(s.ship.dockContact, null, "the berth episode never ended");
+  // Back through the dock point fast in reverse, no moor: one strike.
+  const episodes = new Set();
+  let peak = 0;
+  for (let i = 0; i < 600; i++) {
+    step(s, { thrust: -1 });
+    const episode = s.ship.dockContact;
+    if (episode) {
+      assert.equal(episode.berthed, false);
+      assert.equal(episode.dock, 0);
+      episodes.add(episode);
+      peak = Math.max(peak, episode.struck);
+    }
+    if (s.ship.impact) assert.equal(s.ship.impact.dock, 0);
+  }
+  assert.equal(s.ship.moored, null);
+  assert.equal(episodes.size, 1, "one contact episode");
+  assert.ok(peak > 3, `peak ${peak} strikes`);
+  assert.equal(total(s), 400 - Math.round((peak - 3) * 12));
 });

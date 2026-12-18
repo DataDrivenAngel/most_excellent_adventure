@@ -1,10 +1,15 @@
 import { Box3, Euler, Quaternion, Triangle, Vector3 } from "../vendor/three.core.min.js";
 import { catalog, custom, directions, engines, pieces } from "./hull.js";
-import { islands } from "./terrain.js";
+import { docks, islands } from "./terrain.js";
 
 // Contact radius (m) of a dock platform for impact attribution. shortcut: a
 // sphere at the dock point, not the real pier mesh.
 const DOCK_RADIUS = 1;
+// Broad-phase bounds (m) for the dock sensor: the fixed starter's shapes stay
+// within STARTER_REACH of the ship origin, and no shape reaches farther than
+// PIECE_REACH from its own piece (the sail's top sphere is about 5.1 m up).
+const STARTER_REACH = 8;
+const PIECE_REACH = 6;
 
 // Overlapping spheres approximate the rigid structure. Cloth and ropes can flex.
 const shapes = [];
@@ -21,7 +26,7 @@ ball("hull", 4.95, -0.15, 0, 0.72);
 for (let i = 0; i < 4; i++) ball("hull", 5.3 + i * 0.36, 0.32 + i * 0.18, 0, 0.25);
 for (let y = 0; y <= 7.25; y += 0.5) ball("mast", 0, y, 0, 0.3);
 
-const solids = islands.map(({ wedges, cliffs }) => {
+export const solids = islands.map(({ wedges, cliffs }) => {
   const bounds = new Box3();
   const faces = [];
   for (const points of [...wedges.flat(), ...cliffs.flat()]) {
@@ -38,7 +43,7 @@ const solids = islands.map(({ wedges, cliffs }) => {
 // The hull's collider spheres in ship-local space: the static hull/mast/engine
 // shapes (fixed starter) plus one set per placed piece. Shared by collide (vs
 // islands) and dockImpact (vs a dock) so both attribute a strike the same way.
-function buildColliders(ship) {
+export function buildColliders(ship) {
   const colliders = custom(ship.parts) ? [] : shapes.slice();
   for (const [part, p] of pieces(ship.parts)) {
     const add = (x, y, z, r) =>
@@ -136,12 +141,12 @@ export function collide(ship, onlyPart) {
   return impact;
 }
 
-// Attribute a dock strike to the hull part nearest the dock, mirroring the
-// island attribution above: the struck part is the closest collider sphere and
-// the speed is the closing speed toward the dock point. Returns { part, speed }
-// or null. The caller (sim.moor, on a too-fast berth attempt) passes the dock
-// and calls parts.damage() with the result. shortcut: nearest sphere to the dock
-// point, no pushout - a dock impact is a hard arrival, not a bounce.
+// Attribute a dock strike to the hull part driven hardest into the dock,
+// mirroring the island attribution above: of the collider spheres touching the
+// dock's contact sphere, the one with the highest closing speed toward the dock
+// point. Returns { part, speed } or null when nothing touches. No pushout: the
+// dock is a contact sensor, not a solid, so a ship can sit in its berth.
+// shortcut: a sphere at the dock point, not the real pier shape.
 export function dockImpact(ship, dock) {
   const rotation = new Quaternion().setFromEuler(new Euler(ship.bank, ship.yaw, 0, "YXZ"));
   const dockCenter = new Vector3(dock.x, dock.y, dock.z);
@@ -161,4 +166,27 @@ export function dockImpact(ship, dock) {
     if (!best || speed > best.speed) best = { part: shape.part, speed };
   }
   return best;
+}
+
+// The first dock, in list order, that the hull touches, as { dock, part, speed }
+// with `dock` its index in terrain.js docks, or null. sim.step calls this every
+// tick and decides what each touch strikes. A ship with a non-finite position,
+// velocity, yaw or bank touches nothing: NaN fails every distance test and
+// would read as a touch with a NaN closing speed.
+export function dockContact(ship) {
+  const { pos, vel } = ship;
+  const pose = [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, ship.yaw, ship.bank];
+  if (!pose.every(Number.isFinite)) return null;
+  const reach =
+    pieces(ship.parts).reduce(
+      (r, [, p]) => Math.max(r, Math.hypot(p.x, p.y, p.z) + PIECE_REACH),
+      STARTER_REACH,
+    ) + DOCK_RADIUS;
+  for (const [index, dock] of docks.entries()) {
+    const { x, y, z } = ship.pos;
+    if (Math.hypot(x - dock.x, y - dock.y, z - dock.z) >= reach) continue;
+    const hit = dockImpact(ship, dock);
+    if (hit) return { dock: index, ...hit };
+  }
+  return null;
 }
