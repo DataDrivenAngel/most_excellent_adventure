@@ -109,6 +109,11 @@ browser side reads the simulation state and draws it.
 - `src/grapple-controls.js` — what a grapple or primary button press does
   (`grappleAction`: attach, switch, release, reel in) and the Toggle/Hold
   setting. Client only; the sim never sees the setting.
+- `src/grapple-shot.js` — the grapple hook's flight, for drawing only: how far
+  along the hook is (`shotProgress`, at `HOOK_SPEED` within `MIN_FLIGHT` and
+  `MAX_FLIGHT`), the cord from the hand to the flying hook (`shotRope`) and
+  the settled rope with its sag (`settledRope`). Plain numbers; the caller
+  passes the time since the shot began. The sim never sees it.
 
 ### Rendering and UI side (browser)
 
