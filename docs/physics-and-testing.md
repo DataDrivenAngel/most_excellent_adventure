@@ -31,7 +31,8 @@ model existed.
 - **Windsock.** The sock on the mast shows the apparent wind at its mount:
   `apparentWindAt` takes the hull's velocity and the turn rate times the mount's
   offset off the true wind. It shows the true wind at rest, goes limp running
-  at wind speed and draws forward on a beat. Bank and roll are left out. The
+  at wind speed. On a beat the apparent wind draws forward, so the sock streams
+  further aft. Bank and roll are left out. The
   renderer only reads the pose.
 - **Cargo mass.** `cargo.js` turns a crate's contents into kilograms, which
   `parts.js` adds to the ship's mass. Heavier cargo climbs less.

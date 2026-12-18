@@ -29,7 +29,8 @@ export const SOCK_MOUNT = Object.freeze({ x: 0, y: 6.5, z: 0 });
 
 // The pose of the windsock on the mast of `ship`, the sim's ship state read as
 // plain numbers (wind, vel, yaw, turn). The sock shows the apparent wind at its
-// mount, so it goes limp running at wind speed and draws forward on a beat.
+// mount, so it goes limp running at wind speed. On a beat the apparent wind
+// draws forward, so the sock streams further aft.
 // The angle is in the ship's frame, 0 toward the bow and +PI/2 to starboard,
 // because the sock hangs inside the turning boat. A non-finite state gives the
 // limp rest pose. The hull's bank and roll rate are left out: the sock swings flat.
