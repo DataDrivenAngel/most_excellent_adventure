@@ -136,6 +136,10 @@ browser side reads the simulation state and draws it.
 - `src/mooring-view.js` — the dock posts with lanterns, a berth circle per dock
   while the ship is free, and the mooring rope (with the stake at a shore)
   while it is moored. Read-only; no colliders.
+- `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
+  `game.js` also uses for the VMG readout, and `buoyParts()`, the drawn mark as
+  plain data (banded float, staff, ball top mark, line and balloon). No
+  collider and no sim state.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.

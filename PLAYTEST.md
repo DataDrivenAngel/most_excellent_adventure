@@ -159,8 +159,10 @@ engines idle.
   values change and the drive responds.
 - **Leeway and the buoy:** turn across the wind onto a beam reach. Look for: the
   HUD `leeway` shows a sideways drift angle, and `VMG` shows the speed made good
-  toward the red buoy (positive closes on it). Fit a **Fin** in the Shipyard and
-  look for: less leeway for the same reach.
+  toward the red buoy (positive closes on it). The buoy is a red and white
+  banded float with a thin staff, a red ball on top and a pale gold balloon
+  holding it up. Fit a **Fin** in the Shipyard and look for: less leeway for the
+  same reach.
 
 ## 7. Dock and moor
 
