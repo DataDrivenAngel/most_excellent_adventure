@@ -32,7 +32,7 @@ const parts = () => buoy.buoyParts?.() ?? [];
 const ofKind = (kind) => parts().filter((p) => p.kind === kind);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
-test("the buoy point is plain data where the sailing tests expect it", () => {
+test("the buoy point is the plain point the VMG readout and playtest guide use", () => {
   assert.deepEqual(buoy.BUOY, { x: 1, y: 0, z: -30 });
   assert.ok(Object.isFrozen(buoy.BUOY), "the shared position cannot be changed by a reader");
   assert.deepEqual(JSON.parse(JSON.stringify(buoy.BUOY)), buoy.BUOY);
