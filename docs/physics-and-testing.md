@@ -89,8 +89,9 @@ model existed.
   at a shore recovers at the last dock (`test/shore-founder.test.js`); it
   stops a running trial with no result, and casting off from a shore starts
   no trial. Only docks start and finish trials. Repair and the Shipyard need a
-  dock: `atDock` is true only for a dock berth (or one saved before shores), and
-  dock repair (H), its guide line and the Shipyard opened off deck ask it
+  dock: `atDock` is true only for a berth of kind `"dock"` or one with no kind
+  (saved before shores), never for a shore or any other kind, and dock repair
+  (H), its guide line and the Shipyard opened off deck ask it
   (`test/at-dock.test.js`). Tests: every island at eight bearings (a scripted
   1.5 m/s approach, then 600 ticks moored in the wind with no overlap and no
   health lost), the refusals, a dock winning, the shared cast-off cases, trials,
