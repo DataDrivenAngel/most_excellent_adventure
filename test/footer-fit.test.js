@@ -13,8 +13,10 @@ import test from "node:test";
 // The test resolves the cascade for each footer in index.html and its hint
 // spans at a list of widths, as a browser would: every top-level rule and
 // every media block in source order, `!important`, specificity, then order.
-// A media feature other than the width (height, pointer, orientation) is
-// evaluated both ways, and the result must hold in every combination.
+// A media feature other than the width (height, pointer, orientation) is a
+// switch: the test lists every such feature by evaluating every part of every
+// media query, skipping none, then resolves the cascade with each combination
+// of them on and off, and the result must hold in every combination.
 
 const root = resolve(import.meta.dirname, "..");
 const STYLE = readFileSync(resolve(root, "style.css"), "utf8");
@@ -367,8 +369,11 @@ function condition(text, width, features) {
     if (!names.some((n) => /width/.test(n))) return features(`(${inner})`);
     if (range.length === 3 && range[0] === "width") return OPS[range[1]](width, px(range[2]));
     if (range.length === 3 && range[2] === "width") return OPS[FLIP[range[1]]](width, px(range[0]));
-    if (range.length === 5 && range[2] === "width")
-      return OPS[FLIP[range[1]]](width, px(range[0])) && OPS[range[3]](width, px(range[4]));
+    if (range.length === 5 && range[2] === "width") {
+      const low = OPS[FLIP[range[1]]](width, px(range[0]));
+      const high = OPS[range[3]](width, px(range[4]));
+      return low && high;
+    }
     throw new Error(`width feature not handled: ${text}`);
   }
   if (/^[\w-]+$/.test(inner)) {
@@ -378,29 +383,35 @@ function condition(text, width, features) {
   throw new Error(`media condition not handled: ${text}`);
 }
 
+// Every part is evaluated before the results are combined, so every feature
+// a query names reaches `features`.
 function mediaQuery(query, width, features) {
-  return splitTop(query).some((one) => {
-    let text = one.trim();
-    let negate = false;
-    const prefix = /^(not|only)\s+/.exec(text);
-    if (prefix) {
-      negate = prefix[1] === "not";
-      text = text.slice(prefix[0].length);
-    }
-    let result = true;
-    const type = /^([a-z]+)(\s+and\s+|$)/.exec(text);
-    if (type && !text.startsWith("(")) {
-      if (!["all", "screen", "print"].includes(type[1]))
-        throw new Error(`media type not handled: ${one}`);
-      result = type[1] !== "print";
-      text = text.slice(type[0].length);
-    } else if (negate) throw new Error(`"not" needs a media type: ${one}`);
-    for (const part of text ? text.split(/\s+and\s+/) : []) {
-      if (!/^\(.*\)$/.test(part.trim())) throw new Error(`media condition not handled: ${one}`);
-      result = result && condition(part, width, features);
-    }
-    return negate ? !result : result;
+  const results = splitTop(query).map((one) => queryPart(one, width, features));
+  return results.some(Boolean);
+}
+
+function queryPart(one, width, features) {
+  let text = one.trim();
+  let negate = false;
+  const prefix = /^(not|only)\s+/.exec(text);
+  if (prefix) {
+    negate = prefix[1] === "not";
+    text = text.slice(prefix[0].length);
+  }
+  let typeMatches = true;
+  const type = /^([a-z]+)(\s+and\s+|$)/.exec(text);
+  if (type && !text.startsWith("(")) {
+    if (!["all", "screen", "print"].includes(type[1]))
+      throw new Error(`media type not handled: ${one}`);
+    typeMatches = type[1] !== "print";
+    text = text.slice(type[0].length);
+  } else if (negate) throw new Error(`"not" needs a media type: ${one}`);
+  const conditions = (text ? text.split(/\s+and\s+/) : []).map((part) => {
+    if (!/^\(.*\)$/.test(part.trim())) throw new Error(`media condition not handled: ${one}`);
+    return condition(part, width, features);
   });
+  const result = typeMatches && conditions.every(Boolean);
+  return negate ? !result : result;
 }
 
 function featuresOf(rules) {
