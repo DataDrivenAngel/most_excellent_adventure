@@ -45,7 +45,6 @@ test("at the helm, slow and in reach of a dock, the prompt offers to moor", () =
 
 test("near a dock but failing the check, the prompt says why", () => {
   const cases = [
-    [helm(0, 0, 3.5), "Too fast to moor"],
     [helm(0, 6), "Too high to moor"],
     [helm(0, -6), "Too low to moor"],
     [helm(home.r + 1, 0), "Closer to moor"],

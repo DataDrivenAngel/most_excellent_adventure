@@ -4,8 +4,9 @@
 // How far from a dock (in dock radii) the prompt explains a refused moor.
 const NEAR_RADII = 3;
 
+// S and the touch stick pulled down are both full reverse thrust at the helm.
 const why = {
-  fast: () => "Too fast to moor",
+  fast: (_check, touch) => `Too fast to moor · ${touch ? "pull back to brake" : "S brakes"}`,
   height: (check) => (check.rise > 0 ? "Too high to moor" : "Too low to moor"),
   far: () => "Closer to moor",
 };
@@ -19,7 +20,7 @@ export function mooringPrompt({ piloting, ship }, check, touch) {
     return touch ? "Throttle up to cast off" : "G · Cast off (or throttle up)";
   if (check.ok) return touch ? "Moor" : "G · Moor";
   if (!why[check.reason] || !(check.distance <= NEAR_RADII * check.radius)) return null;
-  return why[check.reason](check);
+  return why[check.reason](check, touch);
 }
 
 export function mooringButton({ piloting }, check) {
