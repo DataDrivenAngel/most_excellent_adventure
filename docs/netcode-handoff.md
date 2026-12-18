@@ -52,45 +52,59 @@ William can build on.
   clamped to `[-1, 1]`, and a `null`/non-object command normalized to a neutral
   command (does not throw). This is **hardening**, not a closed cross-player
   exploit: with no server, a crafted command (ship at hundreds of m/s, `NaN`
-  bricking position) could only affect the player's own browser. **But many state
-  changes happen outside this boundary** and have their own, uneven validation:
-  `toggleHelm`, `moor`/`unmoor` (speed/distance checked; a refused `moor`
-  changes nothing, and dock damage is decided by contact inside `step`), sail
-  trim and reef
-  (`sailControls` clamps finite values to range and **fails closed** — furls the
-  sail to zero force — if either is non-finite, so an invalid trim cannot produce
-  a full-sail force), `setAltitudeTarget` (a finite number is clamped to the
-  -12 m to 12 m flight band; `null`, a non-finite or a non-number value switches
-  the hold off), dock repair, and `install`. `attach`
+  bricking position) could only affect the player's own browser. **But many
+  state changes happen outside this boundary**, and they validate their input
+  unevenly or not at all: `toggleHelm`; `moor`, which decides through
+  `mooringCheck` (distance, height and speed; a refused `moor` changes nothing,
+  and dock damage is decided by contact inside `step`); `unmoor`, which checks
+  nothing; sail trim and reef (`sailControls` clamps finite values to range and
+  **fails closed** — furls the sail to zero force — if either is non-finite, so
+  an invalid trim cannot produce a full-sail force); `setAltitudeTarget` (a
+  finite number is clamped to the -12 m to 12 m flight band; `null`, a
+  non-finite or a non-number value switches the hold off); and dock repair
+  (`repairPart` in `parts.js`) and `install`, which validate nothing. `attach`
   resolves its target through `grappleTarget` (a ring index with its mount
   present, a finite `{ fixed }` world point, a finite `{ local }` point on an
   own-key part, or, on the starter hull only, a finite part-less `{ local }`
   point in the hull's frame) and refuses anything past rope reach, so
   parsed-JSON targets work and garbage is a no-op. It still accepts any finite
-  world point in reach, including empty air, and does not check line of sight. Others trust their
-  arguments outright: `climbLadder`, `grabLedge` and grapple release are
-  similar. Grapple attach, release and switch (an `attach` while already
-  tethered re-anchors the rope) are still client-called actions, not command
-  fields: the client decides which one a button press means
-  (`grappleAction` in `src/grapple-controls.js`) and the sim validates only the
-  target `attach` is given. The Toggle/Hold grapple setting is a client
-  preference in `localStorage` and never enters sim state.
-  **Never call any out-of-band function with client-supplied data** — the server
-  validates and resolves (anchors, reach, seat) before touching sim state. A
-  netcode command layer must validate all of these, not only the movement/helm
-  fields.
-- **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget`
-  (a number in metres, or `null` for hold off) and the sanitized `lift` command.
-  A command with magnitude larger than 0.05 overrides the hold, and the target
+  world point in reach, including empty air, and does not check line of sight.
+  `climbLadder(state)` and `grabLedge(state)` take no caller arguments: each
+  starts a climb only when the state has a ladder or a ledge in reach. Grapple
+  release has no sim function: browser code sets `player.rope` to `null`
+  (`grapple` and the Space key in `game.js`). Grapple attach, release and switch
+  (an `attach` while already tethered re-anchors the rope) are still
+  client-called actions, not command fields: the client decides which one a
+  button press means (`grappleAction` in `src/grapple-controls.js`) and the sim
+  validates only the target `attach` is given. The Toggle/Hold grapple setting
+  is a client preference in `localStorage` and never enters sim state. `install`
+  does more than swap the parts: it clears `impact`, the debris bodies,
+  `altitudeManual`, the rope and any climb, and refills `power` and `fuel` to
+  the new design's maxima, so a refit is also an energy reset. Known gaps a
+  server must close: `unmoor` on a ship that was never moored still starts a
+  trial run (`trialRunning` turns true); `repairPart` takes an inherited key as
+  a part id, so `"__proto__"` sets `health` on `Object.prototype`; `install`
+  keeps the caller's parts object by reference, so the caller's later edits
+  reach live state; and `install` accepts any part type: an unknown type makes
+  the next `step` throw, and an inherited name such as `"constructor"` makes the
+  mass NaN, and `step` throws once the ship flies (a moored ship with such a
+  piece keeps stepping). **Never call any out-of-band function with
+  client-supplied data** — the server validates and resolves (anchors, reach,
+  seat) before touching sim state. A netcode command layer must validate all of
+  these, not only the movement/helm fields.
+- **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget` (a
+  number in metres, or `null` for hold off) and the sanitized `lift` command. A
+  command with magnitude larger than 0.05 overrides the hold, and the target
   then follows the ship, so release re-captures the hold in place.
-  `ship.altitudeManual` (boolean) is true on a tick where that override happened;
-  it is derived from the last command, and set false by `createState`, `install`,
-  every moored tick and switching the hold off. `game.js` sets and clears the
-  target only through `setAltitudeTarget(state, value)`, an out-of-band call like
-  `moor`. `fly` also normalizes the stored target on every tick, moored or not,
-  by the same rule as the setter: a target that is not a finite number becomes
-  `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`, -12 m
-  and 12 m) becomes the band edge.
+  `ship.altitudeManual` (boolean) is true on a tick where that override
+  happened; it is derived from the last command, and set false by `createState`,
+  `install`, every moored tick, switching the hold off and helm loss
+  (`recoverPilot`, when the pilot is set down). `game.js` sets and clears the
+  target only through `setAltitudeTarget(state, value)`, an out-of-band call
+  like `moor`. `fly` also normalizes the stored target on every tick, moored or
+  not, by the same rule as the setter: a target that is not a finite number
+  becomes `null`, and one outside the band (`ALTITUDE_FLOOR`/`ALTITUDE_CEILING`,
+  -12 m and 12 m) becomes the band edge.
 - **Cast-off from the helm is decided in the sim.** On a tick where
   `state.piloting` is true, the ship is moored, `ship.castOffArmed` is `true`,
   the ship has a helm to command (a custom hull whose helm part is missing, or
@@ -134,33 +148,66 @@ William can build on.
   touch button read the same rule, so they cannot disagree with the sim. The
   prompt also reads `ship.dockContact`: while a berthed episode is open it
   holds back the refusal hints, so a client needs that field to show the
-  same line. A server can call it to check a moor request before calling `moor`. The dock
-  sensor (`dockContact` in `contact.js`) reports no touch for a ship with a
-  non-finite position, velocity, yaw or bank, so `dockStrike` never strikes
-  it; an open episode then counts clear ticks and ends.
-- **Lookup tables reject inherited keys.** Client-supplied strings that index a
-  table — part `material`, cargo `item`, lift-pod key (both `liftCapacity` and
-  `liftPods`) — are gated with `Object.hasOwn` at their validation/calculation
-  boundaries, so `constructor`/`__proto__`/`toString` resolve to the safe default
-  instead of an inherited member that would poison mass or lift.
-- **Stable part IDs, but iteration is not sorted yet.** Part IDs are stable, but
-  `pieces(parts)` returns filtered `Object.entries` without sorting, so a
-  deterministic sorted create/remove order is a *future requirement*, not a
-  current guarantee (see the compatibility recommendations). Tick order within a
-  frame is fixed regardless of how many ticks a frame runs.
+  same line. A server can call it to check a moor request before calling
+  `moor`. The dock sensor (`dockContact` in `contact.js`) reports no touch for
+  a ship with a non-finite position, velocity, yaw or bank, so `dockStrike`
+  never strikes it; an open episode then counts clear ticks and ends. That is
+  true of the dock rule alone. `step` never refuses a non-finite ship or player
+  pose; only the dock sensor and the debris spawner skip one. At the start of every tick it calls `groundAt` with the
+  player's x and z (the previous-floor lookup), and `groundAt` returns null when
+  x or z is infinite and otherwise throws when either is NaN. While a ship stays
+  moored, `fly` puts it back on its berth with zero velocity every tick,
+  whatever its pose (the moored branch of `fly`). For example, with the starter
+  hull cast off, the pilot at the helm, no thrust and the steady 6 m/s wind, an
+  infinite ship x or z keeps stepping at infinity, while an infinite ship height
+  or velocity makes the player's position NaN after one tick and `step` throws
+  on the second or third. So what `step` does with a non-finite pose depends on
+  the state: it may throw, keep stepping at infinity, or put the ship back on
+  its berth. A server must refuse a non-finite pose before stepping; nothing in
+  the sim does that today.
+- **Some lookup tables reject inherited keys.** Client-supplied strings that
+  index a table — part `material`, cargo `item`, lift-pod key (both
+  `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
+  validation/calculation boundaries, so `constructor`/`__proto__`/`toString`
+  resolve to the safe default instead of an inherited member that would poison
+  mass or lift. Other lookups are not guarded, among them the part id in
+  `repairPart`, the `catalog[p.type]` lookups in `massOf` (`hull.js`),
+  `massHeight` (`parts.js`), `energyCapacity` (`sim.js`) and `buildColliders`
+  (`contact.js`), and the part id in the exported `anchor` (`sim.js`), which
+  `attach` and `step` reach only through `grappleTarget`. Only `assemble`
+  (`blueprint.js`) validates a part type before it reaches the sim, so a loaded
+  design is safe and a parts object passed straight to `install` is not.
+- **Stable part IDs; part iteration is sorted in two places only.** Part IDs are
+  stable. `pieces(parts)` (`hull.js`) returns filtered `Object.entries` in
+  insertion order without sorting. Every loop over parts, through `pieces` or
+  `Object.values`, follows insertion order, except two that sort by part ID:
+  `detachBroken` (broken parts detach in sorted order) and `nearestFooting` (the
+  deck square a pilot is set down on). So float sums over parts (mass and centre
+  in `stats`, for example) follow insertion order. A sorted create/remove order
+  everywhere is a compatibility requirement for replication, not a current
+  guarantee. Tick order within a frame is fixed regardless of how many ticks a
+  frame runs.
 - **Debris is plain data and bounded.** `ship.debris` holds plain bodies
   `{ id, type, x, y, z, vx, vy, vz, age, resting }` (numbers, strings and a
   boolean only), so `JSON.parse(JSON.stringify(ship.debris))` reproduces it.
   `ship.debrisNextId` is the integer id the next body takes. Ids grow by one per
   body, broken parts detach in sorted part-ID order, and `install` clears
-  `ship.debris` but keeps the counter, so an id never names two bodies within
-  one state's lifetime. One rule repairs the counter, both where an id is
-  allocated and on refit: if `debrisNextId` is not a safe non-negative integer
-  (`Number.isSafeInteger`), it becomes one more than the largest id among the
-  bodies in `ship.debris`, or 0 when there are none. At most 32 bodies live at once (the oldest is evicted), each lives
-  1200 ticks, and a body below y = -40 m is removed. Debris never feeds back
-  into the ship or the player, so it could be replicated as cosmetic (William's
-  call), but it is in the authoritative aggregate today.
+  `ship.debris` but keeps the counter, so in a state that starts from
+  `createState` ids do not repeat in practice. One rule repairs the counter,
+  both where an id is allocated and on refit (`repairDebrisId` in `debris.js`):
+  if `debrisNextId` is not a safe non-negative integer (`Number.isSafeInteger`),
+  it becomes one more than the largest safe id among the bodies in
+  `ship.debris`, or 0 when there are none. Known gaps for a hand-built or
+  restored state: a counter of exactly 2^53 - 1 or 2^53 - 2 is still safe, so it
+  is used, but within two bodies the counter passes `Number.MAX_SAFE_INTEGER`,
+  and later bodies take 2^53 while the body with id 2^53 - 1 is live. After it
+  leaves, ids restart at one past the largest safe id still live, which can
+  reuse 2^53 - 1, or at 0. And a refit with a corrupt counter resumes at 0,
+  because `install` clears the bodies before the repair runs, so new bodies
+  reuse ids that earlier bodies had. At most 32 bodies live at once (the oldest
+  is evicted), each lives 1200 ticks, and a body below y = -40 m is removed.
+  Debris never feeds back into the ship or the player, so it could be replicated
+  as cosmetic (William's call), but it is in the authoritative aggregate today.
 - **An impact carries what it struck as plain data.** `ship.impact` is `null`
   or `{ part, speed, type, health, dock, until }`: `type` is the struck part's
   catalog type id and `health` its health just after the strike (0 when it
@@ -182,17 +229,21 @@ be read as having pre-committed their design.
 
 - **No wire format / snapshot codec.** The live aggregate from `createState()`
   is an in-memory offline fixture, not a network format: it holds Three.js
-  `Vector3` instances (ship and player pose and velocity, `ship.wind`), and a
-  ladder climb holds a reference to a live part object. `player.climb` is
-  always present: `null` when not climbing. A climb ends on the tick its
-  ladder detaches, so it never refers to a part that has left the ship. `ship.debris` is plain
-  data and needs no conversion. A grapple rope is already plain data:
-  `player.rope.index` is a ring index or a `{ fixed }` / `{ local, part }`
-  object of plain numbers and a part id, copied at attach time. There is no
-  plain-data `snapshot()`/`restore()` pair. Earlier notes that one was merged
-  were incorrect — it is not in the tree.
-  A codec must also carry non-obvious scalar state beyond pose/velocity that is
-  easy to miss: `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
+  `Vector3` instances (ship `pos`, `vel` and `wind`; player `pos`, `vel` and
+  `run`; a climb's `from`, and a ledge climb's `landing`), and a ladder climb
+  holds a reference to a live part object. `player.climb` is always present:
+  `null` when not climbing. A climb ends on the tick its ladder detaches.
+  `detachBroken` finds that climb by object identity, so a climb record that
+  went through a copy, as any restore makes, is not cleared when its ladder
+  breaks: a known gap. `ship.debris` is plain data and needs no conversion. A
+  grapple rope is already plain data: `player.rope.index` is a ring index or a
+  `{ fixed }` / `{ local }` / `{ local, part }` object of plain numbers and a
+  part id, copied at attach time. There is no plain-data
+  `snapshot()`/`restore()` pair. Earlier notes that one was merged were
+  incorrect — it is not in the tree. A codec must also carry
+  non-obvious scalar state beyond pose/velocity that is easy to miss:
+  `sailTrim` and `reef`, the berth `ship.moored` (`null` or a plain
+  `{ x, y, z }`), `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
   `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
   `dockingSpeed`, `trialRunning`), the berth `ship.moored` (`null`, or
   `{ x, y, z, kind, anchor }`: the held position, `kind` `"dock"` or
@@ -200,15 +251,19 @@ be read as having pre-committed their design.
   saved before shores, with no `kind`, is a dock, and casting off from it
   starts a trial), the cast-off arming `castOffArmed`, the
   debris id counter `debrisNextId`, without which a restored state would reuse
-  ids, and the dock contact episode
-  `ship.dockContact` (`null` or `{ dock, clear, struck, berthed }`: `dock` is an
-  index into `terrain.js` `docks`, `clear` counts whole ticks clear of that dock
-  and its berth, `struck` is the closing speed in m/s struck so far in the
-  episode, 0 for none, and `berthed` is true when mooring opened the episode,
-  which then never strikes). The episode is plain data. Without it, a restored
-  ship touching a dock takes a second strike. (Two parked branches,
-  `sim-foundation` commit 1 and `netcode-snapshot`, each prototype a codec and
-  each hit this same gap — useful as prior art, not as a chosen format.)
+  ids, and the dock contact episode `ship.dockContact` (`null` or
+  `{ dock, clear, struck, berthed }`: `dock` is an index into `terrain.js`
+  `docks`, `clear` counts whole ticks clear of that dock and its berth, `struck`
+  is the closing speed in m/s struck so far in the episode, 0 for none, and
+  `berthed` is true when mooring opened the episode, which then never strikes).
+  The episode is plain data. Without it, a restored ship touching a dock takes a
+  second strike. The only clock is `state.time`, a float sum of `DT`: there is
+  no integer tick. These lists are not exhaustive: `createState()` in `sim.js`
+  is the full field list, including `player.grounded`, `onIsland` and `airJump`
+  and the pose scalars `yaw`, `turn`, `bank`, `rollRate`, `drive`, `altitude`
+  and `spin`. (Two parked branches, `sim-foundation` commit 1 and
+  `netcode-snapshot`, each prototype a codec and each hit this same gap — useful
+  as prior art, not as a chosen format.)
 - **No server / client split and no transport.** There is no authoritative
   server, no `ws` or other transport, no connection or session records, no
   reconnect tokens.
@@ -216,12 +271,26 @@ be read as having pre-committed their design.
   global `piloting` boolean. There is no `crewId`-keyed player map and no
   server-held helm/seat lease.
 - **No command envelope, sequencing or tick-stamped actions.** `step` takes one
-  movement/helm command per call; out-of-band actions mutate state through their
-  own exported functions, not a tick-stamped queue. The full list a command
-  layer must cover: `toggleHelm`, `moor`/`unmoor`, sail trim, reefing,
-  `setAltitudeTarget`, dock repair, grapple attach/release, ladder start, ledge
-  climb (`grabLedge`), and `install`. `game.js` also writes `sailTrim`/`reef`
-  straight into ship state from the `[`/`]` and reef keys.
+  movement/helm command per call; out-of-band actions change state through their
+  own exported functions or by direct writes, not through a tick-stamped queue.
+  The full list a command layer must cover, from the browser code today: in
+  `game.js`, the sim calls `toggleHelm` (E, the touch Helm button and the
+  Shipyard's **Take the helm** button), `moor` and `unmoor` (G and the touch
+  **Moor** / **Cast off** button; `moor` also runs at spawn and on reset),
+  `setAltitudeTarget`, `repairPart` (H), `attach` (right click, F, the touch
+  Grapple button and a touch or pen tap on a ring marker), `climbLadder` and
+  `grabLedge` (C and the touch Climb button); the direct writes to `sailTrim`
+  and `reef` (the `[`/`]` and T keys), the rope release (`player.rope = null`,
+  from right click, F, Space, the touch button, and in Hold mode the button's
+  release, a pause or the window losing focus), the ambient wind (`ship.wind`,
+  at spawn and on reset) and a reset that replaces the whole state with
+  `createState()`; in `refit.js`, `install` on Apply, which takes the draft as
+  it is, including the `health` of 100 that **Repair all** writes to every draft
+  part in browser code; and in the development playground (`playground.js`), the
+  player's start pose and `onIsland`, rope release, `attach`, and a reset that
+  replaces `player` and `ship` and sets `time` and `piloting`. A cast-off by
+  thrust or lift at the helm is decided inside `step`, so it is not on this
+  list.
 - **No prediction, reconciliation or interpolation.**
 
 ## Open architecture decisions reserved for William
@@ -238,8 +307,9 @@ calls**, not settled:
 - The command-envelope shape (crew identity, sequence number, intended tick) and
   the accept/reject window around the current tick.
 - The helm/seat-lease model and how authority transfers on disconnect.
-- Where blueprint validation runs. A 355-part design currently takes ~50 ms to
-  validate (≈3 ticks at 60 Hz), so it must not run synchronously inside the tick
+- Where blueprint validation runs. `assemble` (`blueprint.js`) took about 20 to
+  60 ms to validate a 355-part design (about 22.6 KB) on a loaded desktop, one
+  to several ticks at 60 Hz, so it must not run synchronously inside the tick
   loop — but whether that lives in a worker, an optimized validator or elsewhere
   is open.
 
@@ -250,11 +320,8 @@ So William inherits a clean seam rather than a tangle:
 1. **Keep `step(state, input)` deterministic and headless.** No wall clock, no
    randomness, no renderer or DOM reads (it mutates state in place, which is
    fine). Every new gameplay feature gets a fixed-input regression test (see
-   `physics-and-testing.md`).
-   Add deterministic **sorted part-ID iteration** before it matters for
-   replication — `pieces(parts)` is currently unsorted, and a stable
-   create/remove order across machines is a compatibility requirement William
-   will need, not a current guarantee.
+   `physics-and-testing.md`). Add deterministic sorted part-ID iteration before
+   it matters for replication (see **Stable part IDs** above).
 2. **Validate all externally-supplied data at the boundary.** Extend
    `sanitizeCommand` and the `Object.hasOwn` table guards whenever a new command
    field or lookup table is added, before the value reaches sim math. Assume the

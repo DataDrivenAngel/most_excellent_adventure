@@ -11,7 +11,7 @@ Autonomous development happens on `hector/*` branches and never on `main`.
   feature work merges here first.
 - **`hector/<topic>`** are feature branches, one per task, branched off the
   integration branch. Later rounds prefix the topic with the round number, so a
-  branch reads `hector/round<n>-<topic>`. Examples:
+  branch reads `hector/round<n>-<topic>`. Examples from earlier rounds:
   `hector/collision-underside-fix`, `hector/grapple-targeting`,
   `hector/round6-sail-dock`, `hector/round10-docs`.
 

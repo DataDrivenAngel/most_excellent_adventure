@@ -1,6 +1,6 @@
 # Architecture
 
-[Development boundaries](boundaries.md) define the data contracts and concurrent file ownership for Phase 2 and Phase 4. [ADR 0001](adr/0001-physics-engine.md) records the proposed physics-engine decision.
+[Development boundaries](boundaries.md) define the data contracts and concurrent file ownership for Phase 2 and Phase 4. [ADR 0001](adr/0001-physics-engine.md) records the accepted physics-engine decision, with adoption deferred.
 
 The game is static client-side files. There is no build step and no server yet.
 `index.html` loads `src/game.js`, which runs the browser and drives a headless
@@ -32,10 +32,12 @@ browser side reads the simulation state and draws it.
   `step(state, input)` advances it one tick. It covers player movement and
   jumping, the grapple rope (`attach`, `constrain`), ladder climbing and
   deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
-  mooring at a dock or an island's shore (`moor`, `unmoor`, `mooringCheck`),
-  and passenger contact with the moving
-  deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
-  altitude-trim autopilot, and sheds a broken part as free debris.
+  mooring at a dock or an island's shore (`mooringCheck`, `moor`, `unmoor`),
+  and passenger contact with the moving deck. Each tick it folds in lift, sail
+  aerodynamics, fins, energy draw and the altitude hold, which manual lift
+  overrides and the lift limit binds, casts a moored ship off when the pilot
+  gives a new thrust or lift command, and sheds a broken placed part as free
+  debris.
 - `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
   body and `stepDebris` moves every body one tick: gravity, a terminal speed,
   landing on island tops, a cap, a lifetime and a kill plane. Debris does not
@@ -46,9 +48,19 @@ browser side reads the simulation state and draws it.
   mooring check, `liveColliders(ship)` skips spheres whose part is gone,
   `hullCircles` places them through the pose as seen from above, and
   `circlesGap` gives the horizontal gap from them to a point.
+- `src/worldgen.js` — the seeded island layout: `cellOf`, `cellIslands` and
+  `islandsNear` return plain island descriptors from a world seed. Not wired
+  into the game yet ([world generation](../plans/world-generation.md)).
+- `src/worldshape.js` — the generated island body as plain data, built bit for
+  bit alike on every engine from a sine table: `islandShape` (vertices from a
+  descriptor), `shapeTriangles` (the closed body's faces), `shapeGroundAt` and
+  `shapeCeilingAt` (top and underside heights). Every function accepts any
+  argument and gives `null` or `[]` for a malformed one. Not wired into the
+  game yet.
 - `src/terrain.js` — island geometry and docks. It builds the four islands
   procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
-  (underside height). It also holds the `docks` list and `nearestDock(x, z)`.
+  (underside height). It also holds the `docks` list, `nearestDock(x, z)` and
+  `dockLanding(dock)`, solid ground near a dock for setting a player down.
 - `src/hull.js` — the part catalog, engine table, materials, grid coordinates and
   socket rules. It carries the wood and metal `materials` and the mass helpers
   (`massOf`, `materialOf`). Shared by the builder, physics and rendering.
@@ -72,10 +84,15 @@ browser side reads the simulation state and draws it.
   buoy, and `compareSailPlacements` to rank two sail placements in one wind.
 - `src/lift-readout.js` — the builder's remaining-lift summary (`liftStatus`),
   bridging `lift.js`, `hull.js` and `parts.js`.
-- `src/gauges.js` — HUD gauge and altitude-trim maths (`gaugeFill`,
-  `clampAltitude`, `formatAltitudeTarget`).
+- `src/gauges.js` — HUD gauge and hold-readout maths (`gaugeFill`,
+  `formatHold`).
 - `src/hud-format.js` — helm-HUD formatting (`headingToCompass`,
   `formatVerticalSpeed`).
+- `src/impact-label.js` — the island-strike HUD text (`impactLabel`), read from
+  the plain fields of `ship.impact`, so it still works after the part breaks
+  away.
+- `src/moor-prompt.js` — the moor and cast-off guide line and the touch button
+  label (`mooringPrompt`, `mooringButton`), read from `mooringCheck`.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector, and
   `mastWindsockPose`, the pose in the ship's frame for the apparent wind at the
   sock's mount (`SOCK_MOUNT`).
@@ -135,7 +152,7 @@ stats, and `sim.js` reads those stats to fly the ship. The renderer draws the
 same `parts` record as meshes.
 
 1. `game.js` reads keyboard, mouse or touch and builds a plain input object
-   (`x`, `z`, `jump`, `thrust`, `steer`, `lift`, `reel`).
+   (`x`, `z`, `jump`, `sprint`, `thrust`, `steer`, `lift`, `reel`).
 2. It calls `step(state, input)` on a fixed 60 Hz clock, decoupled from the render
    rate. One render frame may advance several ticks or none.
 3. `step` advances the ship and player, runs `collide` against the islands, and
@@ -144,10 +161,21 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef`, `ship.altitudeTarget` and the mooring state
-directly, rather than passing them through the `step` input object. The
-simulation never imports `game.js` or the renderer. Input always flows in as
-plain data, and state always flows out as plain data.
+`ship.sailTrim` and `ship.reef` directly, moor and cast off through `moor` and
+`unmoor` (the touch Moor / Cast off button runs the same G key path), repair a
+part through `repairPart`, and set the altitude hold through `setAltitudeTarget`
+(clamped to the flight band; a non-finite value switches the hold off), rather
+than passing them through the `step` input object. A cast-off by thrust or lift
+at the helm is not out-of-band: `step` decides it. Other actions change state
+outside `step` too: taking the helm (key and button), grapple attach and rope
+release, `climbLadder` and `grabLedge`, the yard refit through `install`, and
+the ambient wind. The [netcode handoff](netcode-handoff.md) lists every such
+write. The simulation never imports `game.js` or the renderer. Input always
+flows in as plain data. State flows out as JavaScript objects. The ship's `pos`,
+`vel` and `wind`, the player's `pos`, `vel` and `run`, and a climb's `from` (and
+a ledge climb's `landing`) are Three.js `Vector3`s. The berth `ship.moored`, the
+debris bodies, `ship.impact` and `ship.dockContact` are plain data:
+numbers, strings, booleans and null.
 
 ## Cross-cutting boundaries
 

@@ -1,6 +1,9 @@
 // Pure math for the windsock / telltale indicator. No DOM and no three.js, so
 // `node --test` can cover it. wind.js feeds the returned pose straight into the
 // mesh: `angle` turns the sock about the mast and `stretch` scales its length.
+//
+// The game sets a steady ambient ship.wind on start and reset, so the sock is
+// live in play.
 import { apparentWindAt } from "./aero.js";
 
 // A limp sock at zero wind, and the longest it is allowed to stretch.

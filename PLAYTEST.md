@@ -30,6 +30,7 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | E | Take the helm (on deck, untethered) | Leave the helm |
 | C | Climb a ladder or pull up a deck ledge | — |
 | G | — | Moor / cast off at a dock (thrust or lift also casts off) |
+| H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
 | `-` / `=` | — | Altitude hold down / up 5 m |
@@ -170,7 +171,7 @@ engines idle.
   **Q**). Look for: the status no longer reads **Moored** and the ship flies.
   Steering with **A** / **D** alone keeps the ship moored. On touch the stick
   has two axes: any drag with real up or down travel is thrust and casts off.
-- **Return to a dock:** sail slowly up to a dock (one sits south of the practice
+- **Return to a dock:** sail slowly up to a dock (one sits east of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
   moor would fail: **Too fast to moor · S brakes** (touch: **pull back to
   brake**), **Too high to moor**, **Too low to moor** or **Closer to moor**.
@@ -194,7 +195,7 @@ engines idle.
   for: the Shipyard opens even though you are not standing on deck, because the
   mooring holds the ship. Repair and the Shipyard need a dock: moored at a
   shore, **B** opens the Shipyard only from the deck and **H** repairs nothing.
-- Press **G** again to cast off, then sail to the **destination dock** south of
+- Press **G** again to cast off, then sail to the **destination dock** east of
   the far island (around x 30, z 6) and moor there. Look for: a clean run across
   open air using the buoy VMG readout to track your progress.
 - **Too fast:** come into a dock above 3 m/s and press **G** several times.
@@ -220,19 +221,18 @@ engines idle.
   contact", then the part's name and its health ("lost" if it broke away). Fly
   past with the dock beside an engine: the engine takes the strike. A harder hit
   later in the same pass can lower that part's health again; that is still one
-  strike. Staying in
-  contact or brushing the dock again before you leave its berth adds no more
-  damage unless it is harder than the first. Casting off from a berth and
-  leaving under full power takes none, also when you moored with **W** held,
-  let go and then throttled out.
-  (The dock has no model yet; the strike point is the dock point itself.)
+  strike. Staying in contact or brushing the dock again before you leave its
+  berth adds no more damage unless it is harder than the first. Casting off from
+  a berth and leaving under full power takes none, also when you moored with
+  **W** held, let go and then throttled out. (The strike point is the dock point
+  itself, a 1 m sensor; the mooring post beside it has no collider.)
 
 ## 8. Damage, repair and breakaway
 
 - Fly or sail the hull into a cliff above about 3 m/s. Look for: the struck part
   takes damage. Hull damage adds drag, mast damage slows steering, engine damage
   cuts thrust. The contact guide reads "Island contact", then the part's name
-  and its health.
+  and its health after the strike.
 - **Per-part health:** open **B -> Build** and hover the grid. Look for: each
   placed part shows its own health percentage.
 - **Repair:** open **B -> Shipyard**, choose **Repair all** (free) and Apply, or
@@ -240,11 +240,12 @@ engines idle.
 - **Breakaway:** keep ramming a placed part (not the fixed core) until its health
   reaches zero. Look for: the section detaches and falls away as a tumbling box
   that keeps the hull's speed, and a rope anchored to that part releases so you
-  fly free rather than staying tied to a vanished point. A piece that falls onto
-  an island lies flat on the ground and disappears about 20 s after it broke
-  off. A piece that falls past every island disappears once it is well below
-  the lowest island. Debris passes through the ship and the player and does no
-  damage; that is intended.
+  fly free rather than staying tied to a vanished point. The contact guide reads
+  `lost` for that part, for example `Island contact · Deck lost`. A piece that
+  falls onto an island lies flat on the ground and disappears about 20 s after
+  it broke off. A piece that falls past every island disappears once it is
+  well below the lowest island. Debris passes through the ship and the player
+  and does no damage; that is intended.
 - **Helm loss:** on a custom hull, break the helm tile while at the helm. Look
   for: you leave the helm and stand on the nearest dock's island, near the dock,
   and you stay there and can walk. The ship carries on without you. Walk off
