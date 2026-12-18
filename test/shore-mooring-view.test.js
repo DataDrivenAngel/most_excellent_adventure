@@ -7,8 +7,9 @@ import { anchor, createState, moor, mooringCheck } from "../src/sim.js";
 import { docks } from "../src/terrain.js";
 import { Group, Vector3 } from "../vendor/three.module.min.js";
 
-// What a shore berth looks like: the rope runs to the shore anchor, there is
-// no post there and no ring, and the prompt says it is the shore.
+// What a shore berth looks like: the rope runs to a stake at the shore anchor,
+// there is no post there and no berth circle, and the prompt says it is the
+// shore.
 
 const json = (value) => JSON.stringify(value);
 const home = docks[0];
@@ -30,12 +31,14 @@ function shoreMoored() {
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-test("moored at a shore the line runs from the nearest cleat to the shore anchor", () => {
+test("moored at a shore the line runs from the nearest cleat to the stake at the anchor", () => {
   const s = shoreMoored();
   const line = mooringLine(s);
   assert.ok(line, "no line at the shore");
   assert.equal(line.dock, null);
-  assert.deepEqual(line.to, s.ship.moored.anchor);
+  const tie = s.ship.moored.anchor;
+  const { stake } = line;
+  assert.deepEqual(line.to, { x: tie.x, y: stake.y + stake.height, z: tie.z });
   const cleats = STARTER_CLEATS.map((c) => anchor(s.ship, { local: new Vector3(c.x, c.y, c.z) }));
   const nearest = Math.min(...cleats.map((c) => distance(c, line.to)));
   assert.ok(Math.abs(line.length - nearest) < 1e-9);

@@ -135,7 +135,8 @@ test("every island, eight bearings: a slow pilot moors at the shore and is held"
       assert.equal(anchor.y, groundAt(anchor.x, anchor.z), label);
       const line = mooringLine(s);
       assert.ok(line, `${label}: no line`);
-      assert.deepEqual(line.to, anchor, label);
+      const top = { x: anchor.x, y: line.stake.y + line.stake.height, z: anchor.z };
+      assert.deepEqual(line.to, top, label);
       assert.ok(line.length <= SHORE_LINE_MAX, `${label}: line ${line.length} m`);
     }
   }
