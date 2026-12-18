@@ -23,3 +23,10 @@ Players run that branch's JavaScript in their browser.
 
 To roll back, disable the publishing workflow and restore **Deploy from a branch** with main and / (root).
 Verify the root game after the Pages build completes.
+
+## Play from a pull request
+
+Open **View deployment** for **Skylark PR 8** (for example, on PR #8) to launch that branch directly.
+After Pages publishes, the workflow matches each open PR to the exact branch and commit in the
+published site. It also runs after PR checks so opening a PR later works without another push.
+The link follows the branch as it changes. Historical deployments do not preserve old builds.
