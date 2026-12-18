@@ -21,10 +21,12 @@ import { Vector3 } from "../vendor/three.core.min.js";
 // refits, raw hold writes and part damage. After every tick every number in
 // state is finite, every part's health is in [0, 100] and debris stays within
 // its cap; the end state is JSON-clean. Two runs with one seed are identical.
-// Kept short for the suite: 4 hulls x 3 seeds x 2000 ticks.
+// Kept short for the suite: 4 hulls x 1 seed x 2000 ticks, plus the repeat run.
+// Set SKYLARK_FULL_SOAK=1 to play seeds 1, 2 and 3 on every hull.
 
+const FULL = process.env.SKYLARK_FULL_SOAK === "1";
 const TICKS = 2000;
-const SEEDS = [1, 2, 3];
+const SEEDS = FULL ? [1, 2, 3] : [1];
 const HULLS = { starter, skiff: () => example(false), raft: () => example(true), lookout };
 
 // mulberry32: tiny deterministic PRNG returning floats in [0, 1).
