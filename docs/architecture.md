@@ -44,6 +44,15 @@ browser side reads the simulation state and draws it.
 - `src/contact.js` — ship-against-island collision. It approximates ship parts as
   overlapping spheres and islands as triangle sets. `collide(ship)` resolves the
   deepest overlap and returns the struck part and impact speed.
+- `src/worldgen.js` — the seeded island layout: `cellOf`, `cellIslands` and
+  `islandsNear` return plain island descriptors from a world seed. Not wired
+  into the game yet ([world generation](../plans/world-generation.md)).
+- `src/worldshape.js` — the generated island body as plain data, built bit for
+  bit alike on every engine from a sine table: `islandShape` (vertices from a
+  descriptor), `shapeTriangles` (the closed body's faces), `shapeGroundAt` and
+  `shapeCeilingAt` (top and underside heights). Every function accepts any
+  argument and gives `null` or `[]` for a malformed one. Not wired into the
+  game yet.
 - `src/terrain.js` — island geometry and docks. It builds the four islands
   procedurally and exposes `groundAt(x, z)` (top height) and `ceilingAt(x, z)`
   (underside height). It also holds the `docks` list, `nearestDock(x, z)` and
