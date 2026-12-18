@@ -6,7 +6,7 @@
 
 **First target** — Milestone 1, the solo round trip, approved by the CEO. It turns the roadmap's longer-term goal into a single-player test under powered flight: fly to a dock, change the design, and feel the difference on the way home. Later milestones reuse its docks, trial record and trace. Hector has not yet confirmed the milestone order.
 
-Status was checked against `hector/autonomous-development` at `0eb9349`. The moored-start, lift-module and target-altitude rows and the stream plan were rechecked at `156ab19`. The dock rows and the helm-loss row were rechecked at `2049026`. Netcode is William Angel's to build ([netcode handoff](../docs/netcode-handoff.md)), so the team's work here is single-player and keeping the sim compatible with his netcode.
+Status was checked against `hector/autonomous-development` at `0eb9349`. The moored-start, lift-module and target-altitude rows and the stream plan were rechecked at `156ab19`. The dock rows and the helm-loss row were rechecked at `2049026`, and the mooring and touch rows at `0679e52`. Netcode is William Angel's to build ([netcode handoff](../docs/netcode-handoff.md)), so the team's work here is single-player and keeping the sim compatible with his netcode.
 
 ## Why docks come first
 
@@ -29,7 +29,7 @@ Status values: **Open**, **Math only** (pure module and tests, not applied in `s
 | P1 | Moor at a dock on touch. | Phase 3 | Done in code (`test/moor-prompt.test.js`). At the helm, a **Moor** / **Cast off** button shows above the touch action pad when the ship is moored or `mooringCheck` passes, and runs the G key path. The touch stick's thrust casts off like **W**. The guide says why a moor fails near a dock. Not yet tried on a touch device. |
 | P2 | Extract `fly` into `src/flight.js` without changing behavior. | [Boundaries](../docs/boundaries.md) | Optional readability refactor, not a gate (`b84dded`). `hector/sim-foundation` is parked. Gameplay physics may go straight into `sim.js`. |
 | P0 | Display a meter grid and two docks: a home dock near spawn and a destination dock on an existing island. | Phases 0 and 10 | Partly done. `docks` in `src/terrain.js` holds two berths: one at spawn and one off the far island at (30, 6). Each is a point, a 4 m radius and the index of its island. Nothing marks either dock in the scene, so a player cannot find the destination. There is no meter grid and no dock collider: each dock has only a 1 m contact sensor at its point, which can strike the hull but never pushes it out (`test/dock-impact.test.js`). |
-| P0 | Add a low-speed mooring action near the dock. | Phase 3 | Done. G moors within 4 m of a dock across and 4 m above or below it, at 2 m/s or less, and casts off again. The ship snaps to a hard hold, with no mooring line. |
+| P0 | Add a low-speed mooring action near the dock. | Phase 3 | Done. G moors within 4 m of a dock across and 4 m above or below it, at 2 m/s or less, and casts off again, by G or by thrust or lift at the helm (`test/helm-cast-off.test.js`). The ship snaps to a hard hold, with no mooring line. |
 | P0 | Return to build mode while moored. | Phase 3 | Done. The shipyard opens whenever the ship is moored. |
 | P0 | Add a lift module with a maximum upward force. | Phase 2 | Partly done. Lift pods are in the catalog, and the builder places Lift and Light lift pods. On a hull with pods, `fly` applies the lift limit after whichever controller proposed the altitude change (hold, manual or neutral), so an overloaded ship always loses altitude, at a rate set by the shortfall as a fraction of the ship's weight and by its climb rate (`3f13b5d`, `test/lift-limit.test.js`). Ships without pods keep the old unlimited hover. Non-finite health and prototype keys count as zero lift (`58049bc`). |
 | P0 | Display remaining lift capacity in the builder. | Phase 2 | Done. The builder shows capacity against loaded weight and marks an overload (`src/lift-readout.js`). |
@@ -124,6 +124,6 @@ At most four code streams run at once. Since `b84dded`, [boundaries](../docs/bou
 
 | Milestone | Streams |
 | --- | --- |
-| 1 | Docks: visible dock markers and the meter grid, reading `docks` from `terrain.js`, then dock colliders. Touch mooring. A helm trace of the outbound trip, run with the steady wind. |
+| 1 | Docks: visible dock markers and the meter grid, reading `docks` from `terrain.js`, then dock colliders. A helm trace of the outbound trip, run with the steady wind. |
 | 2 | Apparent-wind display. |
 | 3 | William's netcode. The team supports it with sim fixes and runs the two-browser play test. |

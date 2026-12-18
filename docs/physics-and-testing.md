@@ -43,9 +43,17 @@ model existed.
   a non-finite value; `fly` re-checks the stored target each tick.
   `ship.altitudeManual` is true while a lift command overrides the hold, and
   false while moored.
-- **Mooring.** A slow ship in a dock's berth (within its radius and 4 m of its
-  height) can moor and hold the berth until cast off. A refused attempt changes
-  nothing.
+- **Mooring.** `mooringCheck(state)` is the one mooring rule. A ship in a dock's
+  berth (within its radius and 4 m of its height) at 2 m/s or less may moor;
+  otherwise the check names the first failed limit as its reason (`"moored"`,
+  `"invalid"`, `"no-dock"`, `"far"`, `"height"` or `"fast"`). `moor` decides
+  through it, and the guide line and the touch button read it. A refused attempt
+  changes nothing. A moored ship holds the berth until G casts off, or until the
+  pilot at a working helm gives thrust or lift past the 0.05 deadband: `step`
+  then calls `unmoor` before that tick's flight. Steering alone stays moored.
+  Only a new command casts off: a successful moor clears `ship.castOffArmed`,
+  and a moored tick with a neutral helm or nobody at it, or taking the helm,
+  sets it again.
 - **Dock contact.** Each dock carries a contact sensor: a 1 m sphere at the dock
   point. Every tick, `step()` tests the hull's collider spheres against it, right
   after the island collision. The sensor never pushes the hull out, so a ship can

@@ -32,10 +32,11 @@ browser side reads the simulation state and draws it.
   `step(state, input)` advances it one tick. It covers player movement and
   jumping, the grapple rope (`attach`, `constrain`), ladder climbing and
   deck-ledge climbing (`climbLadder`, `grabLedge`), the helm (`toggleHelm`),
-  mooring to a dock (`moor`, `unmoor`), and passenger contact with the moving
-  deck. Each tick it folds in lift, sail aerodynamics, fins, energy draw and the
-  altitude hold, which manual lift overrides and the lift limit binds, and sheds
-  a broken placed part as free debris.
+  mooring to a dock (`mooringCheck`, `moor`, `unmoor`), and passenger contact
+  with the moving deck. Each tick it folds in lift, sail aerodynamics, fins,
+  energy draw and the altitude hold, which manual lift overrides and the lift
+  limit binds, casts a moored ship off when the pilot gives a new thrust or lift
+  command, and sheds a broken placed part as free debris.
 - `src/debris.js` — free debris. `spawnDebris` turns a detached part into a plain
   body and `stepDebris` moves every body one tick: gravity, a terminal speed,
   landing on island tops, a cap, a lifetime and a kill plane. Debris does not
@@ -77,6 +78,8 @@ browser side reads the simulation state and draws it.
 - `src/impact-label.js` — the island-strike HUD text (`impactLabel`), read from
   the plain fields of `ship.impact`, so it still works after the part breaks
   away.
+- `src/moor-prompt.js` — the moor and cast-off guide line and the touch button
+  label (`mooringPrompt`, `mooringButton`), read from `mooringCheck`.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector.
 - `src/trace.js` — replays a recorded per-tick movement trace through the
   fixed-step accumulator.
@@ -129,10 +132,12 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim`, `ship.reef` and the mooring state directly, repair a part
-through `repairPart`, and set the altitude hold through `setAltitudeTarget`
+`ship.sailTrim` and `ship.reef` directly, moor and cast off through `moor` and
+`unmoor` (the touch Moor / Cast off button runs the same G key path), repair a
+part through `repairPart`, and set the altitude hold through `setAltitudeTarget`
 (clamped to the flight band; a non-finite value switches the hold off), rather
-than passing them through the `step` input object. The simulation never imports
+than passing them through the `step` input object. A cast-off by thrust or lift
+at the helm is not out-of-band: `step` decides it. The simulation never imports
 `game.js` or the renderer. Input always flows in as plain data. State flows out
 as JavaScript objects whose positions and velocities are Three.js `Vector3`s.
 
