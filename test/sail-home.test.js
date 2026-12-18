@@ -29,7 +29,9 @@ import { Vector3 } from "../vendor/three.core.min.js";
 // The whole voyage is under 15 000 ticks, so it runs in the normal suite.
 //
 // Best steady velocity made good (VMG) straight upwind, by heading off the true
-// wind (the best trim in 0.1 rad steps, 60 s at a fixed heading, open air):
+// wind (the best trim in 0.1 rad steps, 60 s at a fixed heading, open air).
+// Measured on the tack the pilot calls tack -1 (heading upwind minus the
+// angle); on the other tack the trim's sign flips, as trim = -tack * BEAT_TRIM:
 //   off wind   30°    40°    45°    50°    60°    70°    80°    90°
 //   trim      -0.1    0.0    0.1    0.2    0.3    0.5    0.9    1.0
 //   speed     0.31   0.39   0.42   0.45   0.52   0.56   0.47   0.53 m/s
