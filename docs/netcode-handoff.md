@@ -85,12 +85,13 @@ William can build on.
   trial run (`trialRunning` turns true); `repairPart` takes an inherited key as
   a part id, so `"__proto__"` sets `health` on `Object.prototype`; `install`
   keeps the caller's parts object by reference, so the caller's later edits
-  reach live state; and `install` accepts any part type, so an unknown type, or
-  an inherited name such as `"constructor"`, makes the next `step` throw.
-  **Never call any out-of-band function with client-supplied data** — the server
-  validates and resolves (anchors, reach, seat) before touching sim state. A
-  netcode command layer must validate all of these, not only the movement/helm
-  fields.
+  reach live state; and `install` accepts any part type: an unknown type makes
+  the next `step` throw, and an inherited name such as `"constructor"` makes the
+  mass NaN, and `step` throws once the ship flies (a moored ship with such a
+  piece keeps stepping). **Never call any out-of-band function with
+  client-supplied data** — the server validates and resolves (anchors, reach,
+  seat) before touching sim state. A netcode command layer must validate all of
+  these, not only the movement/helm fields.
 - **Altitude hold is decided in the sim.** `fly` reads `ship.altitudeTarget` (a
   number in metres, or `null` for hold off) and the sanitized `lift` command. A
   command with magnitude larger than 0.05 overrides the hold, and the target
