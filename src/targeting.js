@@ -1,4 +1,4 @@
-// Grapple target scoring. Pure functions, no browser, no three.js, no wall clock,
+// Grapple target choice. Pure functions, no browser, no three.js, no wall clock,
 // so the whole thing runs under `node --test`. The caller (game.js) measures the
 // geometry each frame and hands this module plain numbers.
 //
@@ -12,55 +12,6 @@
 //   visible  false drops the candidate from contention
 
 export const MAX_RANGE = 24;
-
-// Camera aim dominates; input nudges; distance breaks otherwise-even aim.
-export const WEIGHTS = { align: 1, input: 0.25, distance: 0.35 };
-
-// The held target carries this bonus, so a rival must beat it by more than the
-// margin to take over. Big enough to stop near-equal flicker, small enough that a
-// clearly better aim still wins.
-export const STICKY = 0.05;
-
-// The weighted terms a candidate's score adds up, before the visibility and
-// range gate. The playground shows them as the score breakdown.
-export function scoreTerms(c, weights = WEIGHTS, maxRange = MAX_RANGE) {
-  const align = (c.align + 1) / 2; // [-1,1] -> [0,1]
-  const input = Math.max(0, c.inputDir); // only a matching push helps
-  const near = 1 - c.distance / maxRange; // [0,1] in reach, nearer is higher
-  return {
-    align: weights.align * align,
-    input: weights.input * input,
-    distance: weights.distance * near,
-  };
-}
-
-// A single candidate's score, or -Infinity when it cannot be chosen at all.
-export function scoreCandidate(c, weights = WEIGHTS, maxRange = MAX_RANGE) {
-  if (!c.visible || !(c.distance <= maxRange)) return Number.NEGATIVE_INFINITY;
-  const terms = scoreTerms(c, weights, maxRange);
-  return terms.align + terms.input + terms.distance;
-}
-
-// Choose one candidate id, or null when none is in reach and visible.
-// `currentId` is the target held last frame; it gets the hysteresis bonus.
-// On an exact tie the earlier candidate in the list wins, so the choice is stable.
-export function pickTarget(candidates, currentId = null, opts = {}) {
-  const weights = opts.weights ?? WEIGHTS;
-  const maxRange = opts.maxRange ?? MAX_RANGE;
-  const sticky = opts.sticky ?? STICKY;
-  let bestId = null;
-  let bestScore = Number.NEGATIVE_INFINITY;
-  for (const c of candidates) {
-    const base = scoreCandidate(c, weights, maxRange);
-    if (base === Number.NEGATIVE_INFINITY) continue;
-    const score = c.id === currentId ? base + sticky : base;
-    if (score > bestScore) {
-      bestScore = score;
-      bestId = c.id;
-    }
-  }
-  return bestId;
-}
 
 // A ring is a grapple target only while the camera points within this many
 // degrees of it. Wide enough to hit a ring mid-swing, narrow enough that a ring

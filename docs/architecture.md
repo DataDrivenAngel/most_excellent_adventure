@@ -79,8 +79,7 @@ browser side reads the simulation state and draws it.
   (`cleanMaterial`, `cleanQty`).
 - `src/targeting.js` — the grapple target for this frame (`chooseTarget`): a
   ring aimed at within `AIM_CONE_DEGREES` (`inAim`), else the surface under the
-  reticle, kept pure so it is testable. The older scorer (`pickTarget`) stays
-  for its tests.
+  reticle, kept pure so it is testable.
 - `src/grapple-candidates.js` — measures each grapple ring for `targeting.js`
   (world-space reach, input direction, frustum and line of sight) and decides
   whether a target is still valid before the grapple fires at it

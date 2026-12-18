@@ -9,10 +9,10 @@ anchor you fire at jittered.
 
 ## What it must do
 
-This section and the next describe the first, score-based design. The game now
-uses the aim rule in "Rings and surfaces": no score bonus for the held target
-and no hysteresis. `scoreCandidate` and `pickTarget` remain in
-`src/targeting.js` with their tests but do not pick the game's target.
+This section and the next describe the first, score-based design, kept as a
+record. The game now uses the aim rule in "Rings and surfaces": no score and no
+hysteresis. The scorer (`scoreCandidate`, `pickTarget`) and its tests were
+removed in December 2026.
 
 Pick one grapple target from the visible candidates with a single score, and hold
 that choice steady when scores are close.
@@ -37,10 +37,10 @@ that choice steady when scores are close.
 
 ## Where
 
-- Scoring: `src/targeting.js` — pure functions, no browser, no three.js.
+- Choice: `src/targeting.js` — pure functions, no browser, no three.js.
 - Candidates: `src/grapple-candidates.js` measures each ring; `src/game.js` and the
-  playground pass the records to the scoring module.
-- Tests: `test/targeting.test.js` — `node --test`, fixed numeric inputs.
+  playground pass the records to `chooseTarget`.
+- Tests: `test/grapple-choose.test.js` — `node --test`, fixed numeric inputs.
 
 ## Measurement and sight (audit, December 2026)
 
@@ -135,8 +135,7 @@ when that line reads "nothing".
 
 - `src/grapple-candidates.js`: candidates, line of sight, target validity.
 - `src/sim.js`: `anchor`, `grappleTarget`, `attach`, rope release in `step()`.
-- `src/targeting.js`: `chooseTarget`, `inAim` and `AIM_CONE_DEGREES`;
-  `scoreTerms` exposes the weighted terms behind `scoreCandidate`.
+- `src/targeting.js`: `chooseTarget`, `inAim` and `AIM_CONE_DEGREES`.
 - `src/grapple-controls.js`: `grappleAction` (attach, switch, release, reel)
   and the Toggle/Hold mode (Toggle unless `localStorage` says Hold; no
   settings screen yet).
