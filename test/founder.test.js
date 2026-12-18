@@ -367,7 +367,8 @@ test("the mooring check refuses a foundered ship and the screen offers no moor",
 
 // The root reaches 0 at the berth while the pilot holds thrust with the
 // cast-off armed: the ship founders, and the helm does not cast it off. Nor
-// does a restored state that is foundered yet still moored and piloted.
+// does a restored state that is foundered yet still moored and piloted, even
+// with the root at full health.
 test("the helm never casts off a foundered ship", () => {
   const s = armedAtBerth();
   damage(s.ship.parts, { part: "hull", speed: 40 });
@@ -377,7 +378,6 @@ test("the helm never casts off a foundered ship", () => {
   assert.equal(s.ship.trialTime, 0);
 
   const restored = armedAtBerth();
-  damage(restored.ship.parts, { part: "hull", speed: 40 });
   restored.ship.foundered = { since: 0, dock: 0 };
   step(restored, { thrust: 1, lift: 1 });
   assert.ok(restored.ship.moored, "a foundered, moored ship is not cast off");
