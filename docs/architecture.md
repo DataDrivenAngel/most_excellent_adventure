@@ -113,9 +113,10 @@ browser side reads the simulation state and draws it.
 ### Rendering and UI side (browser)
 
 - `src/game.js` — the entry point. It sets up the WebGL renderer, camera, lights
-  and input, gathers input into a plain object, calls `step`, then reads the
-  state and updates the meshes, camera, HUD, charge gauges, buoy and helm
-  readout.
+  and input, adds the scenery and the buoy once at load, gathers input into a
+  plain object, calls `step`, then reads the state and updates the meshes,
+  camera, HUD, charge gauges and helm readout. The readout's leeway and VMG
+  come from `leeway` and `speedMadeGood` in `src/sail-trials.js`.
 - `src/ship.js`, `src/blocks.js` — ship and part meshes (including metal, crate,
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
@@ -127,9 +128,11 @@ browser side reads the simulation state and draws it.
   while the ship is free, and the mooring rope while it is moored. Read-only;
   no colliders.
 - `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
-  `game.js` also uses for the VMG readout, and `buoyParts()`, the drawn mark as
-  plain data (banded float, staff, ball top mark, line and balloon). No
-  collider and no sim state.
+  `game.js` passes to `speedMadeGood` for the VMG readout, and `buoyParts()`,
+  the drawn mark as plain data (banded float, staff, ball top mark, line and
+  balloon). Pure; no collider and no sim state.
+- `src/buoy-view.js` — `makeBuoyView()` builds the buoy once: a group at
+  `BUOY` with one mesh per part from `buoyParts()`. Read-only; no colliders.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.
