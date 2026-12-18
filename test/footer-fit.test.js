@@ -969,6 +969,44 @@ const MUTANTS = [
     () => replace(css, CLIP_RULE, CLIP_RULE.replace(" }", " position: absolute; }")),
     "position absolute",
   ],
+  // Each query form and sample the check reads.
+  [
+    "nowrap where a height is not reached",
+    () =>
+      `${css}\n@media (min-width: 741px) {\n  @media not all and (min-height: 1000px) {\n    footer { flex-wrap: nowrap; }\n  }\n}\n`,
+    "flex-wrap nowrap",
+  ],
+  [
+    "nowrap in a media block inside another",
+    () =>
+      `${css}\n@media (min-width: 741px) {\n  @media (min-height: 1000px) {\n    footer { flex-wrap: nowrap; }\n  }\n}\n`,
+    "flex-wrap nowrap",
+  ],
+  [
+    "side padding between two sample widths, range syntax",
+    () => inMedia("(1001px <= width <= 1050px)", "padding: 0 6px"),
+    "padding-left 6px",
+  ],
+  [
+    "no side padding in a narrow band below the wrap width",
+    () => inMedia("(min-width: 600px) and (max-width: 610px)", "padding: 0"),
+    "#foot at 600px: two-row wrap changed",
+  ],
+  [
+    "a footer that cannot shrink",
+    () => replace(css, AT_960, AT_960.replace(" }", " flex: 1 0 auto; }")),
+    "flex-shrink 0",
+  ],
+  [
+    "flex written out in full",
+    () => replace(css, AT_960, AT_960.replace(" }", " flex: 1 1 0px; }")),
+    null,
+  ],
+  [
+    "a zero minimum width",
+    () => replace(css, AT_960, AT_960.replace(" }", " min-width: 0; }")),
+    null,
+  ],
 ];
 
 for (const [name, make, expected] of MUTANTS)
@@ -991,6 +1029,17 @@ test("a selector or query the check cannot decide fails loudly", () => {
   assert.throws(
     () => problems(`${css}\n@media (min-width: 50em) { footer { padding: 0; } }\n`),
     /not in px/,
+  );
+  assert.throws(
+    () => problems(`${css}\n@media (not (min-height: 1000px)) { footer { padding: 0; } }\n`),
+    /nested media condition/,
+  );
+  assert.throws(
+    () =>
+      problems(
+        `${css}\n@media (min-width: 741px) { @supports (gap: 1px) { footer { padding: 0; } } }\n`,
+      ),
+    /at-rule not handled/,
   );
   assert.throws(() => problems(`${css}\nfooter { padding: var(--pad); }\n`), /computed value/);
 });
