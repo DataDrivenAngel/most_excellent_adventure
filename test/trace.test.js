@@ -88,6 +88,7 @@ test("a helm trace preserves ship motion at 30, 60 and 120 fps", () => {
     assert.equal(replayed.tick, ticks);
     assert.equal(replayed.state.piloting, true);
     assert.equal(replayed.state.ship.impact, null);
+    assert.equal(replayed.state.ship.recoveredAt, null); // never foundered
     assertSnapshotClose(shipSnapshot(replayed.state), reference);
   }
   assertSnapshotClose(reference, expected);
@@ -127,6 +128,7 @@ test("a fixed wind trace preserves sail motion at 30, 60 and 120 fps", () => {
     assert.equal(replayed.tick, flatten(trace).length);
     assert.equal(replayed.state.piloting, true);
     assert.equal(replayed.state.ship.impact, null);
+    assert.equal(replayed.state.ship.recoveredAt, null); // never foundered
     assert.deepEqual(replayed.state.ship.wind.toArray(), wind);
     assertSnapshotClose(shipSnapshot(replayed.state), reference);
   }

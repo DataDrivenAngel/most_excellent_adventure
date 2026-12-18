@@ -89,6 +89,9 @@ browser side reads the simulation state and draws it.
   away.
 - `src/moor-prompt.js` — the moor and cast-off guide line and the touch button
   label (`mooringPrompt`, `mooringButton`), read from `mooringCheck`.
+- `src/founder.js` — the founder and recovery constants (`FOUNDER_SINK`,
+  `FOUNDER_DELAY`, `RECOVERED_SHOW`) and the guide-line text for a lost or
+  recovered ship (`founderLabel`). `sim.js` applies the rule.
 - `src/windsock.js` — the windsock pose (`windsockPose`) from a wind vector, and
   `mastWindsockPose`, the pose in the ship's frame for the apparent wind at the
   sock's mount (`SOCK_MOUNT`).
@@ -153,8 +156,9 @@ same `parts` record as meshes.
    camera, HUD and gauges, then renders.
 
 Some pilot actions are out-of-band: the key handlers in `game.js` set
-`ship.sailTrim` and `ship.reef` directly, moor and cast off through `moor` and
-`unmoor` (the touch Moor / Cast off button runs the same G key path), repair a
+`ship.sailTrim` and `ship.reef` through `trimSail` and `reefSail`, moor and
+cast off through `moor` and `unmoor` (the touch Moor / Cast off button runs the
+same G key path), repair a
 part through `repairPart`, and set the altitude hold through `setAltitudeTarget`
 (clamped to the flight band; a non-finite value switches the hold off), rather
 than passing them through the `step` input object. A cast-off by thrust or lift

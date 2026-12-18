@@ -1,12 +1,13 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
+import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
 import { grappleAction, loadGrappleMode, markerTap } from "./grapple-controls.js";
 import { makeHands } from "./hands.js";
 import { formatVerticalSpeed, headingToCompass } from "./hud-format.js";
-import { catalog } from "./hull.js";
+import { catalog, healthOf } from "./hull.js";
 import { impactLabel } from "./impact-label.js";
 import { mooringButton, mooringPrompt } from "./moor-prompt.js";
 import { makeMooringView } from "./mooring-view.js";
@@ -26,9 +27,11 @@ import {
   mooringCheck,
   nearbyLadder,
   nearbyLedge,
+  reefSail,
   setAltitudeTarget,
   step,
   toggleHelm,
+  trimSail,
   unmoor,
 } from "./sim.js";
 import { sky } from "./sky.js";
@@ -318,10 +321,9 @@ function press(code) {
   if (code === "KeyR") reset();
   if (paused) return;
   // Sail trim ([ / ]) nudges the sheet; reef (T) cycles full -> half -> storm.
-  if (code === "BracketLeft") state.ship.sailTrim = Math.max(-1, state.ship.sailTrim - 0.1);
-  if (code === "BracketRight") state.ship.sailTrim = Math.min(1, state.ship.sailTrim + 0.1);
-  if (code === "KeyT")
-    state.ship.reef = state.ship.reef > 0.6 ? 0.5 : state.ship.reef > 0.3 ? 0.2 : 1;
+  if (code === "BracketLeft") trimSail(state, -0.1);
+  if (code === "BracketRight") trimSail(state, 0.1);
+  if (code === "KeyT") reefSail(state);
   // Altitude hold (- / =): lower or raise the hold altitude by 5 m, starting from
   // the current altitude when the hold is off. The sim's setter keeps it in the
   // flight band. 0 switches the hold off. Holding Space or Q flies by hand; the
@@ -479,17 +481,17 @@ function render() {
   }
   updateParts(ship.parts, ship.spin);
   const hull = ship.parts.hull;
-  const percent = `${hull.health}%`;
+  const percent = `${healthOf(hull)}%`;
   if ($("percent").value !== percent) {
     $("percent").value = percent;
     $("health").style.setProperty("--hp", percent);
-    $("health").classList.toggle("low", hull.health < 40);
+    $("health").classList.toggle("low", healthOf(hull) < 40);
   }
   $("hullLabel").textContent = hull.type === "keel" ? "Keel" : "Hull";
   $("parts").disabled = !canRefit();
   $("parts").classList.toggle(
     "damaged",
-    Object.values(ship.parts).some((part) => part.health < 100),
+    Object.values(ship.parts).some((part) => healthOf(part) < 100),
   );
 
   const ladder = nearbyLadder(state);
@@ -507,10 +509,11 @@ function render() {
         : p.onIsland
           ? inscriptionAt(p.pos)
           : null;
-  $("guide").hidden = !guide;
-  if (guide) $("guide").textContent = guide;
+  const shown = guide ?? founderLabel(ship, state.time);
+  $("guide").hidden = !shown;
+  if (shown) $("guide").textContent = shown;
   const mooring = mooringCheck(state);
-  const mooringLine = guide ? null : mooringPrompt(state, mooring, touchScreen.matches);
+  const mooringLine = shown ? null : mooringPrompt(state, mooring, touchScreen.matches);
   if (mooringLine) {
     $("guide").hidden = false;
     $("guide").textContent = mooringLine;
@@ -599,7 +602,7 @@ function render() {
   $("reticle").classList.toggle("ready", surface);
   // At a dock, aim at a damaged part to repair it (H); reuses the reticle's pick.
   const aimedPart = surface ? selected.part : null;
-  if (ship.moored && aimedPart && ship.parts[aimedPart]?.health < 100) {
+  if (ship.moored && aimedPart && ship.parts[aimedPart] && healthOf(ship.parts[aimedPart]) < 100) {
     $("guide").hidden = false;
     $("guide").textContent =
       `${touchScreen.matches ? "" : "H · "}Repair ${catalog[ship.parts[aimedPart].type]?.name ?? aimedPart}`;

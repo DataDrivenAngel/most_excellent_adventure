@@ -8,6 +8,7 @@ import {
   custom,
   disconnected,
   example,
+  healthOf,
   lookout,
   massOf,
   materials,
@@ -214,7 +215,7 @@ export function builder(change, refresh) {
         byId("hint").textContent = fixed(x, z)
           ? "Fixed core"
           : installed
-            ? `Remove ${catalog[installed.type].name} · ${installed.health}% health`
+            ? `Remove ${catalog[installed.type].name} · ${healthOf(installed)}% health`
             : issue || `Add ${catalog[p.type].name} · ${Math.round(massOf(p))} kg`;
       };
       button.onpointerenter = preview;

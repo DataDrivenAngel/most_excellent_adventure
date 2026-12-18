@@ -1,5 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { blocks, fade } from "./blocks.js";
+import { healthOf } from "./hull.js";
 import { engines, mounts } from "./parts.js";
 import { Model, weather } from "./shapes.js";
 import { hooks } from "./sim.js";
@@ -279,7 +280,9 @@ export function makeShip() {
     }
     let current;
     return (parts, spin) => {
-      const { type, health } = parts[id] ?? { type: "empty" };
+      const part = parts[id] ?? { type: "empty" };
+      const { type } = part;
+      const health = healthOf(part);
       const next = models[type];
       if (current !== next) {
         if (current) boat.remove(current, rotor);
