@@ -39,17 +39,31 @@ const PHASE_STEPS = 32;
 // and docks and get no generated island.
 export const HOME_MIN = -1;
 export const HOME_MAX = 0;
-// Largest radius islandsNear accepts, so one call scans at most 484 cells.
+// Largest radius islandsNear accepts, so one call scans at most 22 cells a
+// side, plus the rest of any reserved zone it touches.
 export const MAX_QUERY_RADIUS = 1000;
 // The four islands of terrain.js, copied as plain descriptors.
 export const AUTHORED = Object.freeze(
   [
-    { id: "home:0", x: 1, y: 0, z: 12, r: 3, phase: 0 },
-    { id: "home:1", x: -6, y: -4, z: -53, r: 21, phase: 1 },
-    { id: "home:2", x: 43, y: -2, z: -22, r: 15, phase: 2 },
-    { id: "home:3", x: 30, y: 0, z: 26, r: 17, phase: 3 },
+    { id: "home:0", x: 1, y: 0, z: 12, r: 3, phase: 0, authored: true },
+    { id: "home:1", x: -6, y: -4, z: -53, r: 21, phase: 1, authored: true },
+    { id: "home:2", x: 43, y: -2, z: -22, r: 15, phase: 2, authored: true },
+    { id: "home:3", x: 30, y: 0, z: 26, r: 17, phase: 3, authored: true },
   ].map((island) => Object.freeze(island)),
 );
+// Rectangles of cells (bounds inclusive) where nothing is generated. A zone's
+// own islands come back from the cells holding their centres, and each one's
+// footprint lies inside its zone. Add a landmark here, not in the code below.
+export const RESERVED = Object.freeze([
+  Object.freeze({
+    id: "home",
+    minCx: HOME_MIN,
+    maxCx: HOME_MAX,
+    minCz: HOME_MIN,
+    maxCz: HOME_MAX,
+    islands: AUTHORED,
+  }),
+]);
 
 // Hash draw indices, one per layout number.
 const DRAW_PRESENT = 0;
@@ -95,7 +109,10 @@ export function hash32(seed, cx, cz, index) {
 const isSeed = (seed) => Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
 const isCell = (c) => Number.isInteger(c) && c >= -MAX_CELL && c < MAX_CELL;
 const isPosition = (v) => Number.isFinite(v) && v >= -WORLD_LIMIT && v < WORLD_LIMIT;
-const isHome = (cx, cz) => cx >= HOME_MIN && cx <= HOME_MAX && cz >= HOME_MIN && cz <= HOME_MAX;
+const zoneAt = (cx, cz) =>
+  RESERVED.find(
+    (zone) => cx >= zone.minCx && cx <= zone.maxCx && cz >= zone.minCz && cz <= zone.maxCz,
+  );
 // Division by 96 rounds correctly, so no value just below a cell edge rounds up
 // across it (see the design note). Adding 0 turns -0 into 0, so a cell
 // survives a JSON round trip.
@@ -115,11 +132,16 @@ export function cellOf(x, z) {
   return { cx: cellIndex(x), cz: cellIndex(z) };
 }
 
-// The generated islands of one cell: an empty array or one descriptor
-// { id, x, y, z, r, phase }. Home cells and invalid arguments give [].
+// The islands of one cell as descriptors { id, x, y, z, r, phase, authored }.
+// A reserved cell gives the authored islands centred in it, in table order;
+// any other cell gives [] or one generated island. Invalid arguments give [].
 export function cellIslands(seed, cx, cz) {
   if (!isSeed(seed) || !isCell(cx) || !isCell(cz)) return [];
-  if (isHome(cx, cz)) return [];
+  const zone = zoneAt(cx, cz);
+  if (zone)
+    return zone.islands
+      .filter((island) => cellIndex(island.x) === cx && cellIndex(island.z) === cz)
+      .map((island) => ({ ...island }));
   const draw = (index) => hash32(seed, cx, cz, index) / 0x100000000;
   if (draw(DRAW_PRESENT) >= FILL) return [];
   const size = draw(DRAW_RADIUS);
@@ -132,7 +154,7 @@ export function cellIslands(seed, cx, cz) {
   const high = DECK_HIGH - RISE_HIGH * r;
   const y = low + (high - low) * draw(DRAW_HEIGHT);
   const phase = PHASE_STEP * (1 + Math.floor(draw(DRAW_PHASE) * (PHASE_STEPS - 1)));
-  return [{ id: `cell:${cx}:${cz}`, x, y, z, r, phase }];
+  return [{ id: `cell:${cx}:${cz}`, x, y, z, r, phase, authored: false }];
 }
 
 // True when an island's footprint reaches the circle of `radius` around (x, z).
@@ -143,19 +165,28 @@ function reaches(island, x, z, radius) {
   return dx * dx + dz * dz <= reach * reach;
 }
 
-// Every island whose footprint reaches the circle of `radius` around (x, z):
-// the authored islands first in table order, then generated islands by cell,
-// cz ascending, then cx ascending. Invalid arguments give [].
+// Every island whose footprint reaches the circle of `radius` around (x, z),
+// authored and generated alike, by cell (cz ascending, then cx ascending) and
+// in cellIslands order within a cell. Invalid arguments give [].
 export function islandsNear(seed, x, z, radius) {
   if (!isSeed(seed) || !isPosition(x) || !isPosition(z)) return [];
   if (!Number.isFinite(radius) || radius < 0 || radius > MAX_QUERY_RADIUS) return [];
-  const found = AUTHORED.filter((island) => reaches(island, x, z, radius)).map((island) => ({
-    ...island,
-  }));
-  const first = (v) => Math.max(-MAX_CELL, cellIndex(v - radius));
-  const last = (v) => Math.min(MAX_CELL - 1, cellIndex(v + radius));
-  for (let cz = first(z); cz <= last(z); cz++)
-    for (let cx = first(x); cx <= last(x); cx++)
+  let x0 = Math.max(-MAX_CELL, cellIndex(x - radius));
+  let x1 = Math.min(MAX_CELL - 1, cellIndex(x + radius));
+  let z0 = Math.max(-MAX_CELL, cellIndex(z - radius));
+  let z1 = Math.min(MAX_CELL - 1, cellIndex(z + radius));
+  // A zone island's footprint may cross into a neighbouring cell of its zone,
+  // so a query that touches a zone scans all of it.
+  for (const zone of RESERVED)
+    if (zone.minCx <= x1 && zone.maxCx >= x0 && zone.minCz <= z1 && zone.maxCz >= z0) {
+      x0 = Math.min(x0, zone.minCx);
+      x1 = Math.max(x1, zone.maxCx);
+      z0 = Math.min(z0, zone.minCz);
+      z1 = Math.max(z1, zone.maxCz);
+    }
+  const found = [];
+  for (let cz = z0; cz <= z1; cz++)
+    for (let cx = x0; cx <= x1; cx++)
       for (const island of cellIslands(seed, cx, cz))
         if (reaches(island, x, z, radius)) found.push(island);
   return found;

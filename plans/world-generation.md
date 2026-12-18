@@ -136,10 +136,23 @@ and that is the same for everyone who plays it.
 ## 5. The authored home region
 
 - The four islands and two docks in `terrain.js` stay exactly as they are.
-  `worldgen.js` keeps a copy of their five numbers in a table (ids `home:0` to
-  `home:3`), and a test checks it against `islands`.
-- The home zone is the four cells with `cx` and `cz` in `{-1, 0}`: the square
-  `[-96, 96)` on both axes. Nothing is generated there.
+  `worldgen.js` keeps a copy of their five numbers in `AUTHORED` (ids `home:0`
+  to `home:3`, each marked `authored: true`), and a test checks it against
+  `islands`.
+- Reserved space is a frozen table, `RESERVED`, of zones: rectangles of cells
+  where nothing is generated, each with its own authored islands. Today it has
+  one entry, the home zone: the four cells with `cx` and `cz` in `{-1, 0}`,
+  the square `[-96, 96)` on both axes. An authored landmark later is one more
+  entry in the table; the generator code does not change. A test adds a
+  second zone to a scratch copy of the module and checks that generated
+  islands vanish there and nowhere else.
+- One query path: `cellIslands` on a reserved cell returns the authored
+  islands whose centre lies in that cell, so `islandsNear` returns authored and
+  generated islands together and callers need no second path for the home
+  islands. An authored footprint may cross into a neighbouring cell of its
+  zone (home:1 reaches x = 20.5 m, in cell 0, from a centre in cell -1), so a
+  query that touches a zone scans the whole zone. A test checks that every
+  authored footprint lies inside its zone.
 - The authored footprints span x from -32.5 to 61.9 m and z from -79.5 to
   47.4 m. The closest is 16.5 m from the square's edge (the big island's south
   rim). A generated footprint stays at least 8.5 m outside the square, so the
@@ -212,8 +225,8 @@ measured side by side in Node 24.
   but grows with the world.
 - In job 2 a point query needs only its own cell, because a footprint (and the
   `1.3 r` bounding test in `groundAt`, at most 0.9 m wider) lies inside its
-  cell. So a query costs one cell (6 hash draws), the authored table when the
-  point is inside the home square, and the triangle tests of one sector.
+  cell. So a query costs one cell (6 hash draws), or the cells of the zone
+  when the point is in a reserved zone, and the triangle tests of one sector.
 - Ship contact needs at most 4 cells (a hull is at most about 16 m across).
 - Building island geometry is the real cost. Job 2 should build it once when
   an island comes into range and cache it behind the same functions. Section 11
@@ -227,6 +240,10 @@ measured side by side in Node 24.
   islands as now, generated ones through `shapeGroundAt` and `shapeCeilingAt`
   from a shape cache. Built in job 1c: the generated geometry and both queries
   (`src/worldshape.js`). Still to do: the cache and the routing.
+- One table, one source: `terrain.js` builds its `islands` from `AUTHORED` (or
+  from the zones of `RESERVED`) instead of its own literal list, so the
+  authored numbers exist once. Not done on the job 1 branch on purpose; job 2
+  does it with the golden traces as the check.
 - `src/contact.js`: replace the fixed `solids` list with solids of the islands
   near the ship. Built in job 1c: `shapeTriangles` gives the closed, outward
   body that a solid needs. Still to do: the bounds and the per-tick choice of
@@ -252,14 +269,18 @@ measured side by side in Node 24.
 
 - `cellOf(x, z)` returns `{ cx, cz }`, or `null` when either coordinate is not
   a finite number inside the world.
-- `cellIslands(seed, cx, cz)` returns `[]` or one descriptor
-  `{ id, x, y, z, r, phase }`, the five numbers `island()` takes plus an id
-  `cell:<cx>:<cz>`. Home cells and invalid arguments return `[]`.
+- `cellIslands(seed, cx, cz)` returns descriptors
+  `{ id, x, y, z, r, phase, authored }`: the five numbers `island()` takes, an
+  id and whether the island is authored. A reserved cell gives the authored
+  islands centred in it, in table order (home cell (0, 0) gives `home:0` and
+  `home:3`); any other cell gives `[]` or one generated island with id
+  `cell:<cx>:<cz>` and `authored: false`. Invalid arguments return `[]`.
 - `islandsNear(seed, x, z, radius)` returns every island whose footprint
-  reaches the circle: the authored islands in reach first (ids `home:0` to
-  `home:3`, table order), then generated islands by cell, `cz` ascending, then
-  `cx` ascending. Invalid arguments return `[]`. `radius` must be a finite
-  number from 0 to 1000 m, which caps one call at 484 cells.
+  reaches the circle, authored and generated alike, by cell, `cz` ascending,
+  then `cx` ascending, and in `cellIslands` order within a cell. Invalid
+  arguments return `[]`. `radius` must be a finite number from 0 to 1000 m,
+  which caps one call at 22 cells a side, plus the rest of any reserved zone
+  it touches (484 cells, or 529 at most with today's 2-by-2 home zone).
 - `hash32(seed, cx, cz, index)` is the one hash (section 2); `worldshape.js`
   imports it. Any arguments are accepted: a non-number counts as 0 and a
   number as its 32-bit integer, so nothing throws or runs caller code.
