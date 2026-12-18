@@ -201,9 +201,11 @@ engines idle.
   the island's edge. Look
   for: the guide reads **G · Moor at the shore** (touch: **Moor at the
   shore**). Press **G**. Look for: the ship holds against the wind, a rope runs
-  from the nearest rail to a point on the ground just inside the edge, there is
-  no post or ring there, and the trial clock stops without a result. Cast off
-  (G or throttle): no trial starts until you leave a dock.
+  from the nearest rail to a knee-high wooden stake just inside the edge and
+  stays above the ground all the way, also when you moored below the island's
+  top, there is no post or ring there, and the trial clock stops without a
+  result. Cast off (G or throttle): the stake goes with the rope, and no trial
+  starts until you leave a dock.
 - **Dock strike:** fly through a dock point fast, without pressing **G**. Look
   for: one strike on the part that hit it. The contact guide reads "Dock
   contact", then the part's name and its health ("lost" if it broke away). Fly
@@ -242,11 +244,12 @@ engines idle.
 
 ## Known limits
 
-- **Mooring rope through rock:** moored below dock height (the berth allows
-  down to 4 m below), the rope from the hull to the post can run through the
-  island's cliff. A shore rope ties at ground level, so it sags into the
-  ground unless the ship is moored well above the island's top. That is
-  expected for now.
+- **Mooring rope on rough ground:** the rope bends over the island's edge and
+  keeps just above the ground, but it is drawn as ten straight pieces, so over
+  a ridge of the island's top one piece can dip up to about 5 cm into it. A
+  hull whose every rail point is tucked under the island's edge would still
+  draw its rope through the rock; no tested berth does that. That is expected
+  for now.
 - **Hints after a shore cast-off:** leaving a shore berth, the guide reads
   **Too fast to moor** as soon as you pass 3 m/s. Only a dock berth holds the
   hints back while you leave.

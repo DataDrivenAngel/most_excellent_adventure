@@ -105,10 +105,12 @@ browser side reads the simulation state and draws it.
   each dock's island just inside the rim, `shoreAnchor(x, z, y)` and
   `shoreAnchors` find the tie point on an island's shore from its geometry, and
   `mooringLine(state)` gives the line from the moored hull's nearest tie point
-  to the post top or the shore anchor, as plain numbers.
+  (skipping any tucked under an island) to the post top or the top of a stake
+  at the shore anchor, and `ropePoints(line)` the points the rope is drawn
+  through, kept above the ground, as plain numbers.
 - `src/mooring-view.js` — the dock posts with lanterns, a berth ring per dock
-  while the ship is free, and the mooring rope while it is moored. Read-only;
-  no colliders.
+  while the ship is free, and the mooring rope (with the stake at a shore)
+  while it is moored. Read-only; no colliders.
 - `src/sky.js`, `src/meadow.js`, `src/ruins.js` — sky, vegetation and the watch
   stations with inscriptions.
 - `src/pilot.js`, `src/hands.js` — the character and first-person hands.
