@@ -2,10 +2,11 @@
 // sim.js decides both: a ship whose root part (`hull`) reaches 0 health
 // founders and falls out of the sky, then is recovered at its last dock.
 
-// Downward acceleration (m/s²) of a foundered ship's altitude, Earth gravity as
-// lift.js loadWeight uses, and the fall speed (m/s) it cannot pass.
-export const FOUNDER_GRAVITY = 9.81;
-export const FOUNDER_TERMINAL = 20;
+// Speed (m/s) a foundered ship's altitude falls at, through the lift limit in
+// sim.js fly(). Faster than any shipped design climbs (4 m/s at most), so it
+// reads as a fall, yet from dock height the ship takes about 3 s to reach the
+// altitude floor: time for the player to jump or grapple off.
+export const FOUNDER_SINK = 5;
 // Seconds after foundering that the ship is recovered, if it has not reached
 // the altitude floor first.
 export const FOUNDER_DELAY = 6;

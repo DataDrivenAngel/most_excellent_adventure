@@ -21,7 +21,7 @@ import { MAX_RANGE } from "./targeting.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 import { collide, dockContact } from "./contact.js";
 import { spawnDebris, stepDebris } from "./debris.js";
-import { FOUNDER_DELAY, FOUNDER_GRAVITY, FOUNDER_TERMINAL } from "./founder.js";
+import { FOUNDER_DELAY, FOUNDER_SINK } from "./founder.js";
 import { ceilingAt, dockLanding, docks, groundAt, nearestDock } from "./terrain.js";
 
 export const DT = 1 / 60;
@@ -663,8 +663,11 @@ function fly(ship, time, input) {
     ? lift * handling.climb * DT
     : Math.max(-rate, Math.min(rate, target - ship.altitude));
   const pods = liftPods(ship.parts);
+  // A foundered ship has lost all its lift: it goes down at FOUNDER_SINK and
+  // no command or hold can arrest it.
+  if (ship.foundered) demand = -FOUNDER_SINK * DT;
   // No lift pods fitted: the original free hover with no lift limit, unchanged.
-  if (pods.length > 0) {
+  else if (pods.length > 0) {
     const capacity = liftCapacity(pods);
     const weight = loadWeight(handling.mass);
     if (!withinLiftLimit(capacity, weight)) {
@@ -683,12 +686,10 @@ function fly(ship, time, input) {
   if (target !== null && manual) target = ship.altitude;
   ship.altitudeTarget = target;
   ship.altitudeManual = target !== null && manual;
-  const hover = ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
-  // The hover spring is the ship's lift: it holds the hull at its altitude. A
-  // foundered ship has lost all lift, pods, hold and hover alike, so it falls
-  // under gravity, no faster than its terminal speed.
-  const rise = ship.foundered ? -FOUNDER_GRAVITY : 4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y;
-  ship.vel.y = Math.max(-FOUNDER_TERMINAL, ship.vel.y + rise * DT);
+  // A foundered ship has no hover left to bob on.
+  const bob = ship.foundered ? 0 : 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
+  const hover = ship.altitude + bob;
+  ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
 }
 
@@ -772,13 +773,16 @@ function respawn(state) {
 }
 
 // Founder: the root part is at 0 health, so the ship is lost. It answers no
-// control and falls (see fly) until recover brings it back. The pilot is put off
-// the helm and stays where they stand; parts stay fitted.
+// control and falls (see fly) until recover brings it back. Its lift goes where
+// it is, so it stops rising and goes down from the next tick. The pilot is put
+// off the helm and stays where they stand; parts stay fitted.
 function founder(state) {
   const { ship } = state;
   ship.foundered = { since: state.time, dock: ship.lastDock };
   ship.moored = null;
   ship.drive = 0;
+  ship.altitude = Math.max(ALTITUDE_FLOOR, Math.min(ALTITUDE_CEILING, ship.pos.y));
+  ship.vel.y = Math.min(0, ship.vel.y);
   state.piloting = false;
   setAltitudeTarget(state, null);
 }

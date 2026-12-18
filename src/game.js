@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
 import { makeDebrisView } from "./debris-view.js";
+import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
 import { grappleCandidates, isTargetValid } from "./grapple-candidates.js";
 import { makeHands } from "./hands.js";
@@ -419,8 +420,9 @@ function render() {
         : p.onIsland
           ? inscriptionAt(p.pos)
           : null;
-  $("guide").hidden = !guide;
-  if (guide) $("guide").textContent = guide;
+  const shown = guide ?? founderLabel(ship, state.time);
+  $("guide").hidden = !shown;
+  if (shown) $("guide").textContent = shown;
   wind(state, paused);
   camera.updateProjectionMatrix();
   camera.position.copy(p.pos);
