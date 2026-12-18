@@ -741,9 +741,11 @@ function fly(ship, time, input) {
   if (target !== null && manual) target = ship.altitude;
   ship.altitudeTarget = target;
   ship.altitudeManual = target !== null && manual;
-  // A foundered ship has no hover left to bob on.
-  const bob = ship.foundered ? 0 : 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
-  const hover = ship.altitude + bob;
+  // A foundered ship has no hover left to bob on. The afloat sum keeps its
+  // left-to-right order: regrouping it changes the last bits of every flight.
+  const hover = ship.foundered
+    ? ship.altitude
+    : ship.altitude + 0.32 * Math.sin(time * 1.1) + 0.12 * Math.sin(time * 1.87);
   ship.vel.y += (4.4 * (hover - ship.pos.y) - 2.15 * ship.vel.y) * DT;
   ship.pos.addScaledVector(ship.vel, DT);
 }
