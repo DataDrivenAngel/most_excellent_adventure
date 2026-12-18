@@ -40,7 +40,7 @@ The base is now proven and playable:
 - Sailing on a steady ambient wind, with sail trim and reef, leeway, a downwind
   run, a windsock and a speed-made-good readout toward a buoy.
 - Docking: mooring to an island dock, building while moored, and a destination
-  dock to sail toward (not yet marked in the scene).
+  dock to sail toward.
 - Damage, per-part and whole-ship repair, and a section breaking away when it is
   destroyed.
 
