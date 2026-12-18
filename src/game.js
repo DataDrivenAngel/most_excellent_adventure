@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { WIND } from "./aero.js";
-import { BUOY, buoyParts } from "./buoy.js";
+import { BUOY } from "./buoy.js";
+import { makeBuoyView } from "./buoy-view.js";
 import { makeDebrisView } from "./debris-view.js";
 import { founderLabel } from "./founder.js";
 import { formatHold, gaugeFill } from "./gauges.js";
@@ -17,6 +18,7 @@ import { repairPart } from "./parts.js";
 import { makePilot } from "./pilot.js";
 import { refit } from "./refit.js";
 import { addRuins, inscriptionAt } from "./ruins.js";
+import { leeway, speedMadeGood } from "./sail-trials.js";
 import { makeShip } from "./ship.js";
 import {
   atDock,
@@ -87,19 +89,8 @@ const up = new T.Vector3(0, 1, 0);
 scene.add(boat);
 
 // A fixed navigation buoy to sail toward; the helm HUD shows leeway and the
-// speed made good along the bearing to it. buoy.js holds its position and parts.
-const buoy = new T.Group();
-for (const part of buoyParts()) {
-  const geometry =
-    part.shape === "sphere"
-      ? new T.SphereGeometry(part.radius, 16, 10)
-      : new T.CylinderGeometry(part.radius, part.radius, part.height, 16);
-  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: part.color }));
-  mesh.position.y = part.y;
-  buoy.add(mesh);
-}
-buoy.position.set(BUOY.x, BUOY.y, BUOY.z);
-scene.add(buoy);
+// speed made good along the bearing to it.
+scene.add(makeBuoyView());
 
 // A steady ambient breeze so the sail is live in-game (the windsock reads it).
 function ambientWind(s) {
@@ -630,25 +621,14 @@ function render() {
     const vx = ship.vel.x;
     const vz = ship.vel.z;
     const sp = Math.hypot(vx, vz);
-    // Leeway: signed angle between the heading and the horizontal velocity.
-    // Speed made good: velocity projected onto the unit bearing to the buoy.
-    // shortcut: inline duplicate of the math in src/sail-trials.js (the canonical
-    // tested version) so this HUD stays independent of that builder's module.
-    const leeway =
-      sp > 1e-3
-        ? Math.atan2(
-            Math.sin(Math.atan2(vz, vx) + ship.yaw),
-            Math.cos(Math.atan2(vz, vx) + ship.yaw),
-          )
-        : 0;
-    const bx = BUOY.x - ship.pos.x;
-    const bz = BUOY.z - ship.pos.z;
-    const bmag = Math.hypot(bx, bz);
-    const vmg = bmag > 1e-6 ? (vx * bx + vz * bz) / bmag : 0;
+    // sail-trials.js measures headings as atan2(z, x), so the heading is -yaw.
+    // Below 1 mm/s the readout shows 0°, not the angle of a drift too slow to see.
+    const drift = sp > 1e-3 ? leeway(-ship.yaw, ship.vel) : 0;
+    const vmg = speedMadeGood(ship.vel, ship.pos, BUOY);
     const heading = headingToCompass(ship.yaw);
     const hold = formatHold(ship);
     $("length").textContent =
-      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((leeway * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
+      ` · ${sp.toFixed(1)} m/s · heading ${String(heading.deg).padStart(3, "0")}° ${heading.label} · climb ${formatVerticalSpeed(ship.vel.y)} · hold ${hold} · trim ${ship.sailTrim.toFixed(1)} · reef ${Math.round(ship.reef * 100)}% · leeway ${((drift * 180) / Math.PI).toFixed(0)}° · VMG ${vmg.toFixed(1)} m/s`;
   }
   if (ship.moored) $("status").textContent = "Moored";
   // Charge gauges read the energy store defensively; the box hides with no store.
