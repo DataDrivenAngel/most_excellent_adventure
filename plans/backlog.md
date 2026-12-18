@@ -58,7 +58,7 @@ Sailing uses the Milestone 1 docks and route.
 
 | Pri | Item | Status |
 | --- | --- | --- |
-| P0 | Drive a windsock from a constant wind vector in the simulation. | Done. A windsock on the mast follows `ship.wind`, and the game sets a steady 6 m/s wind on start and reset. |
+| P0 | Drive a windsock from a constant wind vector in the simulation. | Done. The game sets a steady 6 m/s `ship.wind` on start and reset. The mast windsock shows that wind less the ship's motion at its mount, so it stands out at rest and hangs limp when the ship moves downwind at wind speed. |
 | P0 | Show apparent wind using air velocity relative to the sail mount. | Partly done. On the starter, the mast windsock shows the apparent wind at its mount, in the ship's frame (`test/windsock.test.js`, `test/apparent-wind.test.js`). Open: custom hulls have no windsock, the sock ignores bank, and the sail force still reads the wind at the hull's centre (job 1c). |
 | P0 | Let the pilot trim the sail. | Done. [ and ] trim the sail by 0.1 rad steps, up to 1 rad either side. |
 | P0 | Apply sail lift and drag at the sail center using angle of attack. | Partly done. `fly` applies drive along the heading and 35% of the side force as leeway, with trim and reef. Sailing is live in play. With the sail sheeted to the hull, a broad reach, with the wind 105 to 135 degrees off the bow, drives the ship astern. |
