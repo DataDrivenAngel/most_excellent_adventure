@@ -48,7 +48,11 @@ and that is the same for everyone who plays it.
   `+`, `-`, `*` and `/` as
   IEEE 754 double operations with round-to-nearest. The generator uses only
   these, the constant `Math.PI`, and comparisons. It uses no `Math.sqrt`,
-  `Math.hypot`, `Math.pow` or `**`. Distance tests compare squared distances.
+  `Math.hypot` or `Math.pow`. Distance tests compare squared distances.
+- Correction: `worldgen.js` writes two constants with `**` (`2 ** 20` and
+  `2 ** 32`). The standard leaves `**` implementation-approximated, though
+  every engine we know returns exact powers of two. Job 2 should write them as
+  the literals 1048576 and 4294967296. `worldshape.js` already uses no `**`.
 - `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot`, `Math.exp` and `Math.pow`
   are "implementation-approximated" in the language standard. They can differ
   between engines. So the layout numbers (`x`, `y`, `z`, `r`, `phase`) never
@@ -67,6 +71,7 @@ and that is the same for everyone who plays it.
   four authored islands keep `island()` unchanged so the golden traces do not
   move. Until then, netcode must treat ground built from sine and cosine as
   "same within tolerance", as `docs/netcode-handoff.md` already says.
+- Job 1c built this mitigation for generated islands: see section 11.
 
 ## 3. Islands never overlap
 
@@ -129,6 +134,12 @@ and that is the same for everyone who plays it.
   drag 0.72 /s), so 40 m leaves room to turn. Both approach circles lie inside
   x from -39 to 70 m and z from -37 to 46 m. That is at least 26 m inside the
   square, so no generated island comes within 34.5 m of an approach.
+- `dockLanding(dock)` in `terrain.js` sets a player down on ground with 1.5 m
+  of island top all around. Both docks belong to authored islands, which
+  generation never touches, so both keep their landing for every seed. A test
+  checks that both landings exist and that no generated island reaches them.
+  Generated islands have no docks yet; section 12 says how a later dock gets a
+  landing.
 
 ## 6. What goes into state later
 
@@ -186,26 +197,34 @@ Node 24 over 2,000 queries:
   point is inside the home square, and the triangle tests of one sector.
 - Ship contact needs at most 4 cells (a hull is at most about 16 m across).
 - Building island geometry is the real cost. Job 2 should build it once when
-  an island comes into range and cache it behind the same functions.
+  an island comes into range and cache it behind the same functions. Section 11
+  gives the measured cost and the cache to use.
 
 ## 9. What job 2 has to change
 
 - `src/sim.js`: add `world: { seed }` to `createState`; pass the world to
   ground, ceiling and dock queries.
-- `src/terrain.js`: build geometry for generated descriptors with the
-  table-based outline; `groundAt` and `ceilingAt` by cell; a geometry cache.
+- `src/terrain.js`: route `groundAt` and `ceilingAt` by cell: the authored
+  islands as now, generated ones through `shapeGroundAt` and `shapeCeilingAt`
+  from a shape cache. Built in job 1c: the generated geometry and both queries
+  (`src/worldshape.js`). Still to do: the cache and the routing.
 - `src/contact.js`: replace the fixed `solids` list with solids of the islands
-  near the ship.
+  near the ship. Built in job 1c: `shapeTriangles` gives the closed, outward
+  body that a solid needs. Still to do: the bounds and the per-tick choice of
+  nearby solids.
 - `src/grapple-candidates.js`: sight lines and surface targets against nearby
   solids instead of the fixed list.
 - `src/debris.js`: land debris through the same position queries.
-- `src/sky.js`: remove the 21 backdrop pictures; draw generated islands, with
-  cheap far meshes beyond the detail radius.
+- `src/sky.js`: remove the 21 backdrop pictures in the same change that draws
+  generated islands, with cheap far meshes beyond the detail radius. The rule:
+  never show an island that is not real. `shapeTriangles` is the mesh source.
 - `src/game.js`: stream island meshes around the ship and unload distant ones.
 - `src/meadow.js`, `src/playground.js`, `src/diagnostics.js`: they read
   `islands`; keep them on the authored four or move them to `islandsNear`.
-- Tests: ground, ceiling, contact and grapple over generated islands; golden
-  traces must not move, because the home region is unchanged.
+- Tests: contact and grapple over generated islands (ground and ceiling over a
+  shape are tested in `test/worldshape.test.js`); golden traces must not move,
+  because the home region is unchanged.
+- `src/worldgen.js`: write `2 ** 20` and `2 ** 32` as literals (section 2).
 - Docs: `docs/netcode-handoff.md` (the `world.seed` field), `docs/architecture.md`
   and `docs/boundaries.md`.
 
@@ -225,3 +244,155 @@ Node 24 over 2,000 queries:
   number from 0 to 1000 m, which caps one call at 484 cells.
 - Every call returns fresh objects, so a caller that changes a result cannot
   change a later one.
+
+## 11. The generated island shape (job 1c)
+
+`src/worldshape.js` builds the body of a generated island and answers ground
+and ceiling queries on it. It imports only `worldgen.js`. Nothing in the game
+uses it yet.
+
+### Data
+
+`islandShape(descriptor)` takes a descriptor from `cellIslands` and returns
+plain data, or `null` for a malformed descriptor:
+
+```
+{ id, x, y, z, r, rings, lip, base, tip }
+```
+
+- `(x, y, z)` is the top centre. Every point is an `[x, y, z]` array.
+- `rings[j][i]`: the top vertex of ring `j` (0 innermost, 5 the rim) on sector
+  ray `i` (0 to 31), at angle `i PI / 16`.
+- `lip[i]` and `base[i]`: the cliff vertices under rim vertex `i`.
+- `tip`: the lowest point, under the centre.
+- `shapeTriangles(shape)` returns the 512 faces of the closed body. Per sector
+  there are 11 top faces, 2 rim-to-lip wall faces, then 3 underside faces. The
+  faces share the shape's point arrays, so treat them as read-only.
+- A shape is about 15 KB as JSON (median 14.9 KB, largest 15.3 KB over 298
+  islands). It survives a JSON round trip unchanged, and the faces of a
+  round-tripped shape give the same volume to the last bit.
+
+A descriptor is malformed unless it is an object with these fields:
+
+- a string `id`;
+- finite `x` and `z` inside the world;
+- `y` from -11 to 11;
+- `r` from 5 to 22;
+- `phase` equal to `PHASE_STEP` times a whole number of steps from 1 to 31.
+
+The four authored islands are not generated, so `islandShape` returns `null`
+for them. They keep `island()` in `terrain.js`.
+
+### Bit-exact on every engine
+
+- The module uses only `+`, `-`, `*`, `/`, `Math.floor`, `Math.round`,
+  `>>>`, `&`, `hash32`, comparisons and literals. A test strips comments and
+  checks the source for `Math.sin`, `cos`, `tan`, `atan2`, `sqrt`, `hypot`,
+  `pow`, `exp`, `log`, `random`, `**`, `Date` and `performance`.
+- Sines come from `SINE`, a frozen 32-entry table of `sin(n PI / 16)`. The
+  quarter wave (n = 0 to 8) is written as literals. They are the exact closed
+  forms (nested square roots of 2), evaluated to 60 digits with Python's
+  `decimal` module, then rounded to the nearest double. The n = 4 entry is the
+  language constant `Math.SQRT1_2`, which is the same double. The other
+  entries come from the quarter wave by exact symmetry. A test checks every
+  entry against `Math.sin` to 1e-15. The n = 1 entry differs from
+  `Math.sin(Math.PI / 16)` in V8 by one unit in the last place, which is the
+  reason for the table.
+- Two fresh Node processes build the same bytes, and two pinned SHA-256
+  digests catch any change to the shape.
+
+### Outline, relief and cliffs
+
+- The outline is the same formula as `island()`:
+  `r t (1 + 0.17 sin(3a + phase) + 0.09 cos(7a - phase))`, read from the
+  table. A test compares it with `island()`'s formula in `Math.sin` to 1e-9.
+- The relief replaces `island()`'s `0.13 sin(0.32 dx) cos(0.27 dz)`, which
+  depends on the position. It is a hashed swell,
+  `0.125 t (u sin(a + p1) + (1 - u) sin(2a + p2))`. The hash of the snapped
+  centre position picks `u` in `[0, 1)` and `p1` and `p2` as whole table
+  steps. The tilt `0.09 t sin(a + phase)` and the dome `-0.1 t^2` are as in
+  `island()`.
+- The cliffs are as in `island()`: the lip 0.46 m below the rim, the base at
+  0.84 of the rim offset, and the tip 1.24 r below the centre. The base depth
+  is `0.55 +- 0.12` of r, drawn from the hash per sector, where `island()` uses
+  `sin(26 i + phase)`.
+- Bounds, tested over 1,504 islands (5 seeds) and four extreme descriptors
+  (r 5 and 22 at both ends of the height band, phase steps 1, 28 and 31):
+  - every vertex lies within `1.26 r (1 + 1e-12)` of the centre in x-z. The
+    outline reaches 1.26 r exactly at phase step 28, sector 4, and rounding
+    adds up to 3e-14 r there. The cell margin's 0.5 m covers this.
+  - every top vertex lies within `[y - 0.32 r, y + 0.22 r]`. The measured
+    range over 6,004 islands is -0.315 r to +0.115 r.
+
+### Walkability
+
+- The sim does not limit slope: a walker on an island snaps to `groundAt` at
+  any slope. The design limit is therefore a choice: no top facet steeper
+  than 40 degrees. That is under the common 45-degree game default, and under
+  the authored islands, whose steepest top facets are 46.3, 46.6 and
+  49.1 degrees.
+- The steepest generated top facet over 6,004 islands (5 seeds, 1,600 cells
+  each) is 37.4 degrees. A two- and three-lobe swell reached 41.3 degrees,
+  which is why the swell uses one and two lobes. The test asserts the 40-degree
+  limit over 1,504 islands plus the extremes.
+- Every generated top has ground 1.5 m all round its centre, the room that
+  `dockLanding` needs. The closest the rim comes to the centre is about
+  `0.74 r cos(PI / 32)`, which is 3.69 m at r = 5.
+
+### Ground and ceiling queries
+
+- `shapeGroundAt(shape, x, z)` gives the top height, and
+  `shapeCeilingAt(shape, x, z)` the underside height. Both return `null` off
+  the body and for bad arguments. They never return NaN.
+- A query skips points beyond 1.3 r, as `groundAt` does. Then it picks the
+  sector by comparing cross products with the table's ray directions (no
+  `atan2`). It searches that sector and its two neighbours, in that order,
+  and returns the first face that holds the point.
+- Inclusive edge rule: a point on an edge or a vertex is inside the face. Each
+  edge test is evaluated with the edge's two ends in a fixed order, so the two
+  faces that share an edge get exactly opposite values. Rounding therefore
+  cannot put a point outside both faces.
+- Tests sample every seam ray at 1 mm steps, every vertex and the centre, for
+  the smallest and largest islands and one generated island. No sample falls
+  through. Points on each rim chord, nudged 1e-9 r inward, count as ground;
+  nudged 1e-6 r outward, they do not. A grid of points matches a brute-force
+  scan of every face.
+- Known limit: the fixed-order rule is a guarantee by construction, but the
+  tests cannot show that it is needed. With a naive edge test, 4.1 million
+  points on shared edges showed no gap. A mutant without the rule passes the
+  tests.
+- The shape queries do not check a whole shape. They reject a non-object or a
+  shape whose `rings`, `lip`, `base` or `r` are the wrong type. A shape must
+  come from `islandShape`: a hand-made shape with the right outer types but
+  broken inner arrays can throw.
+
+### Costs
+
+Measured in Node 24 on a loaded machine (CPU load about 48 % at the time).
+Each figure is the median of 9 runs over 298 islands:
+
+| Operation | Time |
+| --- | --- |
+| `islandShape` | 18.0 µs |
+| `shapeTriangles` | 13.6 µs |
+| `shapeGroundAt` (400 points per island, on and off the top) | 1.13 µs |
+| `shapeCeilingAt` | 0.50 µs |
+
+- Cache: key `seed:id`, or `id` alone while a world has one seed (an id is
+  unique for a seed). A query circle of 300 m held at most 31 islands over
+  500 sample positions. A cache of 64 shapes, evicting the least recently
+  used, keeps every island in view plus a margin, at about 1 MB as JSON.
+- A shape is a pure function of its descriptor, so a cache never needs to be
+  in state or replicated.
+
+## 12. Props and docks on generated islands (later)
+
+Trees, ruins and docks can be placed from the same hash without new state.
+Draw with `hash32` under new draw indices from the island's shape key, so
+existing shapes do not move. A prop picks a top vertex (ring 1 to 4, a hashed
+sector) and stands on `shapeGroundAt` there. A dock picks a hashed sector,
+sits just outside the rim on that ray at the island's top height, and points
+its berth outward. Its landing is the centre of the island, which always has
+1.5 m of ground all round (section 11). A dock also needs its approach circle
+clear of the neighbouring cells, so docks should go only on islands whose cell
+margin leaves 40 m. None of this is built.
