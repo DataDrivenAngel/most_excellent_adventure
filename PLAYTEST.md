@@ -29,8 +29,8 @@ Open http://localhost:4173/. You begin standing on the deck of the starter ship.
 | Q / E | Reel in / pay out the rope | Descend (Q) |
 | E | Take the helm (on deck, untethered) | Leave the helm |
 | C | Climb a ladder or pull up a deck ledge | — |
-| G | — | Moor / cast off at a dock (thrust or lift also casts off) |
-| H | Repair the part under the reticle while moored | Repair the part under the reticle while moored |
+| G | — | Moor / cast off at a dock or an island's shore (thrust or lift also casts off) |
+| H | Repair the part under the reticle while moored at a dock | Repair the part under the reticle while moored at a dock |
 | `[` / `]` | — | Sail trim down / up |
 | T | — | Reef: full -> half -> storm -> full |
 | `-` / `=` | — | Altitude hold down / up 5 m |

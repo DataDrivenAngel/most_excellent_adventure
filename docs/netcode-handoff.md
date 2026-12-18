@@ -242,14 +242,13 @@ be read as having pre-committed their design.
   `snapshot()`/`restore()` pair. Earlier notes that one was merged were
   incorrect — it is not in the tree. A codec must also carry
   non-obvious scalar state beyond pose/velocity that is easy to miss:
-  `sailTrim` and `reef`, the berth `ship.moored` (`null` or a plain
-  `{ x, y, z }`), `power`/`fuel` and their maxima (`maxPower`/`maxFuel`),
-  `altitudeTarget` and `altitudeManual`, the trial fields (`trialTime`,
-  `dockingSpeed`, `trialRunning`), the berth `ship.moored` (`null`, or
-  `{ x, y, z, kind, anchor }`: the held position, `kind` `"dock"` or
-  `"shore"`, and `anchor` the plain `{ x, y, z }` the rope ties to; a berth
-  saved before shores, with no `kind`, is a dock, and casting off from it
-  starts a trial), the cast-off arming `castOffArmed`, the
+  `sailTrim` and `reef`, `power`/`fuel` and their maxima
+  (`maxPower`/`maxFuel`), `altitudeTarget` and `altitudeManual`, the trial
+  fields (`trialTime`, `dockingSpeed`, `trialRunning`), the berth
+  `ship.moored` (`null`, or `{ x, y, z, kind, anchor }`: the held position,
+  `kind` `"dock"` or `"shore"`, and `anchor` the plain `{ x, y, z }` the rope
+  ties to; a berth saved before shores, with no `kind`, is a dock, and casting
+  off from it starts a trial), the cast-off arming `castOffArmed`, the
   debris id counter `debrisNextId`, without which a restored state would reuse
   ids, and the dock contact episode `ship.dockContact` (`null` or
   `{ dock, clear, struck, berthed }`: `dock` is an index into `terrain.js`
