@@ -141,7 +141,9 @@ engines idle.
 - **Return to a dock:** sail slowly up to a dock (one sits south of the practice
   island). Look for: within about three dock radii (12 m) the guide says why a
   moor would fail: **Too fast to moor**, **Too high to moor**, **Too low to
-  moor** or **Closer to moor**. When the moor would succeed it reads
+  moor** or **Closer to moor**. Pressing **G** while too fast does nothing; a
+  fast approach costs health only if the hull touches the dock point (see
+  **Dock strike** below). When the moor would succeed it reads
   **G · Moor**, and on touch a **Moor** button shows. Press **G** (or the
   button). Look for: the status reads **Moored** and the ship holds its berth
   against the wind. Keys still held from the approach do not cast off: the
@@ -162,7 +164,9 @@ engines idle.
   later in the same pass can lower that part's health again; that is still one
   strike. Staying in
   contact or brushing the dock again before you leave its berth adds no more
-  damage unless it is harder than the first. Casting off from a berth and leaving under full power takes none.
+  damage unless it is harder than the first. Casting off from a berth and
+  leaving under full power takes none, also when you moored with **W** held,
+  let go and then throttled out.
   (The dock has no model yet; the strike point is the dock point itself.)
 
 ## 8. Damage, repair and breakaway
