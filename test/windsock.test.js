@@ -3,6 +3,7 @@ import test from "node:test";
 import { WIND } from "../src/aero.js";
 import { createState, install, step } from "../src/sim.js";
 import { MAX_STRETCH, mastWindsockPose, REST_STRETCH, windsockPose } from "../src/windsock.js";
+import { Vector3 } from "../vendor/three.core.min.js";
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
 
@@ -107,4 +108,31 @@ test("the starter's sock reads the sim's own state: less wind on a downwind run"
   assert.ok(state.ship.vel.x > 0.3, `ship speed ${state.ship.vel.x}`);
   assert.ok(after.stretch < before.stretch);
   assert.ok(Number.isFinite(after.angle));
+});
+
+test("an offset mount on a turning, yawed ship sees its own swing", () => {
+  // Expected value worked out in the world frame with Vector3: the mount's
+  // world offset is the local point turned yaw about +Y, its velocity is the
+  // hull's plus (0, turn, 0) x offset, and the sock shows the air back in the
+  // ship's frame.
+  const up = new Vector3(0, 1, 0);
+  const mount = { x: 2.5, y: 6.5, z: -1.5 };
+  for (const [yaw, turn] of [
+    [0.7, 0.9],
+    [-2.3, -0.6],
+  ]) {
+    const s = ship({ wind: { x: 6, z: 1 }, vel: { x: 0.4, z: -0.2 }, yaw, turn });
+    const offset = new Vector3(mount.x, 0, mount.z).applyAxisAngle(up, yaw);
+    const motion = new Vector3(0, turn, 0).cross(offset).add(new Vector3(0.4, 0, -0.2));
+    const air = new Vector3(6, 0, 1).sub(motion).applyAxisAngle(up, -yaw);
+    const expected = windsockPose({ x: air.x, z: air.z });
+    const pose = mastWindsockPose(s, mount);
+    near(pose.angle, expected.angle);
+    near(pose.stretch, expected.stretch);
+    // The swing matters here: the same ship seen at the turn axis differs.
+    const axis = mastWindsockPose(s);
+    assert.ok(
+      Math.abs(axis.angle - expected.angle) + Math.abs(axis.stretch - expected.stretch) > 0.05,
+    );
+  }
 });
