@@ -210,15 +210,27 @@ test("a zero-length rope draws no NaN", () => {
   }
 });
 
-test("hide forgets the shot, so the next rope fires again", () => {
+test("hide only hides; a frame with no rope forgets the shot", () => {
   const v = view.makeGrappleView(new Group());
   v.update(rope(far), far, hand, START);
   v.update(rope(far), far, hand, START + 1);
   v.hide();
   assert.equal(v.cord.visible, false);
   assert.equal(v.hook.visible, false);
-  v.update(rope(far), far, hand, START + 2);
-  close(hookTip(v), hand, "a fresh shot");
+  v.update(null, null, hand, START + 2);
+  v.update(rope(far), far, hand, START + 3);
+  close(hookTip(v), hand, "a rope after a frame with none fires afresh");
+});
+
+test("a settled rope hidden for some frames (the refit preview) does not fire again", () => {
+  const v = view.makeGrappleView(new Group());
+  v.update(rope(far), far, hand, START);
+  v.update(rope(far), far, hand, START + 1);
+  for (let i = 0; i < 30; i++) v.hide();
+  v.update(rope(far), far, hand, START + 9);
+  assert.equal(v.hook.visible, true);
+  assert.equal(v.cord.visible, true);
+  close(hookTip(v), far, "the hook sits on the anchor on the first frame back");
 });
 
 test("the view never writes to the rope", () => {
