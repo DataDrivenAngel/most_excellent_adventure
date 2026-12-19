@@ -349,3 +349,21 @@ test("a rope with no anchor point draws nothing and throws nothing", () => {
   v.update(rope(far), far, hand, START + 0.02);
   close(hookTip(v), hand, "the rope's return fires afresh");
 });
+
+test("a hand or anchor point that is not finite hides the view", () => {
+  const bad = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const value of bad)
+    for (const which of ["hand", "at"]) {
+      const v = view.makeGrappleView(new Group());
+      v.update(rope(far), far, hand, START);
+      const point = (which === "hand" ? hand : far).clone();
+      point.y = value;
+      const h = which === "hand" ? point : hand;
+      const at = which === "at" ? point : far;
+      v.update(rope(far), at, h, START + 0.05);
+      assert.equal(v.cord.visible, false, `${which} ${value}: cord`);
+      assert.equal(v.hook.visible, false, `${which} ${value}: hook`);
+      v.update(rope(far), far, hand, START + 1);
+      close(hookTip(v), far, `${which} ${value}: one bad frame does not fire again`);
+    }
+});
