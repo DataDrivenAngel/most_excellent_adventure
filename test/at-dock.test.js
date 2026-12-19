@@ -30,3 +30,13 @@ test("repair and the Shipyard need a dock berth, not a shore", () => {
 test("atDock answers false for a missing ship", () => {
   for (const ship of [undefined, null, {}]) assert.equal(sim.atDock(ship), false);
 });
+
+test("a berth with any other kind is not at a dock, wherever it is", () => {
+  for (const kind of ["x", 5, "Shore", ["shore"], {}, null, Number.NaN]) {
+    const s = sim.createState();
+    s.ship.pos.set(docks[0].x + 5, docks[0].y, docks[0].z + 3);
+    assert.equal(sim.moor(s), true);
+    s.ship.moored.kind = kind;
+    assert.equal(sim.atDock(s.ship), false, `kind ${JSON.stringify(kind)}`);
+  }
+});

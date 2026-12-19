@@ -8,7 +8,7 @@ import { Group, Vector3 } from "../vendor/three.module.min.js";
 
 // The grapple cord and the mooring rope are separate objects: a player on a
 // grapple rope while the ship is moored at a shore sees both, and hiding the
-// grapple view (as the refit preview does) leaves the mooring rope and stake.
+// grapple view (as the refit preview does) leaves the mooring rope and anchor.
 
 const home = docks[0];
 
@@ -36,11 +36,11 @@ test("a grapple at a shore berth draws the cord and the mooring rope", () => {
   mooring.update(s);
   grapple.update(s.player.rope, ropeAnchor(s.ship, s.player.rope), hand, s.time);
   assert.equal(mooring.rope.visible, true, "the mooring rope");
-  assert.equal(mooring.stake.visible, true, "the shore stake");
+  assert.equal(mooring.anchor.visible, true, "the shore anchor");
   assert.equal(grapple.cord.visible, true, "the grapple cord");
   assert.equal(grapple.hook.visible, true, "the grapple hook");
   grapple.hide();
   assert.equal(grapple.cord.visible, false);
   assert.equal(mooring.rope.visible, true, "hiding the grapple keeps the mooring rope");
-  assert.equal(mooring.stake.visible, true, "hiding the grapple keeps the stake");
+  assert.equal(mooring.anchor.visible, true, "hiding the grapple keeps the anchor");
 });

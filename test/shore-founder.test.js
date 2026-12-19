@@ -103,3 +103,15 @@ test("a foundered ship beside a shore is refused as foundered and moor writes no
   assert.equal(moor(s), false);
   assert.equal(json(s), before);
 });
+
+test("a state both moored and foundered reads as moored, at a dock and at a shore", () => {
+  for (const place of [() => {}, besideShore]) {
+    const s = createState();
+    place(s);
+    assert.equal(moor(s), true);
+    s.ship.foundered = { since: s.time, dock: 0 };
+    const check = mooringCheck(s);
+    assert.equal(check.ok, false);
+    assert.equal(check.reason, "moored", s.ship.moored.kind);
+  }
+});

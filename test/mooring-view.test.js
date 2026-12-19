@@ -8,7 +8,7 @@ import { Group, Matrix4, Vector3 } from "../vendor/three.module.min.js";
 const layout = await import("../src/mooring-layout.js").catch(() => ({}));
 const view = await import("../src/mooring-view.js").catch(() => ({}));
 
-// The dock markers and the mooring rope, read from state and never written to
+// The dock markers, the mooring rope and its anchor, read from state and never written to
 // it. The modules load softly, so each test fails on its own assertion while
 // they are missing. No WebGL: the scene graph is plain Three.js objects.
 
@@ -18,10 +18,10 @@ function berthed() {
   return s;
 }
 
-test("every dock gets a post, a lantern and a berth circle, built once", () => {
+test("every dock gets a lamp and a berth circle, built once", () => {
   const scene = new Group();
   const v = view.makeMooringView(scene);
-  assert.equal(v.posts.length, docks.length);
+  assert.equal(v.lamps.length, docks.length);
   assert.equal(v.rings.length, docks.length);
   const count = v.group.children.length;
   v.update(createState());
@@ -38,22 +38,15 @@ test("every dock gets a post, a lantern and a berth circle, built once", () => {
     assert.equal(ring.rotation.z, 0);
     assert.deepEqual(ring.scale.toArray(), [1, 1, 1]);
   }
-  for (const [i, post] of v.posts.entries()) {
+  for (const [i, lamp] of v.lamps.entries()) {
     const at = layout.dockPost(i);
-    assert.equal(post.position.x, at.x);
-    assert.equal(post.position.y, at.y, "the post stands at the layout's sunk foot");
-    assert.equal(post.position.z, at.z);
-    const body = post.children.find((c) => c.geometry?.type === "CylinderGeometry");
-    assert.ok(body, `dock ${i} post has no body`);
-    assert.equal(body.geometry.parameters.radiusBottom, layout.POST_FOOT);
-    // The body stands on its foot and reaches the rope's end at the post top.
-    assert.equal(body.geometry.parameters.height, layout.POST_HEIGHT);
-    assert.equal(body.position.y, layout.POST_HEIGHT / 2);
-    const lantern = post.children.find((c) => c.material?.type === "MeshBasicMaterial");
-    assert.ok(lantern, `dock ${i} post has no lantern`);
-    assert.equal(lantern.material.fog, false, "the lantern reads through the fog");
-    const above = lantern.position.y - layout.POST_HEIGHT;
-    assert.ok(above >= 0 && above <= 0.5, `the lantern sits on top of the post: ${above} m above`);
+    assert.equal(lamp.position.x, at.x);
+    assert.equal(lamp.position.z, at.z);
+    const base = lamp.position.y - lamp.geometry.parameters.height / 2;
+    // On the layout's sunk foot, or lower where a corner's ground is lower.
+    assert.ok(base <= at.y, `dock ${i}: the lamp is above the layout's sunk foot`);
+    assert.equal(lamp.material.type, "MeshBasicMaterial");
+    assert.equal(lamp.material.fog, false, "the lamp reads through the fog");
   }
 });
 
@@ -172,11 +165,12 @@ test("each drawn rope segment spans its own two rope points", () => {
   assert.equal(states, 1152);
 });
 
-test("garbage state hides the rope and keeps the markers", () => {
+test("garbage state hides the rope and the anchor and keeps the markers", () => {
   const v = view.makeMooringView(new Group());
   const s = berthed();
   s.ship.pos.x = Number.NaN;
   v.update(s);
   assert.equal(v.rope.visible, false);
-  assert.equal(v.posts.length, docks.length);
+  assert.equal(v.anchor.visible, false);
+  assert.equal(v.lamps.length, docks.length);
 });

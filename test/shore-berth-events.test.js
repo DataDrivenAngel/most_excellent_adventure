@@ -20,7 +20,7 @@ import { restoreInto } from "./mooring-cases.js";
 
 // What happens to a shore berth when something else happens to the ship: the
 // helm breaks away under the pilot, the ship is refitted, or the state goes
-// through JSON. The berth and its stake stay put, and a pilot set down lands
+// through JSON. The berth and the rope's anchor stay put, and a pilot set down lands
 // on an island's top, never inside the rock.
 
 const json = (value) => JSON.stringify(value);
@@ -80,7 +80,7 @@ test("losing the helm while shore-moored sets the pilot down on a dock landing; 
     toggleHelm(s);
     assert.equal(s.piloting, true, label);
     const berth = berthOf(s);
-    const stake = mooringLine(s).stake;
+    const end = mooringLine(s).to;
     s.ship.parts[HELM].health = 0;
     step(s);
     assert.equal(s.ship.parts[HELM], undefined, `${label}: the helm did not break away`);
@@ -90,7 +90,7 @@ test("losing the helm while shore-moored sets the pilot down on a dock landing; 
     assert.deepEqual(s.player.pos.toArray(), [landing.x, landing.y, landing.z], label);
     for (let i = 0; i < 120; i++) step(s, { thrust: 1, lift: 1 });
     assert.equal(berthOf(s), berth, `${label}: the berth moved`);
-    assert.deepEqual(mooringLine(s).stake, stake, label);
+    assert.deepEqual(mooringLine(s).to, end, label);
     assertOnTop(s, `${label} after 120 ticks`);
   }
 });
@@ -120,7 +120,7 @@ function blocked(s, parts) {
   return Object.keys(parts).some((id) => collide({ ...ship, pos: ship.pos.clone() }, id));
 }
 
-test("a refit while shore-moored keeps the berth, the pose and the stake; the rope moves to the new hull", () => {
+test("a refit while shore-moored keeps the berth, the pose and the anchor; the rope moves to the new hull", () => {
   const view = makeMooringView(new Group());
   const total = (s) => Object.values(s.ship.parts).reduce((sum, p) => sum + p.health, 0);
   let refits = 0;
@@ -133,7 +133,7 @@ test("a refit while shore-moored keeps the berth, the pose and the stake; the ro
       const s = shoreBerth(index, example(false));
       if (blocked(s, parts)) continue;
       const berth = berthOf(s);
-      const stake = mooringLine(s).stake;
+      const end = mooringLine(s).to;
       install(s, structuredClone(parts), replace);
       const health = total(s);
       for (let i = 0; i < 120; i++) step(s, {});
@@ -142,10 +142,9 @@ test("a refit while shore-moored keeps the berth, the pose and the stake; the ro
       assert.equal(collide({ ...s.ship, pos: s.ship.pos.clone(), vel: s.ship.vel.clone() }), null);
       const line = mooringLine(s);
       assert.ok(line, `${label}: no line`);
-      assert.deepEqual(line.stake, stake, label);
-      assert.deepEqual(line.to, { x: stake.x, y: stake.y + stake.height, z: stake.z }, label);
+      assert.deepEqual(line.to, end, label);
       view.update(s);
-      assert.equal(view.stake.visible, true, label);
+      assert.equal(view.anchor.visible, true, label);
       assert.equal(view.rope.visible, true, label);
       refits++;
     }
@@ -154,7 +153,7 @@ test("a refit while shore-moored keeps the berth, the pose and the stake; the ro
   assert.equal(refits, 6);
 });
 
-test("a shore berth restored from JSON draws the same stake and rope", () => {
+test("a shore berth restored from JSON draws the same anchor and rope", () => {
   for (const index of islands.keys()) {
     const s = shoreBerth(index, example(false));
     const copy = restoreInto(createState(), JSON.parse(json(s)));
