@@ -166,15 +166,20 @@ William can build on.
   every tick it calls `groundAt` with the
   player's x and z (the previous-floor lookup), and `groundAt` returns null when
   x or z is infinite and otherwise throws when either is NaN. While a ship stays
-  moored, `fly` puts it back on its berth with zero velocity every tick,
-  whatever its pose (the moored branch of `fly`). For example, with the starter
-  hull cast off, the pilot at the helm, no thrust and the steady 6 m/s wind, an
-  infinite ship x or z keeps stepping at infinity, while an infinite ship height
-  or velocity makes the player's position NaN after one tick and `step` throws
-  on the second or third. So what `step` does with a non-finite pose depends on
-  the state: it may throw, keep stepping at infinity, or put the ship back on
-  its berth. A server must refuse a non-finite pose before stepping; nothing in
-  the sim does that today.
+  moored, at a dock or a shore, `fly` puts it back on its berth with zero
+  velocity and zero turn rate every tick, whatever its position (the moored
+  branch of `fly`), but it leaves yaw, bank and the bank rate (`rollRate`) as
+  they are. The bank rate counts as part of the pose. What `step` then does
+  depends on what the player aboard is doing, on the hull and on whether the
+  ship is moored, cast off or foundered: it may throw on the first tick or a
+  later one, keep stepping with the player's position or velocity non-finite,
+  or carry on finite once the berth, or the recovery of a wreck below the
+  altitude floor, has put the ship back.
+  A player who is not aboard, such as one standing ashore near the ship, can
+  throw too. `test/non-finite-pose-record.test.js` records today's outcome for
+  each thing a player aboard can be doing on such a ship, and for a player
+  ashore; it describes the code, not a rule to keep. A server must refuse a
+  non-finite pose before stepping; nothing in the sim does that today.
 - **Some lookup tables reject inherited keys.** Client-supplied strings that
   index a table — part `material`, cargo `item`, lift-pod key (both
   `liftCapacity` and `liftPods`) — are gated with `Object.hasOwn` at their
