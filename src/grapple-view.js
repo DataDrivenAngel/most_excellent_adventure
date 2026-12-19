@@ -2,10 +2,12 @@
 // mooring-view.js: the meshes are built once and update only moves, shows or
 // hides them. A new rope fires the hook from the hand to the anchor on the
 // sim's clock (grapple-shot.js); the sim ties the rope at once, so the pull
-// starts before the hook is seen to land.
+// starts before the hook is seen to land. A clock that runs back past the
+// shot's start (a snapshot or a rollback) moves the start back with it, by the
+// longest flight, so the rope stays landed and the same rope never fires again.
 import * as T from "../vendor/three.module.min.js";
 import { SAME_ANCHOR_METRES } from "./grapple-controls.js";
-import { settledRope, shotProgress, shotRope } from "./grapple-shot.js";
+import { MAX_FLIGHT, settledRope, shotProgress, shotRope } from "./grapple-shot.js";
 import { anchor } from "./sim.js";
 
 // The grapple cord's colour, and the blue of the ladder rails in blocks.js,
@@ -132,6 +134,7 @@ export function makeGrappleView(scene) {
       if (!rope || !at) return drop();
       if (!shot || !sameAnchor(shot.target, rope.index))
         shot = { target: rope.index, start: time, distance: gap(hand, at) };
+      if (time < shot.start) shot.start = time - MAX_FLIGHT;
       const progress = shotProgress(time - shot.start, shot.distance);
       if (progress < 1) shotRope(hand, at, progress, points);
       else settledRope(at, hand, rope.length, points);
