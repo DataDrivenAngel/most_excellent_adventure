@@ -304,3 +304,33 @@ test("a clock that runs backwards draws the rope landed and never fires again", 
     close(hookTip(v), far, `still on the anchor at ${t}`);
   }
 });
+
+test("the launcher is the glove in first person and the arm's hand in third", () => {
+  const v = view.makeGrappleView(new Group());
+  const arm = new Object3D();
+  arm.position.set(2, 1, -3);
+  arm.rotation.set(0.3, -1.1, 0.2);
+  arm.updateMatrixWorld(true);
+  const glove = new Object3D();
+  glove.position.set(-1, 1.5, 0.5);
+  glove.rotation.set(-0.4, 0.7, 0);
+  glove.updateMatrixWorld(true);
+  // The hand offsets game.js has used since the first grapple: the end of the
+  // third-person arm, and the palm of the first-person glove.
+  const third = new Vector3(0, -0.55, 0).applyMatrix4(arm.matrixWorld);
+  const first = new Vector3(0, 0.169, 0.079).applyMatrix4(glove.matrixWorld);
+  const out = v.launcher(true, arm, glove);
+  close(out, third, "third person");
+  assert.equal(v.launcher(false, arm, glove), out, "one reused vector, no allocation");
+  close(out, first, "first person");
+});
+
+test("render passes the launcher for the camera it draws from", () => {
+  const source = readFileSync(resolve(import.meta.dirname, "../src/game.js"), "utf8");
+  const render = source.slice(source.indexOf("function render()"));
+  const body = render.slice(0, render.indexOf("\n}\n"));
+  assert.match(body, /const outside =/);
+  assert.match(body, /gloves\.visible = !outside;/);
+  assert.match(body, /grappleView\.launcher\(outside, arm, glove\),\s*state\.time,?\s*\)/);
+  assert.doesNotMatch(body, /localToWorld\(new T\.Vector3/, "no hand vector built per frame");
+});
