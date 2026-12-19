@@ -210,15 +210,27 @@ test("a zero-length rope draws no NaN", () => {
   }
 });
 
-test("hide forgets the shot, so the next rope fires again", () => {
+test("hide only hides; a frame with no rope forgets the shot", () => {
   const v = view.makeGrappleView(new Group());
   v.update(rope(far), far, hand, START);
   v.update(rope(far), far, hand, START + 1);
   v.hide();
   assert.equal(v.cord.visible, false);
   assert.equal(v.hook.visible, false);
-  v.update(rope(far), far, hand, START + 2);
-  close(hookTip(v), hand, "a fresh shot");
+  v.update(null, null, hand, START + 2);
+  v.update(rope(far), far, hand, START + 3);
+  close(hookTip(v), hand, "a rope after a frame with none fires afresh");
+});
+
+test("a settled rope hidden for some frames (the refit preview) does not fire again", () => {
+  const v = view.makeGrappleView(new Group());
+  v.update(rope(far), far, hand, START);
+  v.update(rope(far), far, hand, START + 1);
+  for (let i = 0; i < 30; i++) v.hide();
+  v.update(rope(far), far, hand, START + 9);
+  assert.equal(v.hook.visible, true);
+  assert.equal(v.cord.visible, true);
+  close(hookTip(v), far, "the hook sits on the anchor on the first frame back");
 });
 
 test("the view never writes to the rope", () => {
@@ -236,10 +248,15 @@ test("same anchor means what the grapple button means by it", () => {
     { fixed: { x: 1, y: 2, z: 3 } },
     { fixed: { x: 2, y: 2, z: 3 } },
     { fixed: { x: 4, y: 2, z: 3 } },
+    // Exactly on and just inside the 1.5 m same-anchor distance from the first.
+    { fixed: { x: 2.5, y: 2, z: 3 } },
+    { fixed: { x: 2.4999, y: 2, z: 3 } },
     { local: { x: 0, y: 1, z: 0 } },
     { local: { x: 0, y: 1, z: 1 } },
     { local: { x: 0, y: 1, z: 0 }, part: "hull" },
     { local: { x: 0, y: 1, z: 3 }, part: "hull" },
+    { local: { x: 0, y: 1, z: 1.5 }, part: "hull" },
+    { local: { x: 0, y: 1, z: 1.4999 }, part: "hull" },
     { local: { x: 0, y: 1, z: 0 }, part: "sail" },
   ];
   for (const a of targets)
@@ -276,4 +293,77 @@ test("render draws the rope through the grapple view and keeps no copy", () => {
   assert.match(body, /grappleView\.hide\(\)/, "the refit preview hides the rope");
   assert.doesNotMatch(source, /cordSegment|line\.visible|setMatrixAt/);
   assert.doesNotMatch(body, /\bsag\b|p\.rope\.length - /);
+});
+
+test("a clock that runs backwards draws the rope landed and never fires again", () => {
+  const v = view.makeGrappleView(new Group());
+  const r = () => JSON.parse(JSON.stringify(rope(far)));
+  v.update(r(), far, hand, 100);
+  for (let t = 0; t < 100; t += 0.25) {
+    v.update(r(), far, hand, t);
+    close(hookTip(v), far, `settled at ${t}`);
+  }
+  v.update(r(), far, hand, 99.99);
+  for (const t of [100, 100.05, 100.1, 100.15, 100.2]) {
+    v.update(r(), far, hand, t);
+    close(hookTip(v), far, `still on the anchor at ${t}`);
+  }
+});
+
+test("the launcher is the glove in first person and the arm's hand in third", () => {
+  const v = view.makeGrappleView(new Group());
+  const arm = new Object3D();
+  arm.position.set(2, 1, -3);
+  arm.rotation.set(0.3, -1.1, 0.2);
+  arm.updateMatrixWorld(true);
+  const glove = new Object3D();
+  glove.position.set(-1, 1.5, 0.5);
+  glove.rotation.set(-0.4, 0.7, 0);
+  glove.updateMatrixWorld(true);
+  // The hand offsets game.js has used since the first grapple: the end of the
+  // third-person arm, and the palm of the first-person glove.
+  const third = new Vector3(0, -0.55, 0).applyMatrix4(arm.matrixWorld);
+  const first = new Vector3(0, 0.169, 0.079).applyMatrix4(glove.matrixWorld);
+  const out = v.launcher(true, arm, glove);
+  close(out, third, "third person");
+  assert.equal(v.launcher(false, arm, glove), out, "one reused vector, no allocation");
+  close(out, first, "first person");
+});
+
+test("render passes the launcher for the camera it draws from", () => {
+  const source = readFileSync(resolve(import.meta.dirname, "../src/game.js"), "utf8");
+  const render = source.slice(source.indexOf("function render()"));
+  const body = render.slice(0, render.indexOf("\n}\n"));
+  assert.match(body, /const outside =/);
+  assert.match(body, /gloves\.visible = !outside;/);
+  assert.match(body, /grappleView\.launcher\(outside, arm, glove\),\s*state\.time,?\s*\)/);
+  assert.doesNotMatch(body, /localToWorld\(new T\.Vector3/, "no hand vector built per frame");
+});
+
+test("a rope with no anchor point draws nothing and throws nothing", () => {
+  const v = view.makeGrappleView(new Group());
+  v.update(rope(far), far, hand, START);
+  v.update(rope(far), null, hand, START + 0.01);
+  assert.equal(v.cord.visible, false);
+  assert.equal(v.hook.visible, false);
+  v.update(rope(far), far, hand, START + 0.02);
+  close(hookTip(v), hand, "the rope's return fires afresh");
+});
+
+test("a hand or anchor point that is not finite hides the view", () => {
+  const bad = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const value of bad)
+    for (const which of ["hand", "at"]) {
+      const v = view.makeGrappleView(new Group());
+      v.update(rope(far), far, hand, START);
+      const point = (which === "hand" ? hand : far).clone();
+      point.y = value;
+      const h = which === "hand" ? point : hand;
+      const at = which === "at" ? point : far;
+      v.update(rope(far), at, h, START + 0.05);
+      assert.equal(v.cord.visible, false, `${which} ${value}: cord`);
+      assert.equal(v.hook.visible, false, `${which} ${value}: hook`);
+      v.update(rope(far), far, hand, START + 1);
+      close(hookTip(v), far, `${which} ${value}: one bad frame does not fire again`);
+    }
 });

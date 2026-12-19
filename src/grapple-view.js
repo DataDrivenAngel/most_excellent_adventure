@@ -2,10 +2,12 @@
 // mooring-view.js: the meshes are built once and update only moves, shows or
 // hides them. A new rope fires the hook from the hand to the anchor on the
 // sim's clock (grapple-shot.js); the sim ties the rope at once, so the pull
-// starts before the hook is seen to land.
+// starts before the hook is seen to land. A clock that runs back past the
+// shot's start (a snapshot or a rollback) moves the start back with it, by the
+// longest flight, so the rope stays landed and the same rope never fires again.
 import * as T from "../vendor/three.module.min.js";
 import { SAME_ANCHOR_METRES } from "./grapple-controls.js";
-import { settledRope, shotProgress, shotRope } from "./grapple-shot.js";
+import { MAX_FLIGHT, settledRope, shotProgress, shotRope } from "./grapple-shot.js";
 import { anchor } from "./sim.js";
 
 // The grapple cord's colour, and the blue of the ladder rails in blocks.js,
@@ -21,8 +23,13 @@ const PRONG_RADIUS = 0.012;
 // Angle (rad) between each prong and the shank, and the prongs around it.
 const PRONG_SPREAD = 0.6;
 const PRONGS = 3;
+// Where the hook leaves from: the end of the third-person arm, and the palm of
+// the first-person glove, each in its own frame.
+const ARM_HAND = new T.Vector3(0, -0.55, 0);
+const GLOVE_HAND = new T.Vector3(0, 0.169, 0.079);
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const finite = (p) => Number.isFinite(p.x + p.y + p.z);
 
 // Whether two rope targets name the same anchor: the rule grapple-controls.js
 // uses to tell a switch from a release, so a switch always fires a new shot.
@@ -84,13 +91,20 @@ export function makeGrappleView(scene) {
   const start = new T.Vector3();
   const end = new T.Vector3();
   const dir = new T.Vector3();
+  const launch = new T.Vector3();
   // The shot in flight or landed: the target it was fired at, the sim time it
   // was fired and the distance it had to fly then.
   let shot = null;
 
+  // Hides without forgetting the shot, so a rope hidden for a while (the refit
+  // preview) is still landed when it shows again.
   function hide() {
     cord.visible = false;
     hook.visible = false;
+  }
+
+  function drop() {
+    hide();
     shot = null;
   }
 
@@ -120,12 +134,22 @@ export function makeGrappleView(scene) {
     cord,
     hook,
     hide,
+    // The launcher's world point this frame, in one reused vector: the arm's
+    // hand when the camera is outside the body, else the glove.
+    launcher(outside, arm, glove) {
+      return outside
+        ? arm.localToWorld(launch.copy(ARM_HAND))
+        : glove.localToWorld(launch.copy(GLOVE_HAND));
+    },
     // rope: state.player.rope or null; at: its anchor's world point this frame;
     // hand: the launcher's world point this frame; time: the sim's state.time.
     update(rope, at, hand, time) {
-      if (!rope || !at) return hide();
+      if (!rope || !at) return drop();
+      // A bad point for one frame draws nothing but keeps the shot.
+      if (!finite(at) || !finite(hand)) return hide();
       if (!shot || !sameAnchor(shot.target, rope.index))
         shot = { target: rope.index, start: time, distance: gap(hand, at) };
+      if (time < shot.start) shot.start = time - MAX_FLIGHT;
       const progress = shotProgress(time - shot.start, shot.distance);
       if (progress < 1) shotRope(hand, at, progress, points);
       else settledRope(at, hand, rope.length, points);
