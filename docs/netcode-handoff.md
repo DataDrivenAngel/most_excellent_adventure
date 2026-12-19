@@ -143,8 +143,9 @@ William can build on.
   outside every berth with an island's shore in reach, else `null`. At a dock,
   `dock` is its index in `docks` (`terrain.js`), `radius` its berth radius,
   `distance` horizontal to its centre, `rise` ship height minus dock height,
-  and `anchor` the `{ x, y, z }` top of its mooring post. At a shore, `dock`
-  is `null`, `radius` is the shore reach (6 m), `distance` the hull's gap to
+  and `anchor` a fixed legacy `{ x, y, z }` point, the top of the dock's old
+  post, which nothing draws or ties to. At a shore, `dock` is `null`,
+  `radius` is the shore reach (6 m), `distance` the hull's gap to
   the rim, `rise` ship height minus the ground at the anchor, and `anchor` the
   shore point. With `kind` `null` (`"far"`), the numbers are the nearest
   dock's and `anchor` is `null`. `reason` is one of `"ok"`, `"moored"`,
@@ -235,7 +236,8 @@ William can build on.
   of the founder and `dock` the index in `terrain.js` `docks` the ship will be
   recovered at. `ship.lastDock` is the index of the last dock `moor` succeeded
   at (0 at the start); a shore moor leaves it. A recovery writes a dock berth,
-  `kind` `"dock"` with its post's `anchor`. `ship.recoveredAt` is `null` or
+  `kind` `"dock"` with that dock's legacy `anchor` (the old post top).
+  `ship.recoveredAt` is `null` or
   the `state.time` of the last recovery. `step` founders the ship when its
   root part is at 0 health and recovers it after `FOUNDER_DELAY` or at the
   altitude floor, moored through `moor` (so `castOffArmed` is `false` and the
@@ -282,12 +284,17 @@ be read as having pre-committed their design.
   (`maxPower`/`maxFuel`), `altitudeTarget` and `altitudeManual`, the trial
   fields (`trialTime`, `dockingSpeed`, `trialRunning`), the berth
   `ship.moored` (`null`, or `{ x, y, z, kind, anchor }`: the held position,
-  `kind` `"dock"` or `"shore"`, and `anchor` the plain `{ x, y, z }` the rope
-  ties to; a berth saved before shores, with no `kind`, is a dock, and casting
-  off from it starts a trial), the cast-off arming `castOffArmed`, the founder
-  fields `foundered`, `lastDock` and `recoveredAt`, the debris id counter
-  `debrisNextId`, without which a restored state would reuse
-  ids, and the dock contact episode `ship.dockContact` (`null` or
+  `kind` `"dock"` or `"shore"`, and `anchor` a plain `{ x, y, z }` point. For
+  a dock berth, `anchor` is a fixed legacy point, the old post top
+  (`dockPost(i)` plus its height), which nothing draws or ties to; the rope's
+  end is worked out by `mooring-layout.js` from the berth position. Only a
+  shore berth's `anchor` is where the rope ends. A berth saved before shores,
+  with no `kind`, is a dock, and casting off from it starts a trial. The rope
+  and its anchor add no field, so a codec carries nothing new), the cast-off
+  arming `castOffArmed`, the founder fields `foundered`, `lastDock` and
+  `recoveredAt`, the debris id counter `debrisNextId`, without which a
+  restored state would reuse ids, and the dock contact episode
+  `ship.dockContact` (`null` or
   `{ dock, clear, struck, berthed }`: `dock` is an index into `terrain.js`
   `docks`, `clear` counts whole ticks clear of that dock and its berth, `struck`
   is the closing speed in m/s struck so far in the episode, 0 for none, and

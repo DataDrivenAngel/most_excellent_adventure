@@ -291,14 +291,14 @@ measured side by side in Node 24.
 - `src/contact.js` dock sensor: the dock point is a contact sensor that never
   pushes the hull out. It reads the fixed `docks` list; docks on generated
   islands would need it to read docks near the ship.
-- `src/mooring-layout.js`: `postFor(dock)` stands a dock's post 1 m inside
-  the rim of `islands[dock.island]`, from that island's `cliffs`, with its
-  foot on `groundAt`. `dockPost`, `mooringLine` and `src/mooring-view.js`
+- `src/mooring-layout.js`: `postFor(dock)` finds a dock's lamp spot 1 m
+  inside the rim of `islands[dock.island]`, from that island's `cliffs`, with
+  its foot on `groundAt`. `dockPost`, `mooringLine` and `src/mooring-view.js`
   index the fixed `docks` list for a dock berth. A shore berth's rope ends at
-  a stake on `postFoot` at its saved anchor, and `shoreAnchors` and `overTop`
+  an anchor on `groundAt` at its saved point, and `shoreAnchors` and `overTop`
   read the rims of the fixed `islands` list. A dock on a generated island
-  needs the rim from its shape (`rings[RINGS - 1]`) and the post foot on
-  `shapeGroundAt`.
+  needs the rim from its shape (`rings[RINGS - 1]`) and the ground under the
+  lamp and the anchor from `shapeGroundAt`.
 - `src/refit.js`: tests a draft hull with `collide` over `solids`, so it
   must see the same nearby solids as `contact.js`.
 - `src/ruins.js`: sets each ruin's stones on `groundAt`, so a change to the

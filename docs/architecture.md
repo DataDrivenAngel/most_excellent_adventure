@@ -132,16 +132,20 @@ browser side reads the simulation state and draws it.
   lift-pod and energy-part meshes).
 - `src/debris-view.js` — one tumbling box per debris body. A pure `reconcile`
   step picks the meshes to add, move and remove; it never writes to state.
-- `src/mooring-layout.js` — pure mooring layout: `dockPost(i)` puts a post on
-  each dock's island just inside the rim, `shoreAnchors(x, z, y)` finds each
-  island's tie point on its shore from its geometry, and
-  `mooringLine(state)` gives the line from the moored hull's nearest tie point
-  (skipping any tucked under an island) to the post top or the top of a stake
-  at the shore anchor, and `ropePoints(line)` the points the rope is drawn
-  through, kept above the ground, as plain numbers.
-- `src/mooring-view.js` — the dock posts with lanterns, a berth circle per dock
-  while the ship is free, and the mooring rope (with the stake at a shore)
-  while it is moored. Read-only; no colliders.
+- `src/mooring-layout.js` — pure mooring layout: `dockPost(i)` gives a spot on
+  each dock's island just inside the rim (the sim's dock anchor and the lamp's
+  place), `shoreAnchors(x, z, y)` finds each island's tie point on its shore
+  from its geometry, and `mooringLine(state)` gives the line from the moored
+  hull's nearest tie point (skipping any tucked under an island) to the island
+  top's point nearest the berth, `ANCHOR_LIFT` above the ground: a shore
+  berth's stored anchor, or for a dock berth the same rule worked out from the
+  berth position. `ropePoints(line)` gives the points the rope is drawn
+  through, kept above the ground but its end, and `anchorPose(line)` the
+  anchor's heading and its pitch to the ground, as plain numbers.
+- `src/mooring-view.js` — a lamp on the ground by each dock, a berth circle per
+  dock while the ship is free, and while it is moored the mooring rope and a
+  small anchor (a shank, a stock and two flukes) lying at its end. Read-only;
+  no colliders, no drop animation.
 - `src/grapple-view.js` — the grapple cord and a small hook. A new grapple
   rope, or a switch to an anchor the grapple button would not call the same one
   (`sameAnchor`), fires the hook from the hand on the sim clock
