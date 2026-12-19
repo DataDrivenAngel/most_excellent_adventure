@@ -289,3 +289,18 @@ test("render draws the rope through the grapple view and keeps no copy", () => {
   assert.doesNotMatch(source, /cordSegment|line\.visible|setMatrixAt/);
   assert.doesNotMatch(body, /\bsag\b|p\.rope\.length - /);
 });
+
+test("a clock that runs backwards draws the rope landed and never fires again", () => {
+  const v = view.makeGrappleView(new Group());
+  const r = () => JSON.parse(JSON.stringify(rope(far)));
+  v.update(r(), far, hand, 100);
+  for (let t = 0; t < 100; t += 0.25) {
+    v.update(r(), far, hand, t);
+    close(hookTip(v), far, `settled at ${t}`);
+  }
+  v.update(r(), far, hand, 99.99);
+  for (const t of [100, 100.05, 100.1, 100.15, 100.2]) {
+    v.update(r(), far, hand, t);
+    close(hookTip(v), far, `still on the anchor at ${t}`);
+  }
+});
