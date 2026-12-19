@@ -29,6 +29,7 @@ const ARM_HAND = new T.Vector3(0, -0.55, 0);
 const GLOVE_HAND = new T.Vector3(0, 0.169, 0.079);
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const finite = (p) => Number.isFinite(p.x + p.y + p.z);
 
 // Whether two rope targets name the same anchor: the rule grapple-controls.js
 // uses to tell a switch from a release, so a switch always fires a new shot.
@@ -144,6 +145,8 @@ export function makeGrappleView(scene) {
     // hand: the launcher's world point this frame; time: the sim's state.time.
     update(rope, at, hand, time) {
       if (!rope || !at) return drop();
+      // A bad point for one frame draws nothing but keeps the shot.
+      if (!finite(at) || !finite(hand)) return hide();
       if (!shot || !sameAnchor(shot.target, rope.index))
         shot = { target: rope.index, start: time, distance: gap(hand, at) };
       if (time < shot.start) shot.start = time - MAX_FLIGHT;
