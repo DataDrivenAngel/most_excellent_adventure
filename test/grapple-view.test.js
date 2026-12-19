@@ -248,10 +248,15 @@ test("same anchor means what the grapple button means by it", () => {
     { fixed: { x: 1, y: 2, z: 3 } },
     { fixed: { x: 2, y: 2, z: 3 } },
     { fixed: { x: 4, y: 2, z: 3 } },
+    // Exactly on and just inside the 1.5 m same-anchor distance from the first.
+    { fixed: { x: 2.5, y: 2, z: 3 } },
+    { fixed: { x: 2.4999, y: 2, z: 3 } },
     { local: { x: 0, y: 1, z: 0 } },
     { local: { x: 0, y: 1, z: 1 } },
     { local: { x: 0, y: 1, z: 0 }, part: "hull" },
     { local: { x: 0, y: 1, z: 3 }, part: "hull" },
+    { local: { x: 0, y: 1, z: 1.5 }, part: "hull" },
+    { local: { x: 0, y: 1, z: 1.4999 }, part: "hull" },
     { local: { x: 0, y: 1, z: 0 }, part: "sail" },
   ];
   for (const a of targets)
@@ -333,4 +338,14 @@ test("render passes the launcher for the camera it draws from", () => {
   assert.match(body, /gloves\.visible = !outside;/);
   assert.match(body, /grappleView\.launcher\(outside, arm, glove\),\s*state\.time,?\s*\)/);
   assert.doesNotMatch(body, /localToWorld\(new T\.Vector3/, "no hand vector built per frame");
+});
+
+test("a rope with no anchor point draws nothing and throws nothing", () => {
+  const v = view.makeGrappleView(new Group());
+  v.update(rope(far), far, hand, START);
+  v.update(rope(far), null, hand, START + 0.01);
+  assert.equal(v.cord.visible, false);
+  assert.equal(v.hook.visible, false);
+  v.update(rope(far), far, hand, START + 0.02);
+  close(hookTip(v), hand, "the rope's return fires afresh");
 });
