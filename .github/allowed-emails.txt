@@ -1,0 +1,9 @@
+# Emails allowed as author or committer on new commits. One per line, lower case.
+# A reviewer approves addresses here, not a hash. Changing this file is a reviewed change.
+# check-commit-addresses.sh reads this file from the commit a change is based on, so a change
+# cannot approve its own addresses. Run: git log --format='%ae%n%ce' <main sha> | sort -u
+43357571+datadrivenangel@users.noreply.github.com
+6447527+hectik0@users.noreply.github.com
+hectore.garrido@yahoo.com
+noreply@github.com
+# Will's non-GitHub work address is intentionally not listed until he confirms it; his GitHub no-reply above already covers web merges.

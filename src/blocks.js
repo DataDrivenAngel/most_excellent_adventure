@@ -1,4 +1,4 @@
-import { engines, pieces } from "./hull.js";
+import { engines, healthOf, pieces } from "./hull.js";
 import { Model } from "./shapes.js";
 
 export function fade(mesh, faded) {
@@ -91,6 +91,9 @@ export function blocks(boat) {
     beam: deck("beam"),
     riser: deck("riser"),
     panel: panel.mesh(),
+    crate: crate(),
+    lift: liftPod(false),
+    liftLight: liftPod(true),
   };
   const attached = new Map();
   const fan = new Model();
@@ -132,7 +135,7 @@ export function blocks(boat) {
         }
         const blade = rotors.get(id);
         blade.position.set(p.x - 0.46, p.y - 0.32, p.z);
-        if (p.health) blade.rotation.x = spin;
+        if (healthOf(p)) blade.rotation.x = spin;
       }
       mesh.geometry = source.geometry;
       mesh.position.set(p.x, p.y, p.z);
@@ -145,9 +148,42 @@ export function blocks(boat) {
         mesh.material.vertexColors = false;
         mesh.material.color.set(p.invalid ? 0xff5641 : 0x53ffd8);
         mesh.position.y += 0.025;
-      } else mesh.material.color.setRGB(1, 0.4 + p.health * 0.006, 0.4 + p.health * 0.006);
+      } else if (p.material === "metal") {
+        // Metal parts read as cool, shiny steel and still darken as they take damage.
+        const wear = 0.55 + healthOf(p) * 0.0045;
+        mesh.material.color.setRGB(wear * 0.8, wear * 0.86, wear);
+        mesh.material.metalness = 0.9;
+        mesh.material.roughness = 0.35;
+      } else {
+        const wear = healthOf(p) * 0.006;
+        mesh.material.color.setRGB(1, 0.4 + wear, 0.4 + wear);
+      }
     }
   };
+}
+
+// A banded wooden cargo crate that sits on the deck. Contents only change its
+// mass (see parts.js); the model is the same loaded or empty.
+function crate() {
+  const m = new Model();
+  m.box(0x8a5a2b, [0, -0.25, 0], [0.82, 0.5, 0.82]);
+  for (const y of [-0.12, -0.38]) m.box(0xc38a44, [0, y, 0], [0.86, 0.08, 0.86]);
+  for (const sx of [-0.38, 0.38])
+    for (const sz of [-0.38, 0.38]) m.box(0x4a3326, [sx, -0.25, sz], [0.08, 0.54, 0.08]);
+  return m.mesh();
+}
+
+// An upward lift pod: a teal dome over a casing, with side vents and a deck foot.
+// The light pod is a smaller, paler version of the same shape.
+function liftPod(small) {
+  const s = small ? 0.72 : 1;
+  const dome = small ? 0x5aa0c8 : 0x3f7fb0;
+  const m = new Model();
+  m.rod(0x2a3550, [0, -0.46, 0], [0, 0.2 * s, 0], 0.26 * s, 0.3 * s, 14);
+  m.rock(dome, [0, 0.3 * s, 0], [0.33 * s, 0.26 * s, 0.33 * s]);
+  for (const side of [-1, 1]) m.box(0xffcf6a, [side * 0.3 * s, -0.2, 0], [0.06, 0.4, 0.3]);
+  m.box(0x673727, [0, -0.5, 0], [0.8, 0.14, 0.8]);
+  return m.mesh();
 }
 
 function pod(engine) {

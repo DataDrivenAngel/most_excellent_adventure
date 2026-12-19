@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assemble, blueprint, library } from "../src/blueprint.js";
 import { collide } from "../src/contact.js";
-import { bare, cell, disconnected, example, piece, supported } from "../src/hull.js";
+import { bare, cell, disconnected, example, piece, pieces, supported } from "../src/hull.js";
 import { starter, stats } from "../src/parts.js";
 import { createState } from "../src/sim.js";
 
@@ -19,6 +19,28 @@ test("named hulls restore part IDs, transforms, deck footprint and handling inde
     assert.equal(stats(copy).mass, stats(craft).mass);
     assert.equal(supported(copy, 0, 2, 2), supported(craft, 0, 2, 2));
   }
+});
+
+test("a saved design keeps its build material, rejects unknown ones, and still loads legacy files", () => {
+  const parts = example(false);
+  const id = pieces(parts).find(([pid]) => pid !== "hull")[0];
+  parts[id].material = "metal";
+  const restored = assemble(JSON.parse(JSON.stringify(blueprint(parts))));
+  // The material survives the round trip, so a metal design does not silently
+  // revert to wood on reload.
+  assert.equal(restored[id].material, "metal");
+  assert.deepEqual(restored, parts);
+  // Material is consequential, not cosmetic: metal is heavier, so the restored
+  // ship outweighs the all-wood original.
+  assert.ok(stats(restored).mass > stats(example(false)).mass);
+  // A corrupt material value is rejected, never silently accepted.
+  const bad = blueprint(parts);
+  bad.placements.find((p) => p.material).material = "plutonium";
+  assert.throws(() => assemble(bad));
+  // Version 1 designs predate the material field and still load as wood.
+  const legacy = blueprint(example(false));
+  legacy.version = 1;
+  assert.doesNotThrow(() => assemble(legacy));
 });
 
 test("reject damaged or unsupported files before touching the running craft", () => {

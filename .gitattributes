@@ -1,0 +1,12 @@
+# Normalize all text files to LF in the repository and on checkout,
+# so Biome and the toolchain behave the same on Windows, macOS and Linux/CI.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.ttf binary
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ico binary

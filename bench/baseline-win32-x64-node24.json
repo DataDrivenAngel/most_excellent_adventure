@@ -1,0 +1,39 @@
+{
+  "node": "v24.16.0",
+  "platform": "win32-x64",
+  "cpu": "AMD Ryzen 5 PRO 230 w/ Radeon 760M Graphics    ",
+  "date": "2026-12-16T23:34:30.559Z",
+  "warmup": 2000,
+  "scenarios": {
+    "idle": {
+      "ticks": 20000,
+      "ticksPerSecond": 77444,
+      "meanMs": 0.01291,
+      "p50Ms": 0.0087,
+      "p95Ms": 0.0126,
+      "p99Ms": 0.0365,
+      "maxMs": 6.4852,
+      "budgetShare60Hz": 0.00077
+    },
+    "walk": {
+      "ticks": 20000,
+      "ticksPerSecond": 81366,
+      "meanMs": 0.01229,
+      "p50Ms": 0.0079,
+      "p95Ms": 0.021,
+      "p99Ms": 0.0406,
+      "maxMs": 6.8233,
+      "budgetShare60Hz": 0.00074
+    },
+    "fly": {
+      "ticks": 20000,
+      "ticksPerSecond": 139517,
+      "meanMs": 0.00717,
+      "p50Ms": 0.0059,
+      "p95Ms": 0.0085,
+      "p99Ms": 0.0187,
+      "maxMs": 1.4778,
+      "budgetShare60Hz": 0.00043
+    }
+  }
+}

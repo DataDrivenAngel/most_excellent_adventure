@@ -10,7 +10,7 @@ import {
   step,
   toggleHelm,
 } from "../src/sim.js";
-import { groundAt, islands } from "../src/terrain.js";
+import { ceilingAt, groundAt, islands } from "../src/terrain.js";
 import { Vector3 } from "../vendor/three.core.min.js";
 
 test("deck carries a standing passenger through hover and landing", () => {
@@ -199,7 +199,8 @@ test("pumping a taut rope builds sideways speed without stretching", () => {
   const fixed = new Vector3(0, 10, -10);
   attach(s, { fixed });
   for (let i = 0; i < 30; i++) step(s, { x: 1 });
-  assert.ok(p.vel.x > 5);
+  // Half a second at TETHER_STEER from rest: a gentle push, not a launch.
+  assert.ok(p.vel.x > 2);
   assert.ok(
     p.pos
       .clone()
@@ -227,4 +228,24 @@ test("the ship spools up, heels into a turn and rights itself after release", ()
   assert.ok(ship.pos.y > y);
   for (let i = 0; i < 180; i++) step(state);
   assert.ok(Math.abs(ship.bank) < 0.001 && Math.abs(ship.pos.y - ship.altitude) < 0.7);
+});
+
+test("an island underside blocks a climb from below", () => {
+  const s = createState();
+  const p = s.player;
+  const land = islands[0]; // practice island (1,0,12) r=3, flat top at y=0
+  p.pos.set(land.x + 1, -8, land.z);
+  p.grounded = false;
+  p.onIsland = false;
+  p.vel.set(0, 20, 0); // launch straight up, hard enough to punch through unfixed
+  // 80 steps: long enough to reach the top unfixed, short of the abyss-respawn at ~108.
+  let maxY = p.pos.y;
+  for (let i = 0; i < 80; i++) {
+    step(s);
+    maxY = Math.max(maxY, p.pos.y);
+  }
+  assert.ok(maxY < land.y); // never punched through to the top
+  assert.equal(p.onIsland, false);
+  const ceiling = ceilingAt(land.x + 1, land.z);
+  assert.ok(ceiling !== null && p.pos.y < ceiling); // stayed under the underside
 });

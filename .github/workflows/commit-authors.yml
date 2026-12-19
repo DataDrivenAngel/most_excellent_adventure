@@ -1,0 +1,40 @@
+name: Commit authors
+# Warn-only. This workflow annotates new commits whose author or committer email is not in
+# .github/allowed-emails.txt and does not fail the run. To enforce it, set ENFORCE to "true" below
+# in a reviewed change, then make the "authors" job a required status check on the protected
+# branches (a repository setting for the repository owner). See plans/operations.md.
+#
+# Pushes to the protected branches are checked after the fact: a run reports and cannot stop the
+# push. Pull requests are checked before merge.
+on:
+  pull_request:
+  push:
+    branches:
+      - hector/autonomous-development
+      - main
+permissions:
+  contents: read
+
+concurrency:
+  group: commit-authors-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  authors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: New commits must use approved author and committer emails
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Commits at or before this dev-branch commit are not checked. Raise it only in a reviewed
+          # change that names the commits it newly exempts (see plans/operations.md).
+          BASELINE_SHA: e92a022311e254bd593830bed51bc27d0c7021b2
+          # Warn-only until the repository owner approves enforcing it.
+          ENFORCE: "false"
+        run: bash .github/scripts/check-commit-addresses.sh

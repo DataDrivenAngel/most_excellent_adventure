@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bench": "node bench/sim-bench.js",
     "test": "node --test",
     "check": "npm run lint && npm run typecheck && npm run complexity && npm test",
     "lint": "biome check .",
