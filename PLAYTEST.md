@@ -291,8 +291,9 @@ engines idle.
   so casting off from a shore just outside a dock's berth and sailing out
   through the dock can strike it and cost health. That is expected for now.
 - **Grapple pull before the hook lands:** the grapple rope pulls from the
-  moment you grapple, up to 0.15 s before the hook is seen to land. The hook's
-  flight is drawn only; the sim ties the grapple rope at once.
+  moment you grapple, up to about a quarter of a second before the hook is
+  seen to land. The hook's flight is drawn only; the sim ties the grapple rope
+  at once, and a slow frame steps up to 0.1 s before the shot is drawn.
 
 ## When something feels wrong
 

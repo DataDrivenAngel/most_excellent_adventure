@@ -147,7 +147,12 @@ browser side reads the simulation state and draws it.
   (`sameAnchor`), fires the hook from the hand on the sim clock
   (`state.time`), so a paused game freezes it. In flight the cord runs from
   the hand to the hook; once landed the hook rests on the anchor and the cord
-  sags as it always has. `render` in `game.js` makes one call to it. Read-only;
+  sags as it always has. `launcher` gives the hand point (the glove in first
+  person, the arm in third) in one reused vector. `render` in `game.js` calls
+  `update` once per frame, and `hide` in the refit preview; `hide` keeps the
+  shot, so a landed rope stays landed when the preview closes, and only a
+  frame with no rope forgets it. A clock that runs backwards keeps the rope
+  landed, and a non-finite point hides the view for that frame. Read-only;
   the sim's grapple rope starts pulling at once. It is separate from the
   mooring rope in `mooring-view.js`.
 - `src/buoy.js` — the one fixed navigation buoy: its position `BUOY`, which
