@@ -23,6 +23,10 @@ const PRONG_RADIUS = 0.012;
 // Angle (rad) between each prong and the shank, and the prongs around it.
 const PRONG_SPREAD = 0.6;
 const PRONGS = 3;
+// Where the hook leaves from: the end of the third-person arm, and the palm of
+// the first-person glove, each in its own frame.
+const ARM_HAND = new T.Vector3(0, -0.55, 0);
+const GLOVE_HAND = new T.Vector3(0, 0.169, 0.079);
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -86,6 +90,7 @@ export function makeGrappleView(scene) {
   const start = new T.Vector3();
   const end = new T.Vector3();
   const dir = new T.Vector3();
+  const launch = new T.Vector3();
   // The shot in flight or landed: the target it was fired at, the sim time it
   // was fired and the distance it had to fly then.
   let shot = null;
@@ -128,6 +133,13 @@ export function makeGrappleView(scene) {
     cord,
     hook,
     hide,
+    // The launcher's world point this frame, in one reused vector: the arm's
+    // hand when the camera is outside the body, else the glove.
+    launcher(outside, arm, glove) {
+      return outside
+        ? arm.localToWorld(launch.copy(ARM_HAND))
+        : glove.localToWorld(launch.copy(GLOVE_HAND));
+    },
     // rope: state.player.rope or null; at: its anchor's world point this frame;
     // hand: the launcher's world point this frame; time: the sim's state.time.
     update(rope, at, hand, time) {

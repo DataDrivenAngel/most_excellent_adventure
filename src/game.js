@@ -536,9 +536,7 @@ function render() {
   grappleView.update(
     p.rope,
     ropeAnchor(ship, p.rope),
-    outside
-      ? arm.localToWorld(new T.Vector3(0, -0.55, 0))
-      : glove.localToWorld(new T.Vector3(0, 0.169, 0.079)),
+    grappleView.launcher(outside, arm, glove),
     state.time,
   );
   // Movement input in world space, matching update()'s stick-to-world mapping.
