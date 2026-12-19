@@ -88,9 +88,15 @@ export function makeGrappleView(scene) {
   // was fired and the distance it had to fly then.
   let shot = null;
 
+  // Hides without forgetting the shot, so a rope hidden for a while (the refit
+  // preview) is still landed when it shows again.
   function hide() {
     cord.visible = false;
     hook.visible = false;
+  }
+
+  function drop() {
+    hide();
     shot = null;
   }
 
@@ -123,7 +129,7 @@ export function makeGrappleView(scene) {
     // rope: state.player.rope or null; at: its anchor's world point this frame;
     // hand: the launcher's world point this frame; time: the sim's state.time.
     update(rope, at, hand, time) {
-      if (!rope || !at) return hide();
+      if (!rope || !at) return drop();
       if (!shot || !sameAnchor(shot.target, rope.index))
         shot = { target: rope.index, start: time, distance: gap(hand, at) };
       const progress = shotProgress(time - shot.start, shot.distance);
