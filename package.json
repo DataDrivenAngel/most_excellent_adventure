@@ -9,12 +9,19 @@
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json",
     "complexity": "node scripts/complexity.js",
-    "fix": "biome check --write ."
+    "fix": "biome check --write .",
+    "signal": "node server/signaling.mjs",
+    "test:peers": "node scripts/peer-smoke.js",
+    "bench:peers": "node bench/peers.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
     "eslint": "10.4.0",
+    "playwright-core": "1.66.1",
     "three": "0.180.0",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
   }
 }

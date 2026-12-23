@@ -8,9 +8,9 @@ import { deckLocal, install } from "./sim.js";
 
 const byId = (id) => document.getElementById(id);
 
-export function refit() {
+export function refit(apply = install) {
   const dialog = byId("yard");
-  let ship, draft, state, replacing;
+  let ship, draft, state, replacing, repaired;
   const past = [],
     future = [];
   function change(edit) {
@@ -123,13 +123,14 @@ export function refit() {
     byId("repair").disabled = Object.values(draft).every((part) => part.health === 100);
   }
   byId("repair").onclick = () => {
+    repaired = true;
     change((next) => {
       for (const part of Object.values(next)) part.health = 100;
     });
   };
   byId("cancel").onclick = () => dialog.close();
   byId("apply").onclick = () => {
-    install(state, draft, replacing);
+    apply(state, draft, replacing, repaired);
     dialog.close();
   };
   return {
@@ -138,6 +139,7 @@ export function refit() {
       return draft;
     },
     show(current) {
+      repaired = false;
       replacing = false;
       state = current;
       ship = state.ship;

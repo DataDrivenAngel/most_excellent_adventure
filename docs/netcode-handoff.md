@@ -1,5 +1,7 @@
 # Netcode handoff
 
+> **Historical baseline.** This document describes the single-player integration before browser hosting. For the implementation, current limitations and changed authority model, see [Private voyages](voyages.md).
+
 **Owner of the netcode: William Angel.** This document does not build the
 networking layer. It records what the single-player simulation guarantees
 today, what is deliberately *not* built yet, and which choices are left open
