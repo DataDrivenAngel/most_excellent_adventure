@@ -1,0 +1,61 @@
+name: Multiplayer voyages
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      players:
+        description: Players in the load test
+        default: '32'
+      ships:
+        description: Independent crews
+        default: '8'
+      seconds:
+        description: Seconds after the final join
+        default: '900'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Two browsers, cast off, transfer and reconnect
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          npm run signal &
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8787/health
+          npm run test:peers
+  scale:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Real WebRTC clients sharing one browser
+        env:
+          CHROME: /usr/bin/google-chrome
+          PLAYERS: ${{ inputs.players }}
+          SHIPS: ${{ inputs.ships }}
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          npm run signal &
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8787/health
+          npm run bench:peers -- "$PLAYERS" "$SHIPS" "$SECONDS_TO_RUN"

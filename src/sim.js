@@ -236,7 +236,7 @@ export function moor(state) {
   return true;
 }
 
-function strike(state, hit) {
+export function strike(state, hit) {
   damage(state.ship.parts, hit);
   showImpact(state, hit, null);
 }
@@ -371,7 +371,7 @@ export function deckLocal(ship, point) {
   return point.clone().sub(ship.pos).applyAxisAngle(up, -ship.yaw).applyAxisAngle(bow, -ship.bank);
 }
 
-function deckWorld(ship, point) {
+export function deckWorld(ship, point) {
   return point.clone().applyAxisAngle(bow, ship.bank).applyAxisAngle(up, ship.yaw).add(ship.pos);
 }
 
@@ -429,7 +429,7 @@ function anchorVelocity(ship, index, point) {
   return index.fixed ? new Vector3() : velocityAt(ship, point);
 }
 
-function velocityAt(ship, point) {
+export function velocityAt(ship, point) {
   const radius = point.clone().sub(ship.pos);
   const angular = bow
     .clone()
@@ -935,7 +935,7 @@ function setDown(state) {
 
 // Stand the player on the deck square nearest the ship-local point `local`,
 // moving with the deck. With none fitted they are left to fall.
-function setOnDeck(state, local) {
+export function setOnDeck(state, local) {
   const { player: p, ship } = state;
   p.onIsland = false;
   const footing = nearestFooting(ship.parts, local);
@@ -947,7 +947,7 @@ function setOnDeck(state, local) {
 }
 
 // Stand the player at the ship's helm station, as a deep fall respawns them.
-function respawn(state) {
+export function respawn(state) {
   const { player: p, ship } = state;
   p.pos.copy(deckWorld(ship, station(ship, false)));
   p.vel.copy(ship.vel);
@@ -1002,6 +1002,11 @@ function recover(state) {
   ship.altitude = dock.y;
   moor(state);
   ship.trialTime = 0;
+  recoverPassenger(state, aboard, local);
+}
+
+export function recoverPassenger(state, aboard, local) {
+  const { player: p, ship } = state;
   // A { fixed } anchor is told apart as anchor and anchorVelocity do. Anything
   // else, a broken rope included, ends here.
   if (aboard || !p.rope?.index?.fixed) p.rope = null;
@@ -1124,9 +1129,16 @@ export function sanitizeCommand(input) {
 }
 
 export function step(state, input = {}) {
-  const { player: p, ship, piloting } = state;
   const command = sanitizeCommand(input);
-  const { x, z, jump, reel, sprint } = command;
+  const piloting = state.piloting;
+  beginShip(state, command);
+  const start = passengerStart(state);
+  moveShip(state, command, piloting);
+  if (finishShip(state, piloting)) movePassenger(state, command, start, piloting);
+}
+
+export function beginShip(state, command) {
+  const { ship, piloting } = state;
   // Helm cast-off: a new thrust or lift command at the helm leaves the berth
   // through the same unmoor path as the G key, before this tick's trial clock
   // and flight, so the result matches pressing G and then flying. Steering
@@ -1151,13 +1163,25 @@ export function step(state, input = {}) {
   // re-moored). A ship that never docks keeps trialRunning false, so this is
   // inert and existing trials are unaffected.
   if (ship.trialRunning && !ship.moored) ship.trialTime += DT;
+}
+
+export function passengerStart({ ship, player: p }) {
   const previousY = p.pos.y;
   const previousFloor = groundAt(p.pos.x, p.pos.z);
   const deckPoint = deckLocal(ship, p.pos);
+  return { previousY, previousFloor, deckPoint };
+}
+
+export function moveShip(state, command, piloting) {
+  const { ship } = state;
   fly(ship, state.time, piloting ? command : {});
   const contact = collide(ship);
   if (contact && contact.speed > IMPACT_SPEED) strike(state, contact);
   dockStrike(state);
+}
+
+export function finishShip(state, piloting) {
+  const { ship } = state;
   if (ship.impact && state.time >= ship.impact.until) ship.impact = null;
   // Existing debris moves first, so a piece shed this tick keeps its exact
   // launch pose and velocity until the next tick integrates it.
@@ -1169,8 +1193,15 @@ export function step(state, input = {}) {
   // on something solid (see recoverPilot).
   if (piloting && custom(ship.parts) && !moduleOf(ship.parts, "helm")) {
     recoverPilot(state);
-    return;
+    return false;
   }
+  return true;
+}
+
+export function movePassenger(state, command, start, piloting) {
+  const { ship, player: p } = state;
+  const { jump, reel } = command;
+  const { previousY, previousFloor, deckPoint } = start;
   if (p.climb) return climbStep(ship, p);
   if (piloting) {
     p.run.setScalar(0);
@@ -1181,43 +1212,7 @@ export function step(state, input = {}) {
   // A rope whose anchor is gone (the roped part or a ring's sail mount broke
   // away) lets go and keeps the player's velocity, so nothing reads a lost anchor.
   if (p.rope && grappleTarget(ship, p.rope.index) === null) p.rope = null;
-  const move = new Vector3(x, 0, z).clampLength(0, 1);
-  if (p.grounded) {
-    // Accelerate relative to the surface. A directional jump gets an immediate push.
-    const target = move.multiplyScalar(sprint ? SPRINT_SPEED : RUN_SPEED);
-    if (jump && target.lengthSq() > 0) p.run.copy(target);
-    else p.run.add(target.sub(p.run).clampLength(0, DT * 38));
-    if (p.onIsland) p.vel.copy(p.run);
-    else {
-      // Follow the same point on a rotating deck, retaining its velocity on takeoff.
-      const carried = deckWorld(ship, deckPoint);
-      p.vel.subVectors(carried, p.pos).divideScalar(DT).add(p.run);
-    }
-    if (jump) {
-      p.vel.y += 7.5;
-      p.grounded = false;
-    }
-  } else {
-    if (p.rope) {
-      // Pump across the tether, without pushing outward against a taut line.
-      const point = anchor(ship, p.rope.index);
-      const radial = p.pos.clone().addScaledVector(up, chest).sub(point);
-      if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
-      const relative = p.vel.clone().sub(anchorVelocity(ship, p.rope.index, point));
-      const along = relative.dot(move);
-      p.vel.addScaledVector(move, DT * Math.min(TETHER_STEER, Math.max(0, 10 - along) * 3));
-    } else {
-      // Limit steering acceleration without removing inherited swing or ship speed.
-      const along = p.vel.dot(move);
-      p.vel.addScaledVector(move, DT * Math.min(5.5, Math.max(0, 10 - along) * 3));
-    }
-    p.vel.x *= 1 - DT * 0.06;
-    p.vel.z *= 1 - DT * 0.06;
-    if (jump && p.airJump && !p.rope) {
-      p.vel.y = 7.5;
-      p.airJump = false;
-    }
-  }
+  acceleratePassenger(ship, p, deckPoint, command);
   const gravity = p.vel.y < -5 && !p.rope ? 22 : 16;
   p.vel.y = Math.max(-24, p.vel.y - gravity * DT);
   const airborne = !p.grounded;
@@ -1269,4 +1264,44 @@ export function step(state, input = {}) {
   if (local.y < -30 && custom(ship.parts) && !moduleOf(ship.parts, "helm")) setDown(state);
   else if (local.y < -30) respawn(state);
   if (p.grounded) p.airJump = true;
+}
+
+function acceleratePassenger(ship, p, deckPoint, { x, z, jump, sprint }) {
+  const move = new Vector3(x, 0, z).clampLength(0, 1);
+  if (p.grounded) {
+    // Accelerate relative to the surface. A directional jump gets an immediate push.
+    const target = move.multiplyScalar(sprint ? SPRINT_SPEED : RUN_SPEED);
+    if (jump && target.lengthSq() > 0) p.run.copy(target);
+    else p.run.add(target.sub(p.run).clampLength(0, DT * 38));
+    if (p.onIsland) p.vel.copy(p.run);
+    else {
+      // Follow the same point on a rotating deck, retaining its velocity on takeoff.
+      const carried = deckWorld(ship, deckPoint);
+      p.vel.subVectors(carried, p.pos).divideScalar(DT).add(p.run);
+    }
+    if (jump) {
+      p.vel.y += 7.5;
+      p.grounded = false;
+    }
+  } else {
+    if (p.rope) {
+      // Pump across the tether, without pushing outward against a taut line.
+      const point = anchor(ship, p.rope.index);
+      const radial = p.pos.clone().addScaledVector(up, chest).sub(point);
+      if (radial.length() >= p.rope.length - 0.04) move.projectOnPlane(radial.normalize());
+      const relative = p.vel.clone().sub(anchorVelocity(ship, p.rope.index, point));
+      const along = relative.dot(move);
+      p.vel.addScaledVector(move, DT * Math.min(TETHER_STEER, Math.max(0, 10 - along) * 3));
+    } else {
+      // Limit steering acceleration without removing inherited swing or ship speed.
+      const along = p.vel.dot(move);
+      p.vel.addScaledVector(move, DT * Math.min(5.5, Math.max(0, 10 - along) * 3));
+    }
+    p.vel.x *= 1 - DT * 0.06;
+    p.vel.z *= 1 - DT * 0.06;
+    if (jump && p.airJump && !p.rope) {
+      p.vel.y = 7.5;
+      p.airJump = false;
+    }
+  }
 }

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas aria-label="Skylark, a single-player sky sailing game"></canvas>
+  <canvas aria-label="Skylark, a sky sailing game"></canvas>
   <header class="window">
     <div class="title"><img src="./src/sunleaf.svg" alt=""><h1>Skylark</h1></div>
     <div class="landscape">
@@ -24,6 +24,40 @@
       <svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14" stroke-width="4"/></svg>
     </button>
   </nav>
+  <button id="voyage" class="window" aria-haspopup="dialog">Multiplayer</button>
+  <button id="notice" class="window" hidden aria-live="polite"></button>
+  <dialog id="lobby" class="window" aria-labelledby="lobbyTitle">
+    <div class="title"><img src="./src/airship.svg" alt=""><h2 id="lobbyTitle">Skylark · Multiplayer</h2>
+      <button id="closeLobby" aria-label="Close multiplayer">×</button></div>
+    <div class="lobbyBody">
+      <div id="setup">
+        <label>Display name<input id="sailor" maxlength="24" placeholder="Sailor"></label>
+        <p>Play with people you trust. Direct connections can reveal your network address to other players. Closing the host tab ends the voyage.</p>
+        <button id="hostVoyage">Host voyage</button>
+        <fieldset><legend>Join a voyage</legend>
+          <label>Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false"></label>
+          <button id="joinVoyage">Connect</button>
+        </fieldset>
+        <details id="connectionSettings"><summary>Matchmaking service</summary>
+          <label>WebSocket address<input id="service" type="url" placeholder="wss://…"></label>
+          <small>Use the same trusted service as your crew.</small>
+        </details>
+      </div>
+      <div id="crews" hidden>
+        <label>Ship<select id="crew"></select></label>
+        <button id="board">Board ship</button>
+      </div>
+      <div id="aboard" hidden>
+        <div class="landscape">Room <strong id="room"></strong> <button id="invite">Copy invitation</button></div>
+        <h3 id="count"></h3>
+        <ul id="roster"></ul>
+        <p id="metrics"></p>
+        <button id="sail">Return to deck</button>
+      </div>
+      <p id="networkStatus" role="status"></p>
+      <button id="leaveVoyage" hidden>Cancel</button>
+    </div>
+  </dialog>
   <dialog id="yard" class="window" aria-labelledby="yard-title">
     <div class="title">
       <img src="./src/airship.svg" alt="">

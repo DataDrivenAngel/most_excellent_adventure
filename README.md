@@ -1,6 +1,8 @@
 # Most Excellent Adventure
 
-[Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. This single-player test range runs entirely on the client.
+[Play Skylark](https://datadrivenangel.github.io/most_excellent_adventure/) in a WebGL 2 browser. Solo play runs entirely on the client.
+
+This branch also supports **Multiplayer** for private voyages. To test locally, run `npm ci` and `npm run signal` alongside the static server described below. Open two tabs at the same game URL. Host a voyage in one, then enter its code in the other. Join a ship or start another crew. [Setup, networking and browser tests](docs/voyages.md)
 
 - Move with WASD, hold Shift to sprint and jump with Space. Press Space again in the air for one extra jump. Try jumping from the right rail to the small green-topped island. Landing on the deck or any of the four green-topped islands restores your extra jump. Drag to orbit your character. Press V to switch between third and first person. Click the scene for free mouse look. Escape releases the cursor.
 - Aim at the ship or a green-topped island within 24 m. Right click (or press F) when the dot turns mint to grapple that surface. A ring is grappled only while the dot is on it. Right click a new target mid-swing to switch to it. With free mouse look on, hold left click (or Q) to reel in; press E to pay out. Steer across the rope with WASD to swing. Press Space, F or right click to release and keep your momentum. Each grapple restores one air jump. Try stepping off the rail before catching yourself.

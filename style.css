@@ -487,3 +487,20 @@ body:has(#yard[open]) > :is(header,nav,div,.hook) { visibility: hidden; }
   #actions button { font-weight: bold; min-height: 46px; }
   #actions button:last-child { grid-column: span 2; }
 }
+
+/* Voyage window */
+#voyage { position: fixed; right: 16px; top: 65px; z-index: 4; padding: 6px 10px; font-size: 13px; }
+#lobby { width: min(396px, 96vw); max-height: 92dvh; margin: auto; overflow-y: auto; font: 14px/1.4 Tahoma, sans-serif; }
+#lobby::backdrop { background: #19284963; }
+#lobby button { padding: 6px 12px; }
+#lobby .title button { margin-left: auto; color: var(--ink); padding: 1px 7px; }
+.lobbyBody { padding: 14px; }
+#lobby label { display: grid; gap: 4px; margin-bottom: 10px; }
+#lobby input, #lobby select { background: white; padding: 8px; box-shadow: var(--sunken); }
+#lobby fieldset, #lobby details { margin: 14px 0 0; }
+#lobby summary { cursor: pointer; margin-bottom: 6px; }
+#lobby .landscape { padding: 10px; }
+#roster { background: white; padding: 8px; box-shadow: var(--sunken); max-height: 26dvh; overflow: auto; list-style: none; }
+#networkStatus { color: var(--navy); overflow-wrap: anywhere; }
+#notice { position: fixed; top: 23%; left: 50%; transform: translateX(-50%); z-index: 6; padding: 12px; width: min(390px, 90vw); }
+@media(max-width: 740px) { #voyage { right: 8px; top: 60px; } }

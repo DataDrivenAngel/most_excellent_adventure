@@ -1,5 +1,7 @@
 # Multiplayer security requirements
 
+> **Browser-hosted voyages.** A trusted host worker now has gameplay authority. The signaling service only introduces peers. See [the WebRTC review notes](../docs/voyages.md#trust-and-resource-limits) for the changes to T1–T9, identity and connection limits. The original dedicated-server requirements below remain for comparison.
+
 Recorded 16 December 2026 against `88895b0` on `hector/autonomous-development`. Rechecked against `91203a2`, which wires sail, lift and cargo into `src/sim.js` and adds blueprint version 2 with `material`. Rows marked **Fixed** have been closed in `src/` since, with tests; the other rows were not rechecked after `91203a2`. Owner: Security Director. Status: advisory.
 
 These requirements apply to roadmap phases 8, 9 and 11 in [the roadmap](20261214.md). Multiplayer code merges only when it meets every **Phase 8 gate** item it touches and a test proves each one. Phase 9 and Phase 11 items gate those phases.
