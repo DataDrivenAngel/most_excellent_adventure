@@ -21,6 +21,8 @@ In a second terminal run `python3 -m http.server 4173 --bind 127.0.0.1`. Open [S
 
 The host counts as player one. Above eight active players the host and each new arrival see a dismissible performance warning. There is no game setting that caps players, ships or crew size. A real device can still run out of bandwidth, CPU or connections.
 
+The game remembers a random player ID and display name in localStorage for this browser and site. The voyage host receives this self-reported ID. It grants no permissions. Clearing site data resets the profile. Seat tokens stay in sessionStorage for the current tab.
+
 Keep the host tab active. Closing or reloading it ends the voyage for everyone. A guest can reload and enter the same room within 60 seconds to reclaim their avatar in that tab. Deliberately leaving clears the credential. The helm becomes available on disconnect or two seconds without pilot input. Nobody automatically regains the helm on reconnect.
 
 ## Deploy signaling
@@ -33,7 +35,7 @@ The static site can stay on GitHub Pages. It needs a separate secure WebSocket e
 | ORIGINS | Comma-separated allowed origins including scheme and port, without paths. Defaults allow localhost and 127.0.0.1 on port 4173. For Pages use `https://datadrivenangel.github.io` |
 | STUN_URL | Optional STUN URI to discover public candidates |
 | TURN_URL | Comma-separated TURN URIs, including TCP or TLS for restricted networks |
-| TURN_SECRET | Shared secret for a TURN REST credentials provider. Keep it only on the server. The signaling service issues one-hour credentials |
+| TURN_SECRET | Shared secret for a TURN REST credentials provider. Keep it only on the server. The signaling service issues fresh one-hour credentials to both sides for each new connection |
 
 Enter the same trusted WSS address in **Matchmaking service** on both devices. The invitation carries only the room code. The endpoint can be preconfigured in `src/lobby.js`. No public service is bundled. Without TURN some peers will fail to connect. A TURN relay carries encrypted gameplay and can incur bandwidth charges. Roll back the client by restoring the previous static build and stop signaling to prevent new joins.
 
@@ -43,7 +45,7 @@ This mode assumes trusted hosts. A host can inspect or change the whole voyage. 
 
 The WebSocket listener uses origin checks, heartbeat cleanup, a five-second registration deadline, a 64 KiB payload ceiling, no compression, and bounded message and upgrade rates. The per-address budget applies to new negotiations over time. Multiple people behind one router can join. For public deployment add access control at the proxy, configure TURN quotas and restrict relay destinations. Origin checks alone cannot prevent strangers with their own clients from creating rooms and consuming TURN credentials.
 
-The host worker creates 32-byte random reclaim tokens using Web Crypto. Tokens rotate on reclaim. Only the guest receives its own token via the encrypted control channel. Credentials and peer records stay outside simulation state. Do not log SDP, ICE candidates or credentials. The worker accepts at most 30 pending movement inputs per peer, processes one per tick and rejects stale sequences. A congested receiver skips motion updates. Its reliable queue is bounded independently.
+The host worker creates 32-byte random reclaim tokens using Web Crypto. Tokens rotate on reclaim. The host accepts the previous token until the guest confirms storage or the seat expires. Only the guest receives its own token via the encrypted control channel. Credentials and peer records stay outside simulation state. Do not log SDP, ICE candidates or credentials. The worker accepts at most 30 pending movement inputs per peer, processes one per tick and rejects stale sequences. A congested receiver skips motion updates. Its reliable queue is bounded independently.
 
 ## Where to look
 

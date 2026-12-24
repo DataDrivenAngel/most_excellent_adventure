@@ -1,9 +1,36 @@
 import { client } from "./net/client.js";
 
 const $ = (id) => document.getElementById(id);
+const profileKey = "skylark:profile";
+function loadProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(profileKey));
+    if (
+      typeof saved?.id === "string" &&
+      /^[a-f0-9]{32}$/.test(saved.id) &&
+      typeof saved.name === "string"
+    )
+      return saved;
+  } catch {
+    // Storage can be disabled or contain an older profile.
+  }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+  return { id, name: "" };
+}
+function saveProfile(profile) {
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(profile));
+  } catch {
+    // Keep the profile in memory when persistence is unavailable.
+  }
+}
 export function lobby({ reset, clear, result }) {
   const panel = $("lobby"),
     address = $("service");
+  const profile = loadProfile();
+  $("sailor").value = profile.name;
   const invite = new URLSearchParams(location.hash.slice(1)).get("room");
   let voyage,
     hosting = false,
@@ -94,10 +121,13 @@ export function lobby({ reset, clear, result }) {
         !(url.protocol === "ws:" && ["localhost", "127.0.0.1"].includes(url.hostname))
       )
         throw new Error();
+      profile.name = $("sailor").value.trim().slice(0, 24);
+      saveProfile(profile);
       voyage = client({
         room,
         url: url.href,
-        name: $("sailor").value,
+        name: profile.name,
+        profileId: profile.id,
         roster,
         metrics,
         status,

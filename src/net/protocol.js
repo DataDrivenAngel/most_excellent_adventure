@@ -1,4 +1,4 @@
-export const VERSION = "skylark-1.range-1";
+export const VERSION = "skylark-1.range-2";
 export const WARN_ABOVE_PLAYERS = 8;
 export const warning = (count) =>
   count > WARN_ABOVE_PLAYERS

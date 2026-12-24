@@ -15,8 +15,10 @@ import {
   shipRow,
   snapshot,
 } from "../src/net/snapshot.js";
+import { contactCorrection } from "../src/ship-contact.js";
 import { attach, climbLadder, deckLocal, install, unmoor } from "../src/sim.js";
 import { addPlayer, createWorld, stepWorld, view } from "../src/world.js";
+import { Vector3 } from "../vendor/three.core.min.js";
 
 function run(w, n, commands) {
   for (let i = 0; i < n; i++) stepWorld(w, commands);
@@ -80,6 +82,7 @@ test("reclaim rotates credentials and releases helm without duplicating a crew o
   const ship = s.world.ships.get(1);
   assert.equal(ship.pilot, guest.id);
   const replacement = s.join("r", 0, guest.token);
+  s.receive("r", { type: "stored" });
   assert.equal(ship.pilot, null);
   assert.equal(replacement.id, guest.id);
   assert.notEqual(replacement.token, guest.token);
@@ -347,4 +350,45 @@ test("a hook responds locally and rejected predictions clear on authoritative co
   client.result({ id: 1, tick: 2, ok: false });
   client.confirm(base, 0, 2);
   assert.equal(client.state.player.rope, null);
+});
+
+test("lost welcome keeps only the last presented token until storage acknowledgement", () => {
+  const s = fixture();
+  const guest = s.join("first");
+  s.disconnect("first");
+  const lost = s.join("lost", 0, guest.token);
+  s.disconnect("lost");
+  s.advance(59000);
+  const retry = s.join("retry", 0, guest.token);
+  assert.equal(retry.id, guest.id);
+  assert.equal(s.join("obsolete", 0, lost.token), undefined);
+  s.receive("retry", { type: "stored" });
+  assert.equal(s.join("stale", 0, guest.token), undefined);
+  assert.equal(s.join("new", 0, retry.token).id, guest.id);
+  assert.equal(s.world.players.size, 2);
+});
+
+test("separating spheres correct only remaining penetration and crossings stop at entry", () => {
+  const sweep = (from, to) => contactCorrection(new Vector3(from, 0, 0), new Vector3(to, 0, 0), 2);
+  assert.ok(Math.abs(sweep(1.5, 1.9).depth - 0.1) < 1e-10);
+  assert.equal(sweep(1.5, 2.1), null);
+  const hit = sweep(3, -3);
+  assert.equal(hit.normal.x, 1);
+  assert.equal(hit.depth, 5);
+});
+
+test("stall discards outstanding hooks and input replay", () => {
+  const w = createWorld(),
+    p = addPlayer(w, "q"),
+    base = view(w, p),
+    client = prediction();
+  client.confirm(base, 0, 1);
+  client.anticipate({ id: 1, kind: "hook", ship: 1, target: 1, ring: 0, revision: 0 });
+  assert.ok(client.state.player.rope);
+  client.input({ seq: 1, jump: true });
+  client.stall();
+  client.confirm(base, 0, 2);
+  assert.equal(client.state.player.rope, null);
+  assert.equal(client.state.player.grounded, true);
+  assert.deepEqual(client.state.player.pos, p.pos);
 });

@@ -98,9 +98,16 @@ export function session(send, validate, now = () => performance.now()) {
     c.name = typeof m.name === "string" && m.name.trim() ? m.name.trim().slice(0, 24) : "Sailor";
     if (!Number.isSafeInteger(m.crew) || m.crew < 0) return fail(c.id, "Choose a valid crew.");
     c.crew = m.crew;
+    c.profileId =
+      typeof m.profileId === "string" && /^[a-f0-9]{32}$/.test(m.profileId) ? m.profileId : null;
     c.token = m.token;
     c.sync = true;
     baseline(c.id);
+  }
+  // Keep one fallback while welcome is in flight. Either token consumes both.
+  function retire(seat) {
+    seats.delete(seat.secret);
+    seats.delete(seat.previous);
   }
   function activate(c) {
     if (!c.sync || c.player) return;
@@ -110,7 +117,7 @@ export function session(send, validate, now = () => performance.now()) {
     if (!p) return fail(c.id, "Unknown crew. Join again.");
     const replacement = !!seat && p.active;
     if (seat) {
-      seats.delete(c.token);
+      retire(seat);
       if (replacement) {
         peers.delete(seat.id);
         release(world, p);
@@ -121,7 +128,16 @@ export function session(send, validate, now = () => performance.now()) {
     c.tick = world.tick;
     p.active = true;
     const secret = token();
-    seats.set(secret, { player: p, id: c.id, until: Infinity });
+    const next = {
+      player: p,
+      id: c.id,
+      until: Infinity,
+      secret,
+      previous: c.token,
+      profileId: seat?.profileId ?? c.profileId,
+    };
+    seats.set(secret, next);
+    if (seat) seats.set(c.token, next);
     c.secret = secret;
     changes();
     const count = [...world.players.values()].filter((p) => p.active).length;
@@ -168,6 +184,9 @@ export function session(send, validate, now = () => performance.now()) {
     if (m.type === "ready") return activate(c);
     if (!c.player) return;
     switch (m.type) {
+      case "stored":
+        seats.delete(c.token);
+        break;
       case "input":
         enqueue(c, m.samples);
         break;
@@ -186,9 +205,10 @@ export function session(send, validate, now = () => performance.now()) {
     }
   }
   function expire() {
-    for (const [key, { until, player }] of seats)
-      if (until <= now()) {
-        seats.delete(key);
+    for (const seat of seats.values())
+      if (seat.until <= now()) {
+        const { player } = seat;
+        retire(seat);
         world.players.delete(player.id);
         signatures.delete(-player.id);
         broadcast({ type: "remove", id: player.id, epoch: ++epoch });

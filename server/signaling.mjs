@@ -71,7 +71,7 @@ function register(ws, m) {
   ws.room = room;
   room.guests.set(ws.id, ws);
   send(ws, { type: "room", code: room.code, ice: iceServers() });
-  send(room.host, { type: "peer", peer: ws.id });
+  send(room.host, { type: "peer", peer: ws.id, ice: iceServers() });
 }
 function route(ws, m) {
   const { room } = ws;

@@ -41,10 +41,10 @@ export function transport({ url, room, receive, status, opened, ended, policy })
     socket?.close();
     reconnect();
   }
-  function peer(id) {
+  function peer(id, servers) {
     const link = connectPeer(
       host,
-      ice,
+      servers,
       (m) => {
         if (socket.readyState === 1) socket.send(JSON.stringify({ ...m, peer: id }));
       },
@@ -99,7 +99,7 @@ export function transport({ url, room, receive, status, opened, ended, policy })
         return;
       }
       if (!links.has(m.peer) && m.type !== (host ? "peer" : "offer")) return;
-      const link = links.get(m.peer) ?? peer(m.peer);
+      const link = links.get(m.peer) ?? peer(m.peer, m.ice ?? ice);
       link.accept(m).catch(link.close);
     };
     ws.onclose = () => {

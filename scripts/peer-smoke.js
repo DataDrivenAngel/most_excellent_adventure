@@ -66,7 +66,12 @@ try {
     document.querySelector("#roster").textContent.includes("Host · pilot"),
   );
   console.log("helm transferred");
+  const profile = () => guest.evaluate(() => JSON.parse(localStorage.getItem("skylark:profile")));
+  const saved = await profile();
+  assert.match(saved.id, /^[a-f0-9]{32}$/);
   await guest.reload();
+  assert.equal(await guest.inputValue("#sailor"), "Guest");
+  assert.deepEqual(await profile(), saved);
   await guest.locator("#voyage").dispatchEvent("click");
   if (process.env.SIGNAL_URL)
     await guest.locator("#service").evaluate((el, v) => {

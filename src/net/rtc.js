@@ -38,7 +38,10 @@ function channels(pc, host, receive, onOpen, stats) {
       const m = JSON.parse(value);
       if (!m || typeof m.type !== "string") return;
       if (fast !== (m.type === "input")) return;
-      if (host && !["input", "action", "ping", "join", "hello", "ready", "resync"].includes(m.type))
+      if (
+        host &&
+        !["input", "action", "ping", "join", "hello", "ready", "stored", "resync"].includes(m.type)
+      )
         return;
       receive(m);
     } catch {

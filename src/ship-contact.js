@@ -39,6 +39,25 @@ function spheres({ ship, old }) {
 
 // Sweep each pair of spheres to closest approach. Use the deepest overlap
 // for a single impulse and one damage event per contact episode.
+// Use the remaining overlap for separating bodies. For a sweep through
+// the contact plane, stop the normal component at first contact.
+export function contactCorrection(start, end, radius) {
+  const delta = end.clone().sub(start);
+  const travel = delta.lengthSq();
+  const approach = -start.dot(delta);
+  const t = Math.max(0, Math.min(1, approach / (travel || 1)));
+  const closest = start.clone().addScaledVector(delta, t);
+  if (closest.lengthSq() >= radius * radius) return null;
+  if (t === 0 || t === 1) {
+    const depth = radius - end.length();
+    return depth > 0 ? { depth, normal: end.normalize() } : null;
+  }
+  const disc = approach ** 2 - travel * (start.lengthSq() - radius ** 2);
+  const entry = Math.max(0, (approach - Math.sqrt(Math.max(0, disc))) / travel);
+  const normal = start.addScaledVector(delta, entry).normalize();
+  return { normal, depth: radius - end.dot(normal) };
+}
+
 function impact(a, b) {
   const right = spheres(b);
   let hit = null;
@@ -46,11 +65,9 @@ function impact(a, b) {
     for (const y of right) {
       const end = y.to.clone().sub(x.to);
       const start = y.from.clone().sub(x.from);
-      const delta = end.clone().sub(start);
-      const t = Math.max(0, Math.min(1, -start.dot(delta) / (delta.lengthSq() || 1)));
-      const normal = start.addScaledVector(delta, t);
-      const depth = x.r + y.r - normal.length();
-      if (depth <= 0 || depth <= (hit?.depth ?? 0)) continue;
+      const correction = contactCorrection(start, end, x.r + y.r);
+      if (!correction || correction.depth <= (hit?.depth ?? 0)) continue;
+      const { normal, depth } = correction;
       if (!normal.lengthSq()) normal.copy(a.ship.vel).sub(b.ship.vel);
       if (!normal.lengthSq()) normal.set(1, 0, 0);
       hit = { x, y, depth, normal: normal.normalize() };

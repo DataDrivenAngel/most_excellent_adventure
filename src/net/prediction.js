@@ -86,6 +86,12 @@ export function prediction() {
   }
   return {
     anticipate,
+    stall() {
+      pending.clear();
+      history.length = 0;
+      offset.setScalar(0);
+      state = undefined;
+    },
     result(m) {
       const a = pending.get(m.id);
       if (a) a.applied = m.tick;

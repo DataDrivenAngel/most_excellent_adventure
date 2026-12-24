@@ -124,12 +124,12 @@ export function client(options) {
     active = false;
     seq = 0;
     recent.length = 0;
-    token = wire.host ? null : storage();
+    token = wire.host ? null : (token ?? storage());
     wire.send({ type: "hello", version: VERSION });
   }
   function join(crew) {
     status("Synchronizing…");
-    wire.send({ type: "join", name: options.name, token, crew });
+    wire.send({ type: "join", name: options.name, profileId: options.profileId, token, crew });
   }
   function receive(m) {
     if (m instanceof ArrayBuffer) return model.motion(unpack(m), performance.now());
@@ -141,7 +141,10 @@ export function client(options) {
         return wire.send({ type: "ready" });
       case "welcome":
         lastSync = performance.now();
-        if (!wire.host) storage(m.token);
+        if (!wire.host) {
+          token = m.token;
+          if (storage(token) === token) wire.send({ type: "stored" });
+        }
         me = m.id;
         active = true;
         ready(room, wire.host);
@@ -157,6 +160,8 @@ export function client(options) {
         result(m);
         break;
       case "stall":
+        recent.length = 0;
+        model.local.stall();
         status("Host resumed. Synchronizing…");
         wire.send({ type: "resync" });
         break;
